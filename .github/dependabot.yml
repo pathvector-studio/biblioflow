@@ -54,9 +54,9 @@ updates:
       - dependency-name: mcp
         update-types: ["version-update:semver-major"]
 
-  # Base images in backend/Dockerfile and frontend/Dockerfile
+  # Base images in backend/Dockerfile, frontend/Dockerfile and gateway/Dockerfile (caddy)
   - package-ecosystem: docker
-    directories: [/backend, /frontend]
+    directories: [/backend, /frontend, /gateway]
     schedule:
       interval: weekly
     ignore:
@@ -65,7 +65,7 @@ updates:
       - dependency-name: python
         versions: [">=3.13"]
 
-  # Images pinned in docker-compose.yml (caddy, cloudflared, tailscale, pgvector, valkey)
+  # Images pinned in docker-compose.yml (cloudflared, tailscale, pgvector, valkey)
   - package-ecosystem: docker-compose
     directory: /
     schedule:

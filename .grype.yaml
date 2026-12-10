@@ -5,4 +5,15 @@
 #     package:
 #       name: zlib
 #     # reason: fixed in alpine 3.23 only, the node image moves there in December; look again 2026-12-15
-ignore: []
+ignore:
+  # gateway: modules compiled into the upstream caddy binary (caddy:2.11.9-alpine is the newest tag). Our
+  # gateway/Dockerfile can only patch the Alpine packages; these need an upstream caddy release built with the
+  # fixed modules. Look again 2026-12-22, or when Dependabot proposes a newer caddy tag.
+  - vulnerability: GO-2026-6860
+    package:
+      name: golang.org/x/net
+      version: v0.60.0
+  - vulnerability: GO-2026-6865
+    package:
+      name: github.com/klauspost/compress
+      version: v1.20.1
