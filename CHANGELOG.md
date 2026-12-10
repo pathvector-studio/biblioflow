@@ -6,6 +6,8 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Added
 - Select text in the PDF viewer and press Translate to read it in your language next to the PDF (`POST /api/v1/papers/{id}/translate`). It uses the AI settings of the chat, sends only the selection and up to 1,000 characters around it from the same page, and stores nothing; editors can add the translation to the paper's notes.
 - Bibliography in a citation style: Export > "Bibliography (citation style)" turns the current filters (or the papers you ticked) into a reference list in APA 7th, IEEE, Chicago (author-date), Nature, Vancouver or ACM style, in English or Japanese, to copy with formatting into Word / Google Docs or to save as `.html` / `.txt`; a paper's Bibliography tab shows its own citation. The API is `GET /api/v1/bibliography` (and `/bibliography/styles`) with a `read:papers` token, and MCP gets a `format_bibliography` tool.
@@ -98,7 +100,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/pathvector-studio/biblioflow/releases/tag/v0.1.0
