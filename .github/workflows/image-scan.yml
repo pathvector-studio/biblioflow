@@ -103,3 +103,16 @@ jobs:
         with:
           sarif_file: ${{ runner.temp }}/sarif/${{ steps.scan.outputs.name }}.sarif
           category: image-${{ steps.scan.outputs.name }}
+
+  # Stable gate for branch protection: the pinned matrix check names contain the
+  # image tags themselves, which change on every tag bump, so a required status
+  # check must never name them directly. Require this job instead; it passes
+  # only when every pinned scan job succeeded.
+  pinned-all:
+    name: pinned-all
+    if: always()
+    needs: pinned
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every pinned scan to have succeeded
+        run: test "${{ needs.pinned.result }}" = "success"
