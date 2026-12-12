@@ -1,0 +1,61 @@
+name: API compatibility
+
+# The /api/v1 snapshot (docs/api/openapi.json) against the one in the previous release tag (specs/v1-compat.md R3).
+# A breaking change fails unless it is announced: on a pull request, the `breaking-api` label and a `### Breaking`
+# item in CHANGELOG.md; on main and on tags, the `### Breaking` item (the label was checked on the pull request).
+# A workflow of its own so that adding or removing the label re-runs only this check.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openapi-diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the tags and their snapshots
+          persist-credentials: false
+      - name: Compare with the previous release
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api') }}
+        run: |
+          version="$(cat VERSION)"
+          # The latest vX.Y.Z (no rc) other than the version being prepared.
+          prev="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "v$version" | sort -V | tail -n 1 || true)"
+          if [ -z "$prev" ]; then echo "No previous release tag: nothing to compare."; exit 0; fi
+          if ! git cat-file -e "$prev:docs/api/openapi.json" 2>/dev/null; then
+            echo "::notice::$prev has no docs/api/openapi.json (it predates the snapshot): comparison skipped."
+            exit 0
+          fi
+          git show "$prev:docs/api/openapi.json" > "$RUNNER_TEMP/previous.json"
+          echo "Comparing docs/api/openapi.json with $prev"
+          set +e
+          python3 scripts/openapi.py diff "$RUNNER_TEMP/previous.json" docs/api/openapi.json
+          status=$?
+          set -e
+          if [ "$status" = 0 ]; then exit 0; fi
+          if [ "$status" != 1 ]; then echo "::error::the comparison failed"; exit 1; fi
+          # Breaking. [Unreleased] before the release PR, [X.Y.Z] after it (both are changes since $prev).
+          noted=false
+          if python3 scripts/openapi.py breaking-noted CHANGELOG.md Unreleased "$version"; then noted=true; fi
+          if [ "$EVENT" = pull_request ] && [ "$LABELED" != true ]; then
+            echo "::error::Breaking API change since $prev. If it is intended: add the breaking-api label and a '### Breaking' item under [Unreleased] in CHANGELOG.md (RELEASING.md#versioning)."
+            exit 1
+          fi
+          if [ "$noted" != true ]; then
+            echo "::error::Breaking API change since $prev without a '### Breaking' item under [Unreleased] (or [$version]) in CHANGELOG.md."
+            exit 1
+          fi
+          echo "::warning::Breaking API change since $prev, announced in CHANGELOG.md: the next release bumps MINOR (0.x) or MAJOR (1.0 and later)."
