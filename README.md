@@ -475,7 +475,7 @@ Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.
 
 ## Sponsoring
 
-BiblioFlow is free and MIT-licensed, built and maintained by one person. If it is useful to you or your lab, you can support it through [GitHub Sponsors](https://github.com/sponsors/pathvector-studio). Sponsorships pay for maintenance and security fixes, the machines and services used to test releases (publishers' sites, Zotero migrations, language models), and the work towards a hosted version for people who cannot run a server.
+BiblioFlow is free and MIT-licensed, built and maintained by one person. If it is useful to you or your lab, you can support it through [GitHub Sponsors](https://github.com/sponsors/pathvector-studio). Sponsorships pay for maintenance and security fixes, the machines and services used to test releases (publishers' sites, Zotero migrations, language models), and the work towards a hosted version for people who cannot run a server. Labs and small teams can also ask about paid, fixed-scope setup help; see [SUPPORT.md](SUPPORT.md) for community support, sponsorship, and setup help.
 
 ## License
 
