@@ -1,19 +1,18 @@
 # STATUS
 
-親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-11-13
+親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-12-12（監査で実態に合わせた）
 
 ## 進行中
-- 2026-11-13 から開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）に切り替え。次は v1-compat（v1 の基準 3）の spec、続いて pypdf 7・bibtexparser 2 の spec、dist-clients（基準 6 の準備）の spec
+- 開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）。v1-compat は R1〜R4 まで完了（#131）。残りの R5〜R7（CI の `upgrade` ジョブ・PR でのパスの絞り込み・ドキュメント）が次。その後は dist-clients（基準 6 の準備）の spec
+- Dependabot の minor・patch の PR（#124 frontend、#130 backend）。minor・patch の自動マージと、エージェントの PR の自動マージの規則が有効（保守者の判断 2026-12-08・2026-12-12）
 
 ## 承認待ち（ユーザー）
-- v0.3.0 のタグ・GitHub Release・本番の更新・本番のバックアップの cron。タグ前のチェック（新規インストール・v0.2.0 からのアップグレード・`restore.sh --check`）は 2026-11-12 に通った。タグは #66 のマージ（1a46a61）。それ以降の変更は `[Unreleased]`（次の 0.4.0）
-- CODE_OF_CONDUCT.md の連絡先（専用のアドレス。個人のメールは書かない）。文面は用意済み
-- GitHub Sponsors の tier（文案は `specs/community.md` の末尾）
-- Dependabot のメジャー更新 pypdf 7（#61）・bibtexparser 2（#62）: ループが spec を書くので、その承認
-- Dependabot の setup-uv 7 → 10（#81、Actions のメジャー更新）
+- CODE_OF_CONDUCT.md の連絡先（専用のアドレス。個人のメールは書かない）。文面は用意済み。ファイルはまだない
+- GitHub Sponsors の tier（文案は `specs/community.md` の末尾）。SUPPORT.md（#120）は Sponsors にリンク済み
+- model-distribution の D5（既存の環境の扱い）: 保守者の環境での確認が要る
 
 ## 予定
-- v1.0 の基準（`RELEASING.md`）: 1 移行・2 CSL・4 セキュリティは完了（2026-11-12）。残りは 3 互換性の約束（OpenAPI の公開と、前のタグからのアップグレードを CI で）、5 本番での常用（4 週間・実際の復元・外の利用者 3 人）、6 クライアントの配布（Chrome Web Store・AMO・PyPI。公開は毎回ユーザーの承認）
+- v1.0 の基準（`RELEASING.md`）: 1 移行・2 CSL・4 セキュリティは完了。3 互換性の約束は OpenAPI のスナップショット・破壊的変更の検出・Release への添付まで済み（#131）で、前のタグからのアップグレードの CI（v1-compat R5・R6）が残り。残りは 5 本番での常用（4 週間・実際の復元・外の利用者 3 人）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。公開は毎回ユーザーの承認）
 - 未確認の検証（ユーザーの操作が要る）: ブラウザ拡張（Firefox での実動作、実際の権限のダイアログ、出版社のサイトでの PDF の取得と保存、ScienceDirect、Cloudflare Access の内側）、CSL の出力を Word / Google Docs に実際に貼ること、長く使われた大きな Zotero のライブラリ
 - 依存関係: メジャー更新（TypeScript 7、tailwind-merge 3、Tailwind 4）と mcp SDK 2.x は v1 の基準を終えてから 1 つずつ spec を書く（ユーザー判断 2026-11-12。`dependabot.yml` の ignore に記載）
 - biblioflow-mcp を外部の MCP カタログ（HOL Guard）に登録する: v1.0 になってから（PyPI に出すのが前提）
@@ -22,6 +21,15 @@
 - なし（Remote Control 経由では子セッションを起動できないので、子は subagent を既定にした）
 
 ## 直近の完了
+- v1-compat R1〜R4（#131）: `docs/api/openapi.json` のスナップショットと CI の一致検査、`scripts/openapi.py diff`、`api-compat.yml` での前のリリースタグとの比較（`breaking-api` ラベル）、Release への `openapi.json` の添付手順
+- eslint 10 を Dependabot の ignore で保留（#129。上流のプラグインの対応待ち）
+- pypdf 7.1.0・bibtexparser 2.1.0（#128）
+- tailscale/tailscale v1.106.5（#127）
+- setup-uv 7 → 10（#123）
+- codeql-action の sub-action を Dependabot でまとめ、v4.39.5 に揃える（#122）
+- SUPPORT.md（#120。コミュニティでのサポート・Sponsors・固定料金のセットアップ支援）
+- v0.4.0 のリリース（#118、2026-12-10）と本番への反映
+- v0.3.0 のリリース（2026-11-12）
 - 選んだ文章の翻訳（#76。ヘッドレスの Chromium と Ollama で、選択 → 翻訳 → 日本語 → ノートに追加まで確認）
 - CodeQL の指摘: ScienceDirect のホストの判定を厳密に（#75）。残り 3 件は理由を書いて閉じた（誤検知 2・意図どおり 1）
 - 引用スタイル（CSL）での参考文献（#74、v1 の基準 2）。citeproc-py、6 スタイル、citeproc-js との照合

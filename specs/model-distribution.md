@@ -13,11 +13,11 @@
 
 ## 要件
 ### A. 量子化済みモデルの配布
-- [ ] A1: GitHub Actions のワークフロー `model-artifact.yml`（手動実行）で int8 のモデルを作って公開する。
+- [x] A1: GitHub Actions のワークフロー `model-artifact.yml`（手動実行）で int8 のモデルを作って公開する。
   - 公式 `BAAI/bge-m3` の固定リビジョンを `spec.py` の sha256 で検証してから、`quantize_dynamic` で int8 にする（ランナーは 16 GB）。
   - このリポジトリの GitHub Release `model-bge-m3-int8-<rev7>-<n>` に資産として置く: `model_int8.onnx`（約 0.57 GB）、`tokenizer.json`、bge-m3 の `LICENSE`（MIT）、`SHA256SUMS`、作り方の説明。
   - `actions/attest-build-provenance` で、CI が作ったことの証明を付ける。
-- [ ] A2: 再現性の確認。同じワークフローの中で 2 回量子化し、sha256 が同じになるかを記録する。
+- [x] A2: 再現性の確認。同じワークフローの中で 2 回量子化し、sha256 が同じになるかを記録する。
   - 同じなら、手元で作り直した人がバイト単位で照合できる。
   - 違うなら、ベクトルの一致（コサイン 0.999 以上）を確かめる手順を README に書く。
 - [x] A3: `spec.py` に、配布物の URL・サイズ・sha256 を固定する。
