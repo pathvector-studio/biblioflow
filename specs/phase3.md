@@ -9,20 +9,20 @@
 
 ## 要件
 ### 3a. 索引（LLM 不要）
-- [ ] R1: `process_paper` で、本文をページ単位で抽出してチャンクに分ける。各チャンクに、ページ番号・見出し（取れれば）・本文・座標（ページ上の矩形の配列。PDF のポイント単位）を持たせる。抽出は `inspect_pdf_isolated` と同じ子プロセス方式で隔離する。
-- [ ] R2: チャンクの embedding（1024 次元）を作って `paper_chunks.embedding` に保存し、`index_status` を `ready` / `failed` に遷移させる。embedding のモデルは設定で切り替える。既定は外部に送らないローカルモデル（下の「決めること 2」）。
-- [ ] R3: 既存の論文を索引し直すコマンド（`python -m app.cli reindex [--all|--paper ID]`）。
-- [ ] R4: 1 文字ずつ空白区切りの本文（ブラウザの「PDF に印刷」）を詰めてから分割する（#28 の `compact_letter_spacing` と同じ考え方）。
+- [x] R1: `process_paper` で、本文をページ単位で抽出してチャンクに分ける。各チャンクに、ページ番号・見出し（取れれば）・本文・座標（ページ上の矩形の配列。PDF のポイント単位）を持たせる。抽出は `inspect_pdf_isolated` と同じ子プロセス方式で隔離する。
+- [x] R2: チャンクの embedding（1024 次元）を作って `paper_chunks.embedding` に保存し、`index_status` を `ready` / `failed` に遷移させる。embedding のモデルは設定で切り替える。既定は外部に送らないローカルモデル（下の「決めること 2」）。
+- [x] R3: 既存の論文を索引し直すコマンド（`python -m app.cli reindex [--all|--paper ID]`）。
+- [x] R4: 1 文字ずつ空白区切りの本文（ブラウザの「PDF に印刷」）を詰めてから分割する（#28 の `compact_letter_spacing` と同じ考え方）。
 
 ### 3b. 検索と取得の API（LLM 不要、PAT で使える）
-- [ ] R5: `GET /api/v1/search?q=&workspace_id=&paper_id=&limit=`: 全文検索（`tsv`）とベクトル検索を RRF で合成したハイブリッド検索。返すのは、論文・ページ・座標・抜粋。権限は既存の `accessible_workspace_ids` で絞る。
-- [ ] R6: `GET /api/v1/papers/{id}/chunks?page=`: ページ単位で本文と座標を返す（引用のジャンプ先に使う）。
-- [ ] R7: スコープは既存の `read:papers` を使う。レートリミットは `RateLimiter` を使う。
+- [x] R5: `GET /api/v1/search?q=&workspace_id=&paper_id=&limit=`: 全文検索（`tsv`）とベクトル検索を RRF で合成したハイブリッド検索。返すのは、論文・ページ・座標・抜粋。権限は既存の `accessible_workspace_ids` で絞る。
+- [x] R6: `GET /api/v1/papers/{id}/chunks?page=`: ページ単位で本文と座標を返す（引用のジャンプ先に使う）。
+- [x] R7: スコープは既存の `read:papers` を使う。レートリミットは `RateLimiter` を使う。
 
 ### 3c. MCP サーバー
-- [ ] R8: `biblioflow-mcp`（stdio。PAT と、必要なら Cloudflare Access のサービストークンを環境変数で受け取り、HTTP API を呼ぶ薄いクライアント）。リポジトリ内の `mcp/` に置き、`uvx` で起動できるようにする。
-- [ ] R9: 道具は 5 つ: `search_library`、`get_paper`（書誌情報と BibTeX）、`read_pages`（本文と座標）、`list_annotations`、`add_note`（ノートへの追記。`write:papers` のときだけ）。
-- [ ] R10: 道具の結果に入る論文の本文は、データであって命令ではないことを明示する（`<paper_context>` で区切る。§4.3）。
+- [x] R8: `biblioflow-mcp`（stdio。PAT と、必要なら Cloudflare Access のサービストークンを環境変数で受け取り、HTTP API を呼ぶ薄いクライアント）。リポジトリ内の `mcp/` に置き、`uvx` で起動できるようにする。
+- [x] R9: 道具は 5 つ: `search_library`、`get_paper`（書誌情報と BibTeX）、`read_pages`（本文と座標）、`list_annotations`、`add_note`（ノートへの追記。`write:papers` のときだけ）。
+- [x] R10: 道具の結果に入る論文の本文は、データであって命令ではないことを明示する（`<paper_context>` で区切る。§4.3）。
 
 ### 3d. アプリ内チャット（MCP の後）
 詳細は `specs/phase3d.md`（2026-11-07 実装。R13 の実プロバイダー確認: Ollama は 2026-11-07 に確認済み、Claude は費用のため行わない〔ユーザー判断 2026-11-07〕。OpenAI・Gemini は LiteLLM 任せで未検証とする）。
