@@ -26,7 +26,9 @@ The public interface is what other people's setups depend on: the HTTP API under
 | **MINOR** | Backward-compatible additions | New endpoints, optional parameters or response fields; new MCP tools; new `.env` keys with defaults; migrations that run by themselves (new columns or tables); new embedding providers (re-embedded automatically); new profiles; deprecations (the removal comes in a MAJOR) |
 | **PATCH** | Fixes and internal changes | Bug fixes; security fixes that keep the behaviour; documentation; refactoring; patch and minor dependency updates; UI wording |
 
-**While the version is 0.x**: a breaking change bumps **MINOR** and must have a "Breaking" line and Upgrade notes in the changelog; features bump MINOR; fixes bump PATCH. 0.x releases are called "preview" in the docs, but they are published as normal GitHub releases (not "Pre-release"), so that the latest one is marked Latest.
+**While the version is 0.x**: a breaking change bumps **MINOR** and must have a "Breaking" line and Upgrade notes in the changelog; features bump MINOR; fixes bump PATCH. From 1.0.0 on, a breaking change bumps **MAJOR**.
+
+**The HTTP API is checked by CI.** [`docs/api/openapi.json`](docs/api/openapi.json) is the OpenAPI of `/api/v1`, built from the code by [`scripts/openapi.py`](scripts/openapi.py) (no database or network needed). A pull request that changes the API rebuilds it (`cd backend && uv run python ../scripts/openapi.py write`); the backend job fails when the file and the code differ. The `API compatibility` workflow compares the file with the one in the previous release tag (`python3 scripts/openapi.py diff OLD NEW`). It fails on a breaking change: a removed path or method; a removed, retyped or no longer required response property; a new required parameter, request property or body; a retyped parameter or request property, or one that became required; an enum value no longer accepted; a removed success status code. Additions only get listed. An intended breaking change passes when the pull request has the `breaking-api` label and `CHANGELOG.md` has a `### Breaking` item under `[Unreleased]` (on main and on tags, under `[Unreleased]` or the version being released). Tags whose tree has no snapshot (v0.4.0 and earlier) are not compared. 0.x releases are called "preview" in the docs, but they are published as normal GitHub releases (not "Pre-release"), so that the latest one is marked Latest.
 
 **1.0.0** when all of these hold (decided 2026-11-11; the status column is updated by the PR that completes an item):
 
@@ -64,6 +66,7 @@ On the merged release commit:
 - [ ] **Code scanning**: no open alert of high or critical severity from CodeQL or our own images (`gh api 'repos/pathvector-studio/biblioflow/code-scanning/alerts?state=open&severity=high'`, and `critical`). Alerts for the third-party images in `docker-compose.yml` are reviewed: take a newer tag when one fixes them.
 - [ ] **Fresh install** of the commit with a separate `.env` (`BF_INSTANCE`, `COMPOSE_PROJECT_NAME`, `FRONTEND_PORT`; never against the dev stack): `BIBLIOFLOW_REF=<commit>`, answer both yes and no to semantic search.
 - [ ] **Upgrade** from the previous tag the way users do it: install the previous tag (`BIBLIOFLOW_REF=vX.Y.(Z-1)`, separate `.env` as above), add papers (with PDFs and a wishlist entry), `scripts/backup.sh`, then run the installer again with `BIBLIOFLOW_REF=<commit>`. Check that the session survives, migrations reached head, papers, PDFs (`/papers/{id}/file`) and search still work, and `scripts/restore.sh --check` restores the old backup. (An installer checkout is shallow and follows tags only, so `scripts/deploy.sh origin/main` does not work there.)
+- [ ] **API changes match the changelog**: the breaking changes that `python3 scripts/openapi.py diff <(git show vX.Y.(Z-1):docs/api/openapi.json) docs/api/openapi.json` lists (also in the `API compatibility` run on main) are exactly the `### Breaking` items of the release, and the bump follows them (MINOR in 0.x, MAJOR from 1.0).
 - [ ] The changelog section reads correctly as release notes.
 - [ ] For an rc: say what testers should look at.
 
@@ -81,10 +84,10 @@ The tag push runs CI again, including `version.py check --tag`. When it is green
 
 ```bash
 awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > /tmp/notes.md
-gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md --latest install.sh
+gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md --latest install.sh docs/api/openapi.json
 ```
 
-For an rc, use `--prerelease --latest=false` instead of `--latest`. Attaching `install.sh` lets the site serve the released installer. Model releases (`model-bge-m3-…`) are never Latest (the workflow passes `--latest=false`).
+For an rc, use `--prerelease --latest=false` instead of `--latest`. Attaching `install.sh` lets the site serve the released installer; `openapi.json` is the release's `/api/v1` contract (the same file as in the tag). Model releases (`model-bge-m3-…`) are never Latest (the workflow passes `--latest=false`).
 
 Do not move or delete a published tag. A mistake is fixed in the next PATCH.
 

@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- The HTTP API is published as an OpenAPI file, `docs/api/openapi.json`, attached to each release from this one on. CI checks every change against the previous release and stops changes that would break existing scripts, MCP setups or the browser extension unless they are announced under Breaking here.
 - New : community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
 ### Changed
