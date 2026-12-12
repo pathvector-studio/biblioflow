@@ -272,6 +272,25 @@ def test_bibtex_uses_only_the_strings_an_entry_needs():
     assert by_title(r, "Nested").venue == "Proceedings of the Thing"  # a string that refers to another string
 
 
+def test_bibtex_values_concatenation_months_percent_and_duplicates():
+    text = (
+        '@string{pre = "Proc. of "}\n'
+        "@article{a, title = {Cuts 50% of {BGP} churn}, journal = pre # {SIGCOMM} # \" 2024\", month = jan,\n"
+        "  abstract = {Up to 30% fewer updates~overall; see \\url{https://x.org/a_b%20c}.}, year = 2024}\n"
+        "@article{b, title = {First}, title = {Second}, year = 2020}\n"
+    )
+    r = parse_file(text.encode(), "x.bib")
+    assert not r.problems
+    a = by_title(r, "Cuts")
+    assert a.title == "Cuts 50% of BGP churn"  # a bare % is text, not a LaTeX comment
+    assert a.venue == "Proc. of SIGCOMM 2024"
+    assert a.abstract == "Up to 30% fewer updates\u00a0overall; see https://x.org/a_b%20c."
+    assert [i.title for i in r.items] == ["Cuts 50% of BGP churn", "Second"]  # a repeated field: the last wins
+    assert bib.resolve_value("jan # { 1}", {}) == "January 1"
+    assert bib.resolve_value("may", {"may": "Mai"}) == "Mai"  # an @string in the file wins over the month
+    assert bib.resolve_value("undefined", {}) == "undefined"
+
+
 def test_bibtex_oversized_entry_text_is_not_stored():
     big = "@article{big, title = {Big}, abstract = {" + "x " * 60_000 + "}}\n@article{small, title = {Small}}\n"
     r = parse_file(big.encode(), "x.bib")
