@@ -1,0 +1,190 @@
+# v1 の基準 6: クライアントの配布準備（PyPI・Chrome Web Store・Firefox AMO）
+
+> 状態: **ドラフト（2026-12-12、承認待ち）**。`LOOP.md` の `dist-clients` 項目・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
+
+## 目的
+v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store と Firefox Add-ons (AMO) に公開されており、`biblioflow-mcp` が PyPI に公開されていること」。現状はいずれもリポジトリからの手動導入（`uvx --from git+...` / 開発者モードでの zip 読み込み）にとどまり、一般の利用者が 1 コマンド・1 クリックで導入できない。
+
+この spec では、保守者が安全に公開できる状態までリポジトリ側の準備を整える範囲と手順、公開時に保守者が行う判断・アカウント操作を整理する。
+
+## 現状の確認（リポジトリ内の状態）
+
+### `mcp/`（`biblioflow-mcp`）
+- `mcp/pyproject.toml`:
+  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、ビルドバックエンドは `hatchling`（`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
+  - 実行時依存は `mcp>=1.2,<2` と `httpx>=0.27` の 2 つのみ。
+  - **不足しているもの**: `[project.urls]`（Homepage / Repository / Issues / Changelog）、`classifiers`、`keywords`、`authors`（公開リポジトリ規則に従い個人メールアドレスは書かない）、`mcp/LICENSE` および `license-files` 指定（ルートには `LICENSE` があるが `mcp/` 配下にはないため、`mcp/` 単体でビルドした sdist / wheel にライセンス本文が入らない）。
+- `mcp/README.md`: 現状 5 行のみでリポジトリの README を参照している。PyPI のプロジェクトページとしてそのまま表示されるため、単体で導入・設定が完結する記述が不足している。
+- 版の同期: `scripts/version.py` の `COPIES` に `mcp/pyproject.toml` と `mcp/uv.lock` がすでに含まれており、`VERSION` と同期・CI 検査されている。
+- CI: `.github/workflows/ci.yml` の `mcp` ジョブは `uv sync --frozen`・`ruff check`・`pytest`、`audit.yml` の `audit-mcp` は `pip-audit` とライセンス検査を行うが、`uv build` による sdist / wheel の生成とインストール検証は行っていない。
+
+### `extension/`（BiblioFlow Clipper）
+- `extension/manifest.mjs`:
+  - Manifest V3、`default_locale: "en"`（`_locales/{en,ja}/messages.json` のキー一致をテスト済み）、`permissions: ["activeTab", "scripting", "storage"]`、`optional_host_permissions: ["https://*/*", "http://*/*"]`。インストール時の `host_permissions` や常駐 `content_scripts` はない。
+  - Chrome: `minimum_chrome_version: "110"`、`background: { service_worker: "src/background.js", type: "module" }`。
+  - Firefox: `background: { scripts: ["src/background.js"], type: "module" }`、`browser_specific_settings.gecko: { id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}", strict_min_version: "128.0" }`。
+  - **不足しているもの**:
+    - **アイコン**: `manifest.mjs` に `icons` および `action.default_icon` がなく、PNG ファイルも未配置（Chrome Web Store は `128×128` が必須、16/48/128 推奨。Firefox AMO も `48`/`96` または `128` を使用）。
+    - **Firefox の `data_collection_permissions`**: `browser_specific_settings.gecko.data_collection_permissions` が未宣言（`specs/browser-extension.md` の記録どおり `web-ext lint` で AMO 提出前の通知が 1 件出る）。
+    - **`homepage_url`**: 未設定（任意だがストア審査・利用者の参照先として `https://biblioflow.pathvector.dev` の明記が望ましい）。
+- ビルドと供給網検査:
+  - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
+  - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`）を検証する。現状 `ALLOWED` に `icons/` が含まれていないため、アイコン追加時に合わせて更新が必要。
+  - **版の端数（`-rc.N`）の注意**: `extension/build.mjs` の `readVersion()` は `-rc.N` を削って `x.y.z` にするが、`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブは `VERSION` をそのまま連結してファイル名を探している（`1.0.0-rc.1` のような rc 版で不一致になる）。
+
+---
+
+## 要件
+
+### Part A: `biblioflow-mcp` の PyPI パッケージ化
+
+- [ ] R1: **`mcp/pyproject.toml` と同梱ファイルの整備**:
+  - `mcp/LICENSE`（ルート `LICENSE` と同一の MIT 本文）を配置し、`pyproject.toml` に `license = "MIT"`・`license-files = ["LICENSE"]` を明記する（sdist と wheel の `.dist-info/licenses/` の両方にライセンスが入るようにする）。
+  - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "pathvector-studio" }]`（個人メールアドレスは入れない）を追記する。
+  - `[tool.hatch.build.targets.sdist]` で配布対象を明示（`src/biblioflow_mcp`, `README.md`, `LICENSE`, `pyproject.toml`）し、`uv.lock` や開発用ファイルが不要に混入しないようにする（`tests/` を含めるかは保守者の判断に従う）。
+- [ ] R2: **PyPI 向け `mcp/README.md` の充実**:
+  - PyPI のプロジェクトページ単体で導入できるよう、概要、`uvx biblioflow-mcp` / `pipx` / Claude Code（`claude mcp add`）での登録例、必要な環境変数（`BIBLIOFLOW_URL`, `BIBLIOFLOW_TOKEN`, 任意の `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）、提供ツール一覧、プライバシー・プロンプトインジェクション対策（`<paper_context>`）、リポジトリとセキュリティ報告先（`SECURITY.md`）へのリンクを英語で記載する。
+- [ ] R3: **CI でのパッケージビルド・スモーク検査（`ci.yml` の `mcp` ジョブ）**:
+  - `uv build` で sdist と wheel を生成し、生成物のバージョンが `VERSION`（PEP 440 正規化後）と一致すること、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれること、隔離環境への wheel インストール後に `biblioflow-mcp` エントリポイントが起動できること（環境変数未設定時に終了コード 2 で期待どおりエラー終了するスモーク確認）を検査する。
+- [ ] R4: **VERSION 同期とプレリリース（`-rc.N`）の扱い**:
+  - 版の単一ソースは引き続きルートの `VERSION` と `scripts/version.py` とする（`mcp/pyproject.toml` と `mcp/uv.lock` はすでに同期済み）。
+  - `-rc.N` タグは PyPI へ自動公開しない方針とする（安定版 `vX.Y.Z` のみを PyPI 公開対象とする）。
+- [ ] R5: **Trusted Publishing（OIDC）ワークフロー（`.github/workflows/publish-mcp.yml`）の設計・追加**:
+  - 長期保存の PyPI API トークンは使わず、GitHub Actions の OIDC Trusted Publishing（`pypa/gh-action-pypi-publish`、コミット SHA 固定）を使う。
+  - **トリガー**: `workflow_dispatch`（対象タグ `vX.Y.Z` を入力）または `release: types: [published]`（`!prerelease` かつ `v*` タグのみ、かつ GitHub Environment `pypi` の Required reviewers で保守者が承認したときだけ実行）。どちらを採用するかは承認時に決定する。
+  - **ジョブ分離とセキュリティ**（`specs/security-baseline.md`・`zizmor` 準拠）:
+    1. `build` ジョブ（`permissions: contents: read`）: 指定タグをチェックアウト（`persist-credentials: false`）、`scripts/version.py check --tag` でタグと `VERSION` の一致を検証、`uv build` で sdist / wheel を生成してアーティファクトにアップロード。
+    2. `publish` ジョブ（`needs: build`、`environment: name: pypi`、`permissions: id-token: write`）: アーティファクトを取得し、`pypa/gh-action-pypi-publish`（SHA 固定）で PyPI へ公開する（PEP 740 attestation 有効）。
+  - **注意**: 新規ワークフロー追加および新規サードパーティ Action（`pypa/gh-action-pypi-publish`）の追加は、いずれも実装前に保守者の明示承認が必要。
+- [ ] R6: **導入ドキュメントの更新（PyPI 公開後）**:
+  - `README.md` の MCP 導入コマンドを `uvx biblioflow-mcp`（公開後に有効化）へ更新し、未公開の `main` を試す手順として `git+...` を併記する。`RELEASING.md` に PyPI 公開の確認手順と基準 6 の状態を追記する。
+
+### Part B: ブラウザ拡張（`extension/`）の Chrome Web Store / Firefox AMO 提出準備
+
+- [ ] R7: **Manifest 要件の充足（Chrome / Firefox 共通 + Firefox 固有）**:
+  - 拡張アイコン PNG（`16×16`, `48×48`, `128×128`。必要に応じ Firefox 用 `96×96`）を `extension/icons/` に配置し、`extension/manifest.mjs` に `icons` と `action.default_icon`、`homepage_url: "https://biblioflow.pathvector.dev"` を追加する。
+  - `extension/manifest.mjs` の Firefox 用 `browser_specific_settings.gecko` に `data_collection_permissions: { required: ["none"] }` を追加する（開発者側へのデータ収集・テレメトリ送信は一切ないことを宣言。`strict_min_version` を `"128.0"` のまま維持するか `"140.0"` へ上げるかは承認時に決定する）。
+  - `extension/build.mjs` の `FILES` に `"icons"` を追加し、`scripts/check-extension.mjs` の `ALLOWED` に `icons/*.png` の許可パターンを追加する（依存ゼロの制約は維持）。
+  - `extension/test/manifest.test.js` にアイコンファイルの存在検証と Firefox の `data_collection_permissions` 検証を追加する。
+  - `-rc.N` の版で `scripts/check-extension.mjs`・`ci.yml` と `extension/build.mjs` の zip ファイル名がずれないよう、zip 名の版表記を `readVersion()` 側に揃える。
+- [ ] R8: **`web-ext lint` による AMO 事前検証**:
+  - Firefox 向けビルド（`extension/dist/firefox` または zip）に対して `web-ext lint` がエラー 0・警告 0（`data_collection_permissions` 通知の解消を含む）で通ることを確認する。CI に入れる場合は `extension/` に依存を足さず、手順または専用ステップとして扱う。
+- [ ] R9: **ストア提出用の掲載文面・プライバシー説明・審査メモの整備（`extension/store/`）**:
+  - リポジトリ内の `extension/store/`（zip には含めない、`check-extension.mjs` で除外を担保）に以下を置く:
+    - `listing-en.md` / `listing-ja.md`: 拡張名、短い説明（CWS 132 文字以内）、詳細説明、カテゴリ案、サポート URL・ホームページ URL。
+    - `privacy.md`: Chrome Web Store「Privacy practices」および Firefox AMO プライバシーポリシー用の開示文案（単一目的、権限ごとの正当化、リモートコード不使用、データ収集なし、ユーザーの自己ホストサーバーへの送信のみであること）。
+    - `reviewer-notes.md`: CWS / AMO 審査担当者向けメモ（自己ホスト型サーバーのためインストール時ホスト権限ではなく `optional_host_permissions` を使う理由、`scripting` がクリック時のみ実行され PAT をページへ渡さない設計、ビルド変換なしの素の JS であり追加のソースアーカイブ不要であること、サーバーなしでも arXiv ページ等で抽出 UI を確認できる手順）。
+- [ ] R10: **ストア掲載アセット（スクリーンショット・プロモ画像）の準備**:
+  - 一時テストインスタンス（偽データ・オープンアクセス論文、ローカル LLM または未設定、`specs/community.md` R5 と同じ衛生基準）でスクリーンショットを撮影し、`extension/store/screenshots/` に置く（`1280×800` PNG、2〜3 枚: 論文ページ上のポップアップ、保存完了＋BiblioFlow で開くリンク、設定画面）。
+  - CWS 用の小プロモタイル（`440×280` PNG、任意だが推奨）と `128×128` ストアアイコンを用意する。
+  - 個人の URL・IP・メール・実トークンが一切写っていないことを目視と `scripts/check-private-info.py` で確認する。
+- [ ] R11: **公開前の実機動作確認（未確認項目の解消）**:
+  - `specs/browser-extension.md` で未確認となっていた **Firefox 実機での動作**（`optional_host_permissions` の許可ダイアログ、arXiv / PLOS 等の OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）を確認し、結果を記録する。
+
+---
+
+## 審査リスクと対策（Chrome Web Store / Firefox AMO）
+
+| リスク | 該当ストア | 対策 |
+|---|---|---|
+| `optional_host_permissions: ["https://*/*", "http://*/*"]` が広範囲として追加審査・差し戻しになる | CWS / AMO | インストール時権限（`host_permissions`）ではなく実行時オプション権限であり、設定画面でユーザーが入力した**自己ホストサーバー 1 オリジンだけ**を要求する設計であることを、CWS の権限理由欄・AMO の Reviewer Notes に明記する。 |
+| `scripting` + `activeTab` でページ内から PDF を `fetch` する挙動の審査質問 | CWS / AMO | 常駐 `content_scripts` はなく、ツールバーボタン押下時のみ単発実行されること、PAT や Cloudflare Access シークレットはページ側スクリプトへ一切渡さないこと（`manifest.test.js` で自動検証）を説明する。 |
+| 審査担当者が手元に BiblioFlow サーバーを持たないため動作確認できない | CWS / AMO | `reviewer-notes.md` に「未設定状態でも arXiv ページでメタデータ抽出 UI を確認できる手順」と、サーバー接続〜保存までのスクリーンショット（または短い動画）を添える。必要に応じ、審査期間中だけ使えるテスト用アカウント／デモ環境を保守者が用意するか判断する。 |
+| Firefox AMO の `data_collection_permissions` 未宣言によるリジェクト | AMO | R7 で `browser_specific_settings.gecko.data_collection_permissions: { required: ["none"] }` を宣言し、`web-ext lint` エラー 0・警告 0 を確認する。ユーザーが指定した自身のサーバーへの送信は「開発者によるデータ収集」ではない旨をプライバシーポリシーと審査メモに明記する。 |
+| 難読化・外部スクリプト疑い（AMO のソースコード提出要求 / CWS のリモートコード禁止） | CWS / AMO | 依存ゼロ・トランスパイルなし・ミニファイなしの素の ES modules であり、公開 GitHub リポジトリ（MIT）と同一であることを明記する。`scripts/check-extension.mjs` の存在も根拠になる。 |
+| CWS のデベロッパー登録・本人確認・EU DSA（Trader 区分） | CWS | 保守者アカウント側の手続き。無料・非商用の個人／OSS 配布として適切な区分を選択する。 |
+| プライバシーポリシーの公開 URL 必須 | CWS / AMO | ストア提出フォームに公開 URL が必要。`biblioflow.pathvector.dev` 上のページかリポジトリ内の公開ドキュメント URL を事前に決定する。 |
+
+---
+
+## 保守者のアカウント・承認が必須の作業（エージェントは実施しない）
+
+以下は外部アカウント・課金・公開操作・新規ワークフロー追加を含むため、エージェントは実行せず、すべて保守者の明示承認または手動操作で行う。
+
+1. **この spec の承認**（`LOOP.md` の `dist-clients` を `spec` → `ready` にする判断、および下記の「承認時に決めること」の確定）。
+2. **新規ワークフロー・新規 Action の承認**: `.github/workflows/publish-mcp.yml` と `pypa/gh-action-pypi-publish`（SHA 固定）の追加。
+3. **PyPI 側の準備と公開**:
+   - PyPI アカウント作成・2FA 有効化・パッケージ名 `biblioflow-mcp` の空き確認。
+   - PyPI の Trusted Publishers（Pending Publisher）登録（リポジトリ `pathvector-studio/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
+   - GitHub リポジトリ設定での `pypi` Environment 作成と Required reviewers 設定。
+   - 初回および各リリース時の公開承認（および公開後の `uvx biblioflow-mcp` 動作確認）。
+4. **Chrome Web Store 側の準備と提出**:
+   - Chrome Web Store デベロッパーアカウント登録（初回 $5・本人確認・EU DSA 設定）。
+   - `biblioflow-clipper-chrome-<version>.zip` のアップロード、掲載文面・プライバシー開示・アセットの入力、審査提出・差し戻し対応。
+5. **Firefox AMO 側の準備と提出**:
+   - Mozilla Add-ons (AMO) デベロッパーアカウント作成。
+   - `biblioflow-clipper-firefox-<version>.zip` のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、審査提出・差し戻し対応。
+6. **プライバシーポリシー公開ページのデプロイ**:
+   - `biblioflow-web`（`https://biblioflow.pathvector.dev/...`）に掲載する場合、`biblioflow-web` の `main` マージ（本番サイト公開）は毎回保守者承認。
+
+---
+
+## スコープ外
+- PyPI・Chrome Web Store・Firefox AMO への**実際の公開・提出・アカウント作成**（保守者の承認と手動操作で実施）。
+- Chrome Web Store / Firefox AMO への CI からの自動アップロード（ストアの認証鍵管理・初回審査通過前の自動化は行わず、まずは手動アップロードで実績を作る）。
+- TestPyPI への自動公開（必要なら後から追加）。
+- Safari 拡張・モバイルブラウザ対応、拡張の機能追加（複数論文の一括保存など）。
+- `biblioflow-web` 側のドキュメント更新（別リポジトリの PR として実施）。
+- MCP SDK 2.x へのメジャー更新（`LOOP.md` の方針どおり v1 基準の後に別途検討）。
+
+---
+
+## 受け入れ基準
+
+### 実装・準備 PR の完了条件（公開前）
+- [ ] `cd mcp && uv build` で sdist と wheel がエラーなく生成され、バージョンが `VERSION` と一致し、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれる。
+- [ ] 生成した wheel を隔離環境にインストールし、`biblioflow-mcp` コマンドがエントリポイントとして実行できる（CI の `mcp` ジョブで自動検証）。
+- [ ] `mcp/README.md` に PyPI からの導入手順・環境変数・ツール一覧・セキュリティ説明が単体で完結して書かれている。
+- [ ] `scripts/version.py check` が通る。
+- [ ] `.github/workflows/publish-mcp.yml` が `zizmor`（全 Action の SHA 固定、`persist-credentials: false`、ジョブ分離、最小権限）を通る。
+- [ ] `extension/manifest.mjs` にアイコン定義（16/48/128）、`homepage_url`、Firefox の `data_collection_permissions: { required: ["none"] }` が入り、`node --test 'extension/test/*.test.js'` が通る。
+- [ ] `node extension/build.mjs` で Chrome / Firefox の zip が生成され、`node scripts/check-extension.mjs`（依存ゼロ・zip 内ファイルホワイトリスト、store 素材の混入なし）が通る。
+- [ ] Firefox 向けビルドに対して `web-ext lint` がエラー 0・警告 0 で通る。
+- [ ] `extension/store/` に EN/JA の掲載文面・プライバシー開示文案・審査担当者向けメモ・スクリーンショット（`1280×800`）が揃い、`scripts/check-private-info.py` が通る（個人情報・実ホスト名・トークンの写り込みなし）。
+- [ ] Firefox 実機での動作確認（ホスト権限許可・OA 論文の PDF つき保存・未購読論文の wishlist 保存）が完了し、記録されている。
+
+### v1.0 基準 6 の達成条件（保守者による公開後）
+- [ ] PyPI に `biblioflow-mcp` のページが公開されており、一般環境から `uvx biblioflow-mcp` で起動できる。
+- [ ] Chrome Web Store に「BiblioFlow Clipper」が公開されており、ストアからインストールして保存できる。
+- [ ] Firefox Add-ons (AMO) に「BiblioFlow Clipper」が公開されており、AMO からインストールして保存できる。
+- [ ] `README.md` の導入手順（`uvx biblioflow-mcp`・各ストアのリンク）と `RELEASING.md` の基準 6 ステータスが更新されている。
+
+---
+
+## 承認時に決めること（要判断）
+1. **PyPI 公開ワークフローのトリガー**:
+   - 案 A（推奨）: `release: types: [published]`（`!prerelease` かつ `v*` のみ）＋ GitHub Environment `pypi` の **Required reviewers** で保守者承認ゲートを挟む（リリース作成の流れに自然につながり、承認なしでは公開されない）。
+   - 案 B: `workflow_dispatch` のみ（毎回手動でタグ名を入力して起動）。
+2. **プライバシーポリシーの公開 URL**:
+   - 案 A（推奨）: `https://biblioflow.pathvector.dev/privacy`（`biblioflow-web` に静的ページを追加。一般利用者に見やすくストア審査でも標準的）。
+   - 案 B: GitHub リポジトリ上のファイル（例: `https://github.com/pathvector-studio/biblioflow/blob/main/extension/store/privacy.md`）。
+3. **Firefox の `strict_min_version`**:
+   - 案 A（推奨）: `"128.0"` を維持（現行 Firefox ESR 128 をカバーしつつ `data_collection_permissions` を宣言。古い Firefox では未知キーとして無視されるのみ）。
+   - 案 B: `"140.0"` へ引き上げ（`data_collection_permissions` をネイティブ対応する版に揃える）。
+4. **拡張のアイコンデザイン**:
+   - 既存の BiblioFlow ロゴ／ファビコン（またはシンプルな幾何学アイコン）から `16/48/128` PNG を生成して使うか、保守者が別途用意するか。
+5. **ストア審査時のデモ環境**:
+   - 審査メモ＋スクリーンショット／動画のみで提出するか、審査期間中だけ一時的なテスト環境を用意するか。
+
+---
+
+## 付録: ストア掲載・プライバシー開示の文案（たたき台）
+
+### 単一目的（Chrome Web Store "Single purpose" 欄）
+> Save bibliographic metadata and PDFs of academic papers from the active browser tab to the user's own self-hosted BiblioFlow server when the user clicks the toolbar button.
+
+### 短い説明（132 文字以内）
+- **EN** (61 chars): `Save the paper you are reading to your own BiblioFlow server.`
+- **JA**: `読んでいる論文の書誌情報と PDF を、自分の BiblioFlow サーバーに 1 クリックで保存します。`
+
+### 権限の正当化（Chrome Web Store 申請フォーム用）
+- **`activeTab`**: Reads the active tab's URL, title, and bibliographic meta tags (`citation_*`, `dc.*`, `prism.*`) only when the user explicitly clicks the extension toolbar button.
+- **`scripting`**: Executes a one-shot script in the active tab on user click to extract bibliographic metadata and fetch the paper's PDF using the user's own browser session. No persistent content scripts are injected, and no credentials or API tokens are ever exposed to web pages.
+- **`storage`**: Stores the user's BiblioFlow server URL, personal access token, optional Cloudflare Access service token, maximum PDF size, and last selected workspace locally in the extension's local storage area. Nothing is synced to external clouds.
+- **`optional_host_permissions` (`https://*/*`, `http://*/*`)**: BiblioFlow is self-hosted, so each user's server URL is different and unknown at build time. The extension requests host permission at runtime only for the single origin entered by the user in Settings; no host permissions are requested at install time.
+- **Remote code**: Not used. The extension consists solely of plain local JavaScript (ES modules) with zero third-party dependencies.
+
+### プライバシー開示の要約（CWS / AMO 共通）
+- **収集するデータ**: 開発者および第三者へ送信・収集するデータは一切ありません（アナリティクス、テレメトリ、閲覧履歴の送信なし）。
+- **ローカル保存**: 設定画面で入力した BiblioFlow サーバー URL、Personal Access Token、任意の Cloudflare Access サービストークン、最大 PDF サイズ、前回選択したワークスペースのみをブラウザ拡張のローカル保存領域に保存します。
+- **通信先**: ユーザーがツールバーボタンを押したときに限り、現在のタブの PDF 取得と、ユーザーが設定した自身の BiblioFlow サーバーへの送信（`/api/v1/workspaces`, `/api/v1/papers/upload`, `/api/v1/papers/metadata-only`）だけを行います。
