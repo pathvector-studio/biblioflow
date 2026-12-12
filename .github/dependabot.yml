@@ -75,3 +75,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # codeql-action's init / analyze / upload-sarif must stay on the same version (init and analyze share
+      # a bundle; mixing versions fails CodeQL). Dependabot treats each sub-action as its own dependency and
+      # would otherwise open one PR per sub-action, so merging any one alone breaks CI. Group them (all
+      # update types, including majors) so they always arrive in a single PR.
+      codeql-action:
+        applies-to: version-updates
+        patterns:
+          - "github/codeql-action"
+          - "github/codeql-action/*"
+      codeql-action-security:
+        applies-to: security-updates
+        patterns:
+          - "github/codeql-action"
+          - "github/codeql-action/*"
