@@ -9,6 +9,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Added
 - New : community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
+### Changed
+- The backend now uses pypdf 7 and bibtexparser 2 (both MIT). The BibTeX import reads the same files as before (`@string`, `#` concatenation, month abbreviations, LaTeX accents).
+
 ## [0.4.0] - 2026-12-10
 
 ### Added
