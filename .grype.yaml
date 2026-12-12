@@ -17,3 +17,9 @@ ignore:
     package:
       name: github.com/klauspost/compress
       version: v1.20.1
+  # Same klauspost/compress issue as GO-2026-6865 above, now also reported under its GHSA id
+  # (fix is compress 1.20.2 in an upstream caddy rebuild). Same look-again date: 2026-12-22.
+  - vulnerability: GHSA-fpmh-frq8-7rj8
+    package:
+      name: github.com/klauspost/compress
+      version: v1.20.1
