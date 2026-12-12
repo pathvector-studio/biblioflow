@@ -24,6 +24,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: tailwind-merge
         update-types: ["version-update:semver-major"]
+      # eslint-config-next 16.5.1 depends on eslint-plugin-import, eslint-plugin-jsx-a11y and
+      # eslint-plugin-react, whose latest releases cap their eslint peer at ^9 (maintainer decision
+      # 2026-12-12: wait for upstream). Lift this when all three support eslint 10.
+      - dependency-name: eslint
+        versions: [">=10"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: uv
