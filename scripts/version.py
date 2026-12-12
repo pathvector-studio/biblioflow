@@ -29,6 +29,8 @@ COPIES = [
     ("frontend/package-lock.json", rf'^\{{\n  "name": "[^"]+",\n  "version": "({V})"'),
     ("frontend/package-lock.json", rf'"packages": \{{\n    "": \{{\n      "name": "[^"]+",\n      "version": "({V})"'),
     ("README.md", rf"\*\*Status: early preview \(v({V})\)\.\*\*"),
+    # The OpenAPI snapshot (scripts/openapi.py) carries app.__version__; CI's backend job also checks it against the code.
+    ("docs/api/openapi.json", rf'\n  "info": \{{\n    "title": "[^"]+",\n    "version": "({V})"\n  \}}'),
 ]
 
 
@@ -50,7 +52,7 @@ def check(tag: str | None) -> int:
     if tag is not None and tag != f"v{version}":
         bad.append(f"tag {tag} does not match VERSION {version} (tags are v$(cat VERSION))")
     # The JSON files must still parse after a rewrite.
-    for path in ("frontend/package.json", "frontend/package-lock.json"):
+    for path in ("frontend/package.json", "frontend/package-lock.json", "docs/api/openapi.json"):
         json.loads((ROOT / path).read_text(encoding="utf-8"))
     for line in bad:
         print(line, file=sys.stderr)
