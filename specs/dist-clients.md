@@ -38,15 +38,15 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 ### Part A: `biblioflow-mcp` の PyPI パッケージ化
 
-- [ ] R1: **`mcp/pyproject.toml` と同梱ファイルの整備**:
+- [x] R1: **`mcp/pyproject.toml` と同梱ファイルの整備**:
   - `mcp/LICENSE`（ルート `LICENSE` と同一の MIT 本文）を配置し、`pyproject.toml` に `license = "MIT"`・`license-files = ["LICENSE"]` を明記する（sdist と wheel の `.dist-info/licenses/` の両方にライセンスが入るようにする）。
   - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "pathvector-studio" }]`（個人メールアドレスは入れない）を追記する。
   - `[tool.hatch.build.targets.sdist]` で配布対象を明示（`src/biblioflow_mcp`, `README.md`, `LICENSE`, `pyproject.toml`）し、`uv.lock` や開発用ファイルが不要に混入しないようにする（`tests/` を含めるかは保守者の判断に従う）。
-- [ ] R2: **PyPI 向け `mcp/README.md` の充実**:
+- [x] R2: **PyPI 向け `mcp/README.md` の充実**:
   - PyPI のプロジェクトページ単体で導入できるよう、概要、`uvx biblioflow-mcp` / `pipx` / Claude Code（`claude mcp add`）での登録例、必要な環境変数（`BIBLIOFLOW_URL`, `BIBLIOFLOW_TOKEN`, 任意の `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）、提供ツール一覧、プライバシー・プロンプトインジェクション対策（`<paper_context>`）、リポジトリとセキュリティ報告先（`SECURITY.md`）へのリンクを英語で記載する。
-- [ ] R3: **CI でのパッケージビルド・スモーク検査（`ci.yml` の `mcp` ジョブ）**:
+- [x] R3: **CI でのパッケージビルド・スモーク検査（`ci.yml` の `mcp` ジョブ）**:
   - `uv build` で sdist と wheel を生成し、生成物のバージョンが `VERSION`（PEP 440 正規化後）と一致すること、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれること、隔離環境への wheel インストール後に `biblioflow-mcp` エントリポイントが起動できること（環境変数未設定時に終了コード 2 で期待どおりエラー終了するスモーク確認）を検査する。
-- [ ] R4: **VERSION 同期とプレリリース（`-rc.N`）の扱い**:
+- [x] R4: **VERSION 同期とプレリリース（`-rc.N`）の扱い**:
   - 版の単一ソースは引き続きルートの `VERSION` と `scripts/version.py` とする（`mcp/pyproject.toml` と `mcp/uv.lock` はすでに同期済み）。
   - `-rc.N` タグは PyPI へ自動公開しない方針とする（安定版 `vX.Y.Z` のみを PyPI 公開対象とする）。
 - [ ] R5: **Trusted Publishing（OIDC）ワークフロー（`.github/workflows/publish-mcp.yml`）の設計・追加**:
@@ -61,7 +61,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 ### Part B: ブラウザ拡張（`extension/`）の Chrome Web Store / Firefox AMO 提出準備
 
-- [ ] R7: **Manifest 要件の充足（Chrome / Firefox 共通 + Firefox 固有）**:
+- [x] R7: **Manifest 要件の充足（Chrome / Firefox 共通 + Firefox 固有）**:
   - 拡張アイコン PNG（`16×16`, `48×48`, `128×128`。必要に応じ Firefox 用 `96×96`）を `extension/icons/` に配置し、`extension/manifest.mjs` に `icons` と `action.default_icon`、`homepage_url: "https://biblioflow.pathvector.dev"` を追加する。
   - `extension/manifest.mjs` の Firefox 用 `browser_specific_settings.gecko` に `data_collection_permissions: { required: ["none"] }` を追加する（開発者側へのデータ収集・テレメトリ送信は一切ないことを宣言。`strict_min_version` を `"128.0"` のまま維持するか `"140.0"` へ上げるかは承認時に決定する）。
   - `extension/build.mjs` の `FILES` に `"icons"` を追加し、`scripts/check-extension.mjs` の `ALLOWED` に `icons/*.png` の許可パターンを追加する（依存ゼロの制約は維持）。
@@ -69,7 +69,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - `-rc.N` の版で `scripts/check-extension.mjs`・`ci.yml` と `extension/build.mjs` の zip ファイル名がずれないよう、zip 名の版表記を `readVersion()` 側に揃える。
 - [ ] R8: **`web-ext lint` による AMO 事前検証**:
   - Firefox 向けビルド（`extension/dist/firefox` または zip）に対して `web-ext lint` がエラー 0・警告 0（`data_collection_permissions` 通知の解消を含む）で通ることを確認する。CI に入れる場合は `extension/` に依存を足さず、手順または専用ステップとして扱う。
-- [ ] R9: **ストア提出用の掲載文面・プライバシー説明・審査メモの整備（`extension/store/`）**:
+- [x] R9: **ストア提出用の掲載文面・プライバシー説明・審査メモの整備（`extension/store/`）**:
   - リポジトリ内の `extension/store/`（zip には含めない、`check-extension.mjs` で除外を担保）に以下を置く:
     - `listing-en.md` / `listing-ja.md`: 拡張名、短い説明（CWS 132 文字以内）、詳細説明、カテゴリ案、サポート URL・ホームページ URL。
     - `privacy.md`: Chrome Web Store「Privacy practices」および Firefox AMO プライバシーポリシー用の開示文案（単一目的、権限ごとの正当化、リモートコード不使用、データ収集なし、ユーザーの自己ホストサーバーへの送信のみであること）。
@@ -132,13 +132,13 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 ## 受け入れ基準
 
 ### 実装・準備 PR の完了条件（公開前）
-- [ ] `cd mcp && uv build` で sdist と wheel がエラーなく生成され、バージョンが `VERSION` と一致し、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれる。
-- [ ] 生成した wheel を隔離環境にインストールし、`biblioflow-mcp` コマンドがエントリポイントとして実行できる（CI の `mcp` ジョブで自動検証）。
-- [ ] `mcp/README.md` に PyPI からの導入手順・環境変数・ツール一覧・セキュリティ説明が単体で完結して書かれている。
-- [ ] `scripts/version.py check` が通る。
-- [ ] `.github/workflows/publish-mcp.yml` が `zizmor`（全 Action の SHA 固定、`persist-credentials: false`、ジョブ分離、最小権限）を通る。
-- [ ] `extension/manifest.mjs` にアイコン定義（16/48/128）、`homepage_url`、Firefox の `data_collection_permissions: { required: ["none"] }` が入り、`node --test 'extension/test/*.test.js'` が通る。
-- [ ] `node extension/build.mjs` で Chrome / Firefox の zip が生成され、`node scripts/check-extension.mjs`（依存ゼロ・zip 内ファイルホワイトリスト、store 素材の混入なし）が通る。
+- [x] `cd mcp && uv build` で sdist と wheel がエラーなく生成され、バージョンが `VERSION` と一致し、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれる。
+- [x] 生成した wheel を隔離環境にインストールし、`biblioflow-mcp` コマンドがエントリポイントとして実行できる（CI の `mcp` ジョブで自動検証）。
+- [x] `mcp/README.md` に PyPI からの導入手順・環境変数・ツール一覧・セキュリティ説明が単体で完結して書かれている。
+- [x] `scripts/version.py check` が通る。
+- [x] `.github/workflows/publish-mcp.yml` が `zizmor`（全 Action の SHA 固定、`persist-credentials: false`、ジョブ分離、最小権限）を通る（手動トリガー `workflow_dispatch` のみ、保守者レビュー待ち）。
+- [x] `extension/manifest.mjs` にアイコン定義（16/48/128）、`homepage_url`、Firefox の `data_collection_permissions: { required: ["none"] }` が入り、`node --test 'extension/test/*.test.js'` が通る。
+- [x] `node extension/build.mjs` で Chrome / Firefox の zip が生成され、`node scripts/check-extension.mjs`（依存ゼロ・zip 内ファイルホワイトリスト、store 素材の混入なし）が通る。
 - [ ] Firefox 向けビルドに対して `web-ext lint` がエラー 0・警告 0 で通る。
 - [ ] `extension/store/` に EN/JA の掲載文面・プライバシー開示文案・審査担当者向けメモ・スクリーンショット（`1280×800`）が揃い、`scripts/check-private-info.py` が通る（個人情報・実ホスト名・トークンの写り込みなし）。
 - [ ] Firefox 実機での動作確認（ホスト権限許可・OA 論文の PDF つき保存・未購読論文の wishlist 保存）が完了し、記録されている。

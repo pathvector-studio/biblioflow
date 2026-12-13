@@ -7,7 +7,7 @@ import { buildManifest } from "./manifest.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, "dist");
-const FILES = ["popup.html", "popup.js", "options.html", "options.js", "ui.css", "src", "_locales"];
+const FILES = ["popup.html", "popup.js", "options.html", "options.js", "ui.css", "src", "_locales", "icons"];
 
 export function readVersion() {
   const raw = readFileSync(join(root, "..", "VERSION"), "utf8").trim();
