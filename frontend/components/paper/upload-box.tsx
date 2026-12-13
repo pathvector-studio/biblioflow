@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
-import { describeError, uploadPdf } from "@/lib/api";
+import { BookOpenCheck, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { api, describeError, uploadPdf } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import type { PaperDetail } from "@/lib/types";
+import { useOpenAccessStatus } from "@/lib/queries";
+import type { OpenAccessResult, PaperDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** PDF のない論文（Wishlist など）にファイルを紐付ける */
@@ -22,6 +24,25 @@ export function UploadBox({
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [oaBusy, setOaBusy] = useState(false);
+  const [oaMessage, setOaMessage] = useState<string | null>(null);
+  const oaStatus = useOpenAccessStatus(canEdit && !!paper.doi);
+  const showOa = canEdit && !!paper.doi && oaStatus.data?.enabled === true;
+
+  async function fetchOpenAccess() {
+    setError(null);
+    setOaMessage(null);
+    setOaBusy(true);
+    try {
+      const r = await api.post<OpenAccessResult>(`/papers/${paper.id}/open-access-pdf`);
+      if (r.outcome === "attached" && r.paper) onUploaded(r.paper);
+      else setOaMessage(t.reader.oaReasons[r.reason ?? "download_failed"]);
+    } catch (e) {
+      setError(describeError(t, e, { 409: t.add.duplicate }));
+    } finally {
+      setOaBusy(false);
+    }
+  }
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -77,6 +98,20 @@ export function UploadBox({
       {progress !== null && (
         <div className="mt-3 h-1.5 overflow-hidden rounded bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+      )}
+      {showOa && (
+        <div className="mt-4 space-y-2">
+          <Button variant="outline" size="sm" onClick={() => void fetchOpenAccess()} disabled={oaBusy || progress !== null}>
+            <BookOpenCheck className="mr-2 h-4 w-4" />
+            {oaBusy ? t.reader.oaFetching : t.reader.oaFetch}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t.reader.oaHint}</p>
+          {oaMessage && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {oaMessage}
+            </p>
+          )}
         </div>
       )}
       {error && (
