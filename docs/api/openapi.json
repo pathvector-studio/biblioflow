@@ -61,6 +61,82 @@
         "title": "AnnotationCreate",
         "type": "object"
       },
+      "AnnotationExportIn": {
+        "properties": {
+          "author": {
+            "default": "all",
+            "enum": [
+              "all",
+              "me"
+            ],
+            "title": "Author",
+            "type": "string"
+          },
+          "lang": {
+            "default": "en",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "title": "Lang",
+            "type": "string"
+          }
+        },
+        "title": "AnnotationExportIn",
+        "type": "object"
+      },
+      "AnnotationExportOut": {
+        "description": "Preview of the Markdown that ``export-to-notes`` would append.",
+        "properties": {
+          "already_in_notes": {
+            "title": "Already In Notes",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "length": {
+            "title": "Length",
+            "type": "integer"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown",
+          "count",
+          "length",
+          "already_in_notes"
+        ],
+        "title": "AnnotationExportOut",
+        "type": "object"
+      },
+      "AnnotationExportResult": {
+        "properties": {
+          "appended": {
+            "title": "Appended",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "notes_length": {
+            "title": "Notes Length",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appended",
+          "count",
+          "notes_length"
+        ],
+        "title": "AnnotationExportResult",
+        "type": "object"
+      },
       "AnnotationKind": {
         "enum": [
           "highlight",
@@ -5562,6 +5638,132 @@
           }
         },
         "summary": "Create Annotation",
+        "tags": [
+          "annotations"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/annotations/export": {
+      "get": {
+        "description": "The Markdown that ``export-to-notes`` would append (annotations in page order); nothing is written.",
+        "operationId": "preview_annotation_export_api_v1_papers__paper_id__annotations_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "me"
+              ],
+              "title": "Author",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "ja"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Annotation Export",
+        "tags": [
+          "annotations"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/annotations/export-to-notes": {
+      "post": {
+        "description": "Append the annotations as Markdown to ``notes_md`` in one SQL statement; existing notes are never replaced.\n\nDoes nothing (``appended: false``) when there are no annotations or the same Markdown is already in the notes.",
+        "operationId": "export_annotations_to_notes_api_v1_papers__paper_id__annotations_export_to_notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationExportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Annotations To Notes",
         "tags": [
           "annotations"
         ]

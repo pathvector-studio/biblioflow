@@ -272,6 +272,18 @@ export const en: Dict = {
     pageLabel: "p.{n}",
     textKind: "Highlight",
     areaKind: "Area",
+    exportToNotes: "Export to note",
+    exportTitle: "Export annotations to the note",
+    exportDescription:
+      "The Markdown below lists the annotations in page order and will be added to the end of the note. The current note is kept.",
+    exportMineOnly: "Only my annotations",
+    exportCount: "{count} annotation(s)",
+    exportPreview: "Preview of the export",
+    exportEmpty: "There are no annotations to export.",
+    exportAlready: "The same text is already in the note. Adding it again will duplicate it.",
+    exportTooLong: "Cannot add: the note would exceed its limit (500,000 characters).",
+    exportConfirm: "Add to note",
+    exportAdded: "Added the annotations to the note",
   },
   translate: {
     button: "Translate",

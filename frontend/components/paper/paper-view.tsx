@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnnotationEditDialog } from "@/components/paper/annotation-edit-dialog";
+import { AnnotationExportDialog } from "@/components/paper/annotation-export-dialog";
 import { AiTab, type ExplainRequest } from "@/components/paper/ai-tab";
 import { AnnotationsTab } from "@/components/paper/annotations-tab";
 import { BibliographyTab } from "@/components/paper/bibliography-tab";
@@ -76,6 +77,17 @@ export function PaperView({ paperId }: { paperId: string }) {
     (markdown: string) => {
       setNoteAppend({ markdown, nonce: Date.now() });
       toast.success(t.translate.addedToNote);
+    },
+    [t],
+  );
+  const [exporting, setExporting] = useState(false);
+  const onExportConfirm = useCallback(
+    (markdown: string) => {
+      // ノートタブの入力中の内容の末尾に足して保存する（翻訳の「ノートに追加」と同じ経路）
+      setNoteAppend({ markdown, nonce: Date.now() });
+      setExporting(false);
+      setTab("notes");
+      toast.success(t.reader.exportAdded);
     },
     [t],
   );
@@ -248,6 +260,7 @@ export function PaperView({ paperId }: { paperId: string }) {
               onFocus={(a) => setFocus({ id: a.id, nonce: Date.now() })}
               onEdit={onEdit}
               onDelete={onDelete}
+              onExport={() => setExporting(true)}
             />
           </TabsContent>
           <TabsContent value="ai" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
@@ -260,6 +273,15 @@ export function PaperView({ paperId }: { paperId: string }) {
         annotation={editing}
         onClose={() => setEditing(null)}
         onSave={(a, patch) => update.mutate({ id: a.id, patch })}
+      />
+      <AnnotationExportDialog
+        key={p.id}
+        paperId={p.id}
+        open={exporting && canEdit}
+        notesLength={p.notes_md.length}
+        hasOthers={(annotations.data ?? []).some((a) => a.user_id !== me.data?.user.id)}
+        onClose={() => setExporting(false)}
+        onConfirm={onExportConfirm}
       />
       <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>

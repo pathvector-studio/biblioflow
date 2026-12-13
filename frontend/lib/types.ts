@@ -207,6 +207,14 @@ export interface Annotation {
   created_at: string;
 }
 
+/** GET /papers/{id}/annotations/export */
+export interface AnnotationExportPreview {
+  markdown: string;
+  count: number;
+  length: number;
+  already_in_notes: boolean;
+}
+
 export interface AnnotationDraft {
   kind: AnnotationKind;
   page_number: number;
