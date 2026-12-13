@@ -5,10 +5,36 @@ description = "MCP server (stdio) for a BiblioFlow library: search, read pages, 
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "pathvector-studio" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "academic-papers",
+    "bibliography",
+    "research",
+    "biblioflow",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
 dependencies = [
     "mcp>=1.2,<2",
     "httpx>=0.27",
 ]
+
+[project.urls]
+Homepage = "https://biblioflow.pathvector.dev"
+Repository = "https://github.com/pathvector-studio/biblioflow"
+Issues = "https://github.com/pathvector-studio/biblioflow/issues"
+Changelog = "https://github.com/pathvector-studio/biblioflow/blob/main/CHANGELOG.md"
 
 [project.scripts]
 biblioflow-mcp = "biblioflow_mcp.__main__:main"
@@ -23,6 +49,14 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/biblioflow_mcp",
+    "README.md",
+    "LICENSE",
+    "pyproject.toml",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/biblioflow_mcp"]

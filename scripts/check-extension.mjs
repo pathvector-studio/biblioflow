@@ -2,10 +2,11 @@
 // 1. The extension has no dependencies: no dependency fields in package.json, no lock file or node_modules,
 //    and its scripts import only relative files (the build and tests may also use node: built-ins).
 // 2. Each built zip holds only the files we ship: manifest.json, the popup and options pages, ui.css,
-//    src/*.js and _locales/<lang>/messages.json. No source maps, tests, dotfiles or anything else.
+//    src/*.js, _locales/<lang>/messages.json and icons/*.png. No source maps, tests, store docs, dotfiles or anything else.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readVersion } from "../extension/build.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ext = join(repo, "extension");
@@ -60,8 +61,9 @@ const ALLOWED = [
   /^ui\.css$/,
   /^src\/[a-z][a-z0-9-]*\.js$/,
   /^_locales\/[a-z]{2}(_[A-Z]{2})?\/messages\.json$/,
+  /^icons\/icon-(16|48|96|128)\.png$/,
 ];
-const version = readFileSync(join(repo, "VERSION"), "utf8").trim();
+const version = readVersion();
 for (const browser of ["chrome", "firefox"]) {
   const zip = join(ext, "dist", `biblioflow-clipper-${browser}-${version}.zip`);
   if (!existsSync(zip)) {

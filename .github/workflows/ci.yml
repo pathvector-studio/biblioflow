@@ -84,7 +84,11 @@ jobs:
           package-manager-cache: false
       - run: node --test 'extension/test/*.test.js'
       - run: node extension/build.mjs
-      - run: test -f extension/dist/biblioflow-clipper-chrome-$(cat VERSION).zip && test -f extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
+      - name: Verify Chrome and Firefox zips exist
+        run: |
+          ext_ver="$(node -e 'import("./extension/build.mjs").then((m) => console.log(m.readVersion()))')"
+          test -f "extension/dist/biblioflow-clipper-chrome-${ext_ver}.zip"
+          test -f "extension/dist/biblioflow-clipper-firefox-${ext_ver}.zip"
 
   mcp:
     runs-on: ubuntu-latest
@@ -102,6 +106,22 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run pytest -q
+      - name: Build and verify sdist / wheel
+        run: |
+          rm -rf dist
+          uv build
+          uv run python ../scripts/check-mcp-dist.py dist
+      - name: Smoke-test wheel entrypoint in isolated venv
+        run: |
+          uv venv "$RUNNER_TEMP/mcp-smoke"
+          uv pip install --python "$RUNNER_TEMP/mcp-smoke/bin/python" dist/*.whl
+          set +e
+          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblioflow-mcp" 2>&1)"
+          code=$?
+          set -e
+          echo "exit=$code stderr=$err"
+          test "$code" = 2
+          grep -q 'BIBLIOFLOW_URL' <<<"$err"
 
   # VERSION is the one place the version is set (scripts/version.py); a release tag must be v$(cat VERSION).
   version:
