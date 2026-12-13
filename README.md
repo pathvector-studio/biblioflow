@@ -80,6 +80,8 @@ To go back, restore that backup on the previous release (see [Backup and restore
 
 **Update notice (optional, off by default).** Set `UPDATE_CHECK=true` in `.env` and restart, and the worker asks GitHub's public "latest release" API for `pathvector-studio/biblioflow` once a day. Administrators then see a short note under Settings > Updates when a newer release exists, and whether its changelog has a `### Security` section. The request is a plain HTTPS GET with a generic `User-Agent: BiblioFlow`: no version, instance identifier or usage data is sent, and it goes through the same SSRF guard as every other outgoing request. With the default (`false`) the instance contacts nobody. Updating stays manual, as above.
 
+**Open-access PDFs (optional, off by default).** Set `OA_PDF_FETCH_ENABLED=true` and `UNPAYWALL_EMAIL=you@example.com` in `.env` and restart. A paper that has a DOI but no PDF then shows "Find an open-access PDF" to editors. Only when someone presses it, the API sends the paper's DOI and that email address to [Unpaywall](https://unpaywall.org/products/api) (Unpaywall's terms ask for a contact address), then downloads the PDF from the publisher or repository Unpaywall names (plain HTTPS GETs through the SSRF guard, at most 3 locations, the upload size limit, 2 minutes in all). Publisher sites often refuse server downloads; BiblioFlow does not work around that, so upload the PDF yourself in that case. Details: `specs/oa-pdf-fetch.md`.
+
 ## Create a user
 
 Self-registration is off by default (`ALLOW_REGISTRATION=false`). Create accounts from the CLI, in a terminal (the password prompt needs a TTY):
