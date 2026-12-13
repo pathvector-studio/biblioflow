@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     external_http_timeout: float = Field(10.0, gt=0, le=120)
     watch_poll_seconds: int = Field(10, ge=1, le=3600)
     url_import_enabled: bool = False
+    # Open-access PDF fetch via Unpaywall (specs/oa-pdf-fetch.md). Off by default; needs both settings, because
+    # Unpaywall asks for a contact address with every request (sent to api.unpaywall.org only).
+    oa_pdf_fetch_enabled: bool = False
+    unpaywall_email: str | None = None
     update_check: bool = False  # opt-in: once a day, ask GitHub for the latest release (admin sees it in Settings)
 
     # Chat / vision (Phase 3d). Off by default (`none`): chat and explain-region answer 503 `llm_disabled`.
@@ -127,6 +131,19 @@ class Settings(BaseSettings):
         key = self.llm_api_key.get_secret_value().strip() if self.llm_api_key else ""
         if self.llm_provider in ("anthropic", "openai", "gemini") and not key:
             return f"LLM_API_KEY is required when LLM_PROVIDER={self.llm_provider}"
+        return None
+
+    @property
+    def oa_fetch_problem(self) -> str | None:
+        """Why the open-access fetch is off (names settings only, never values), or None when it is on."""
+        if not self.oa_pdf_fetch_enabled:
+            return "OA_PDF_FETCH_ENABLED is false"
+        email = (self.unpaywall_email or "").strip()
+        if not email:
+            return "UNPAYWALL_EMAIL is required when OA_PDF_FETCH_ENABLED=true"
+        local, at, domain = email.partition("@")
+        if not at or not local or "." not in domain or any(c.isspace() for c in email):
+            return "UNPAYWALL_EMAIL is not an email address"
         return None
 
     @property
