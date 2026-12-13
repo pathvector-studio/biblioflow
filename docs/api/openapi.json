@@ -1021,6 +1021,212 @@
         "title": "ConversationOut",
         "type": "object"
       },
+      "DuplicateGroup": {
+        "properties": {
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicatePaper"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "reasons": {
+            "items": {
+              "enum": [
+                "doi",
+                "arxiv",
+                "file",
+                "title_year"
+              ],
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reasons",
+          "papers"
+        ],
+        "title": "DuplicateGroup",
+        "type": "object"
+      },
+      "DuplicateGroups": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "groups",
+          "truncated"
+        ],
+        "title": "DuplicateGroups",
+        "type": "object"
+      },
+      "DuplicatePaper": {
+        "properties": {
+          "annotation_count": {
+            "title": "Annotation Count",
+            "type": "integer"
+          },
+          "arxiv_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arxiv Id"
+          },
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "citekey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citekey"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "file_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Sha256"
+          },
+          "has_pdf": {
+            "title": "Has Pdf",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "notes_length": {
+            "title": "Notes Length",
+            "type": "integer"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperStatus"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "identifier",
+          "citekey",
+          "title",
+          "authors",
+          "year",
+          "venue",
+          "doi",
+          "arxiv_id",
+          "status",
+          "has_pdf",
+          "file_sha256",
+          "page_count",
+          "tags",
+          "annotation_count",
+          "notes_length",
+          "created_at"
+        ],
+        "title": "DuplicatePaper",
+        "type": "object"
+      },
       "ExplainRegionRequest": {
         "properties": {
           "conversation_id": {
@@ -1782,6 +1988,78 @@
           "role"
         ],
         "title": "MemberRolePatch",
+        "type": "object"
+      },
+      "MergeIn": {
+        "properties": {
+          "discard_duplicate_pdf": {
+            "default": false,
+            "description": "Required when both papers have different PDFs: drop the duplicate's PDF and annotations",
+            "title": "Discard Duplicate Pdf",
+            "type": "boolean"
+          },
+          "duplicate_id": {
+            "description": "The paper whose data moves to the primary; it is then deleted",
+            "format": "uuid",
+            "title": "Duplicate Id",
+            "type": "string"
+          },
+          "primary_id": {
+            "description": "The paper that is kept",
+            "format": "uuid",
+            "title": "Primary Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary_id",
+          "duplicate_id"
+        ],
+        "title": "MergeIn",
+        "type": "object"
+      },
+      "MergeOut": {
+        "properties": {
+          "annotations_discarded": {
+            "title": "Annotations Discarded",
+            "type": "integer"
+          },
+          "annotations_moved": {
+            "title": "Annotations Moved",
+            "type": "integer"
+          },
+          "conversations_moved": {
+            "title": "Conversations Moved",
+            "type": "integer"
+          },
+          "merged_id": {
+            "format": "uuid",
+            "title": "Merged Id",
+            "type": "string"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/PaperDetail"
+          },
+          "pdf": {
+            "enum": [
+              "none",
+              "kept_primary",
+              "moved_from_duplicate",
+              "discarded_duplicate"
+            ],
+            "title": "Pdf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paper",
+          "merged_id",
+          "pdf",
+          "annotations_moved",
+          "annotations_discarded",
+          "conversations_moved"
+        ],
+        "title": "MergeOut",
         "type": "object"
       },
       "MetadataOnlyIn": {
@@ -4425,6 +4703,57 @@
         ]
       }
     },
+    "/api/v1/papers/duplicates": {
+      "get": {
+        "description": "Candidate duplicates in one workspace (default: personal), grouped, with the reasons they matched.\nNothing is merged automatically.",
+        "operationId": "list_duplicates_api_v1_papers_duplicates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateGroups"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Duplicates",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
     "/api/v1/papers/import-url": {
       "post": {
         "description": "Download a PDF and register it. ``url`` may be a PDF URL, a landing page (its\n``citation_pdf_url`` is followed), ``arxiv.org/abs/...``, a DOI, an arXiv id or a PII.\nIdentifiers found in the input drive metadata resolution and attach to a matching wishlist entry.",
@@ -4668,6 +4997,48 @@
           }
         },
         "summary": "Lookup",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/merge": {
+      "post": {
+        "description": "Merge ``duplicate_id`` into ``primary_id`` and delete the duplicate (irreversible).\n\nPDF, chunks, annotations, tags, collections, notes, reading status, empty bibliographic fields and chat\nreferences move to the primary. Different PDFs on both papers are a 409 ``pdf_conflict`` unless\n``discard_duplicate_pdf`` is true.",
+        "operationId": "merge_papers_api_v1_papers_merge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Papers",
         "tags": [
           "papers"
         ]
