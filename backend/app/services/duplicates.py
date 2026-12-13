@@ -133,7 +133,7 @@ async def find_duplicate_groups(
             Paper.id, Paper.identifier, Paper.identifier_type, Paper.doi, Paper.arxiv_id, Paper.title, Paper.year,
             Paper.has_pdf, Paper.file_sha256,
         )
-        .where(Paper.workspace_id == workspace_id)
+        .where(Paper.workspace_id == workspace_id, Paper.deleted_at.is_(None))
         .order_by(Paper.created_at, Paper.id)
     )
     rows = [_Row(**r._mapping) for r in result.all()]

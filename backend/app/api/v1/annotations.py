@@ -37,7 +37,11 @@ async def _owned_annotation(db: AsyncSession, annotation_id: uuid.UUID, principa
             .join(Paper, Paper.id == Annotation.paper_id)
             .join(WorkspaceMember, WorkspaceMember.workspace_id == Paper.workspace_id)
             .join(User, User.id == Annotation.user_id)
-            .where(Annotation.id == annotation_id, WorkspaceMember.user_id == principal.user.id)
+            .where(
+                Annotation.id == annotation_id,
+                WorkspaceMember.user_id == principal.user.id,
+                Paper.deleted_at.is_(None),
+            )
         )
     ).first()
     if row is None:

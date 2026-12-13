@@ -66,7 +66,9 @@ async def test_delete_paper_removes_file_and_children(login, resolver, storage, 
     assert ann.status_code == 201
     assert len(pdf_files(storage.library)) == 1
 
-    assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204  # to the trash: nothing removed yet
+    assert len(pdf_files(storage.library)) == 1
+    assert (await c.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
     assert pdf_files(storage.library) == []
     assert (await c.get(f"{API}/papers/{pid}")).status_code == 404
     async with get_sessionmaker()() as db:
@@ -88,6 +90,8 @@ async def test_delete_paper_keeps_shared_file_and_checks_rbac(login, resolver, s
         await db.commit()
     assert (await o.delete(f"{API}/papers/{pid}")).status_code == 404
     assert (await a.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await o.delete(f"{API}/papers/{pid}/permanent")).status_code == 404
+    assert (await a.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
     assert len(pdf_files(storage.library)) == 1
 
     ws = await shared_ws(a, **{"v@example.com": (v, "viewer")})

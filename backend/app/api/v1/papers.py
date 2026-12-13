@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
@@ -34,10 +35,19 @@ from app.models.chunk import PaperChunk
 from app.models.collection import Collection, paper_collections
 from app.models.paper import IdentifierType, Paper, PaperStatus
 from app.models.tag import Tag, paper_tags
+from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceKind, WorkspaceRole
 from app.schemas.chunk import ChunkOut, ChunksOut, NoteAppendIn, NoteAppendOut
 from app.schemas.metadata import Author, LookupResult, PaperMetadata, UpstreamError
-from app.schemas.paper import ImportUrlIn, MetadataOnlyIn, PaperDetail, PaperLight, PaperPatch
+from app.schemas.paper import (
+    ImportUrlIn,
+    MetadataOnlyIn,
+    PaperDetail,
+    PaperLight,
+    PaperPatch,
+    TrashedPaper,
+    TrashEmptied,
+)
 from app.services import ingest, remote_pdf
 from app.services.ingest import IngestError
 from app.services.metadata import get_resolver, identifiers
@@ -45,6 +55,7 @@ from app.services.storage.files import TooLarge, receive_stream
 from app.services.storage.paths import PathTraversalError, generate_internal_identifier, resolve_in_library
 
 router = APIRouter(prefix="/papers", tags=["papers"])
+trash_logger = logging.getLogger("biblioflow.trash")
 
 CHUNK = 64 * 1024
 IMPORT_TOTAL_TIMEOUT = 120.0
@@ -155,8 +166,9 @@ def filter_conditions(
     year: int | None = None,
     status: PaperStatus | None = None,
 ) -> list[Any]:
-    """The filter conditions shared by the list, export and auto-export queries (no access check)."""
-    conds: list[Any] = []
+    """The filter conditions shared by the list, export and auto-export queries (no access check).
+    Papers in the trash are always left out."""
+    conds: list[Any] = [Paper.deleted_at.is_(None)]
     if q and q.strip():
         pat = _like_pattern(q.strip())
         conds.append(
@@ -440,6 +452,69 @@ async def import_url(
     return await _detail(db, paper)
 
 
+# ------------------------------------------------------------------ trash
+# Declared before ``/{paper_id}`` so that "trash" is not parsed as a paper id.
+@router.get("/trash", response_model=list[TrashedPaper])
+async def list_trash(
+    response: Response,
+    workspace_id: uuid.UUID | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    principal: Principal = Depends(require_scopes(SCOPE_READ_PAPERS)),
+    db: AsyncSession = Depends(get_db),
+) -> list[TrashedPaper]:
+    """Papers in the trash of one workspace (personal if omitted), most recently deleted first."""
+    ws = await _workspace(db, principal, workspace_id, WorkspaceRole.viewer)
+    where = and_(Paper.workspace_id == ws.id, Paper.deleted_at.is_not(None))
+    total = (await db.execute(select(func.count()).select_from(Paper).where(where))).scalar_one()
+    rows = (
+        await db.execute(
+            select(
+                Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
+                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.deleted_at, User.display_name,
+            )
+            .outerjoin(User, User.id == Paper.deleted_by)
+            .where(where)
+            .order_by(Paper.deleted_at.desc(), Paper.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    tags = await _tags_by_paper(db, [r.id for r in rows])
+    response.headers["X-Total-Count"] = str(total)
+    return [
+        TrashedPaper(
+            id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
+            year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
+            relative_file_path=r.relative_file_path, deleted_at=r.deleted_at, deleted_by_name=r.display_name,
+        )
+        for r in rows
+    ]
+
+
+@router.delete("/trash", response_model=TrashEmptied)
+async def empty_trash(
+    workspace_id: uuid.UUID | None = None,
+    principal: Principal = Depends(require_scopes(SCOPE_WRITE_PAPERS)),
+    db: AsyncSession = Depends(get_db),
+) -> TrashEmptied:
+    """Delete every paper in the workspace's trash for good (irreversible), in one transaction."""
+    ws = await _workspace(db, principal, workspace_id, WorkspaceRole.editor)
+    papers = list(
+        (
+            await db.execute(
+                select(Paper)
+                .where(Paper.workspace_id == ws.id, Paper.deleted_at.is_not(None))
+                .order_by(Paper.id)
+                .with_for_update()
+            )
+        ).scalars()
+    )
+    await _purge(db, papers)
+    trash_logger.info("trash of workspace %s emptied by %s (%d papers)", ws.id, principal.user.id, len(papers))
+    return TrashEmptied(deleted=len(papers))
+
+
 # ------------------------------------------------------------------ single paper
 @router.get("/{paper_id}", response_model=PaperDetail)
 async def get_paper(
@@ -580,19 +655,64 @@ async def delete_paper(
     principal: Principal = Depends(require_scopes(SCOPE_WRITE_PAPERS)),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    """Move the paper to the trash. Nothing is removed (annotations, PDF, chunks and links all stay) until it is
+    deleted permanently from the trash; ``POST /papers/{id}/restore`` brings it back."""
     paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.editor)
-    rel = paper.relative_file_path
-    await db.delete(paper)  # annotations, tag/collection links and chunks go via ON DELETE CASCADE
-    await db.flush()
-    orphaned = False
-    if rel:
-        orphaned = (await db.execute(select(Paper.id).where(Paper.relative_file_path == rel).limit(1))).first() is None
+    paper.deleted_at = func.now()
+    paper.deleted_by = principal.user.id
     await db.commit()
-    if orphaned and rel:
+    trash_logger.info("paper %s moved to the trash by %s", paper.id, principal.user.id)
+    return Response(status_code=204)
+
+
+@router.post("/{paper_id}/restore", response_model=PaperDetail)
+async def restore_paper(
+    paper_id: uuid.UUID,
+    principal: Principal = Depends(require_scopes(SCOPE_WRITE_PAPERS)),
+    db: AsyncSession = Depends(get_db),
+) -> PaperDetail:
+    """Take a paper out of the trash (404 if it is not in the trash). Its identifier and citekey stayed reserved
+    while it was there, so restoring never conflicts."""
+    paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.editor, trashed=True)
+    paper.deleted_at = None
+    paper.deleted_by = None
+    await db.commit()
+    trash_logger.info("paper %s restored by %s", paper.id, principal.user.id)
+    return await _detail(db, paper)
+
+
+async def _purge(db: AsyncSession, papers: list[Paper]) -> None:
+    """Delete rows for good (annotations, tag/collection links and chunks go via ON DELETE CASCADE), commit, then
+    remove each PDF no other paper (trashed ones included) still refers to."""
+    paths = {p.relative_file_path for p in papers if p.relative_file_path}
+    for p in papers:
+        await db.delete(p)
+    await db.flush()
+    still_used: set[str] = set()
+    if paths:
+        still_used = set(
+            (await db.execute(select(Paper.relative_file_path).where(Paper.relative_file_path.in_(paths)))).scalars()
+        )
+    await db.commit()
+    root = get_settings().library_root
+    for rel in sorted(paths - still_used):
         try:
-            resolve_in_library(rel, get_settings().library_root).unlink(missing_ok=True)
+            resolve_in_library(rel, root).unlink(missing_ok=True)
         except (PathTraversalError, OSError):
-            pass  # the DB row is already gone; a stray file is harmless
+            pass  # the DB rows are already gone; a stray file is harmless
+
+
+@router.delete("/{paper_id}/permanent", status_code=204)
+async def delete_paper_permanently(
+    paper_id: uuid.UUID,
+    principal: Principal = Depends(require_scopes(SCOPE_WRITE_PAPERS)),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Delete a paper in the trash for good (irreversible). Papers not in the trash are 404: trash them first."""
+    paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.editor, trashed=True)
+    pid = paper.id
+    await _purge(db, [paper])
+    trash_logger.info("paper %s deleted permanently by %s", pid, principal.user.id)
     return Response(status_code=204)
 
 
