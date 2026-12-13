@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CollectionsSidebar } from "@/components/library/collections-sidebar";
+import { DuplicatesView } from "@/components/library/duplicates-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
 
 const PAGE_SIZE = 50;
@@ -42,6 +43,8 @@ export function LibraryView() {
   const queryClient = useQueryClient();
 
   const wishlistTab = params.get("tab") === "wishlist";
+  const duplicatesTab = params.get("tab") === "duplicates";
+  const activeTab = wishlistTab ? "wishlist" : duplicatesTab ? "duplicates" : "all";
   const status = wishlistTab ? "wishlist" : (params.get("status") ?? "");
   const year = params.get("year") ?? "";
   const tag = params.get("tag") ?? "";
@@ -193,20 +196,25 @@ export function LibraryView() {
       <CollectionsSidebar selectedId={collection} onSelect={onSelectCollection} />
       <section className="min-w-0 flex-1 space-y-3">
         <div className="flex gap-1 border-b">
-          {(["all", "wishlist"] as const).map((tab) => (
+          {(["all", "wishlist", "duplicates"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
-              onClick={() => setParams({ tab: tab === "wishlist" ? "wishlist" : null, status: null })}
+              onClick={() => setParams({ tab: tab === "all" ? null : tab, status: null })}
               className={cn(
                 "-mb-px border-b-2 px-3 py-1.5 text-sm",
-                (tab === "wishlist") === wishlistTab ? "border-primary font-medium" : "border-transparent text-muted-foreground",
+                tab === activeTab ? "border-primary font-medium" : "border-transparent text-muted-foreground",
               )}
             >
-              {tab === "all" ? t.library.tabAll : t.library.tabWishlist}
+              {tab === "all" ? t.library.tabAll : tab === "wishlist" ? t.library.tabWishlist : t.library.tabDuplicates}
             </button>
           ))}
         </div>
+
+        {duplicatesTab ? (
+          <DuplicatesView />
+        ) : (
+          <>
 
         {showSemanticNotice && (
           <div role="note" className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm">
@@ -414,6 +422,8 @@ export function LibraryView() {
             </Button>
           </div>
         </div>
+          </>
+        )}
       </section>
 
       <BibliographyDialog

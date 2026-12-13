@@ -327,3 +327,45 @@ export interface UpdateStatus {
   url: string | null;
   checked_at: string | null;
 }
+
+export type DuplicateReason = "doi" | "arxiv" | "file" | "title_year";
+
+export interface DuplicatePaper {
+  id: string;
+  identifier: string;
+  citekey: string | null;
+  title: string;
+  authors: Author[];
+  year: number | null;
+  venue: string | null;
+  doi: string | null;
+  arxiv_id: string | null;
+  status: PaperStatus;
+  has_pdf: boolean;
+  file_sha256: string | null;
+  page_count: number | null;
+  tags: string[];
+  annotation_count: number;
+  notes_length: number;
+  created_at: string;
+}
+
+export interface DuplicateGroup {
+  reasons: DuplicateReason[];
+  papers: DuplicatePaper[];
+}
+
+export interface DuplicateGroups {
+  workspace_id: string;
+  groups: DuplicateGroup[];
+  truncated: boolean;
+}
+
+export interface MergeResult {
+  paper: PaperDetail;
+  merged_id: string;
+  pdf: "none" | "kept_primary" | "moved_from_duplicate" | "discarded_duplicate";
+  annotations_moved: number;
+  annotations_discarded: number;
+  conversations_moved: number;
+}
