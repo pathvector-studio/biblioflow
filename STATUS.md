@@ -3,7 +3,7 @@
 親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-12-12（監査で実態に合わせた）
 
 ## 進行中
-- 開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）。v1-compat は R1〜R4 まで完了（#131）。残りの R5〜R7（CI の `upgrade` ジョブ・PR でのパスの絞り込み・ドキュメント）が次。その後は dist-clients（基準 6 の準備）の spec
+- 開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）。v1-compat の R5〜R7（CI の `upgrade` ジョブ・PR でのパスの絞り込み・ドキュメント）は PR を出した（`ci/upgrade-from-previous-tag`、マージ待ち）。その後は dist-clients（基準 6 の準備）の spec
 - Dependabot の minor・patch の PR（#124 frontend、#130 backend）。minor・patch の自動マージと、エージェントの PR の自動マージの規則が有効（保守者の判断 2026-12-08・2026-12-12）
 
 ## 承認待ち（ユーザー）
@@ -12,7 +12,7 @@
 - model-distribution の D5（既存の環境の扱い）: 保守者の環境での確認が要る
 
 ## 予定
-- v1.0 の基準（`RELEASING.md`）: 1 移行・2 CSL・4 セキュリティは完了。3 互換性の約束は OpenAPI のスナップショット・破壊的変更の検出・Release への添付まで済み（#131）で、前のタグからのアップグレードの CI（v1-compat R5・R6）が残り。残りは 5 本番での常用（4 週間・実際の復元・外の利用者 3 人）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。公開は毎回ユーザーの承認）
+- v1.0 の基準（`RELEASING.md`）: 1 移行・2 CSL・4 セキュリティは完了。3 互換性の約束は OpenAPI のスナップショット・破壊的変更の検出・Release への添付（#131）と、前のタグからのアップグレードの CI（v1-compat R5〜R7、`scripts/upgrade-test.sh`、マージ待ち）で揃う。残りは 5 本番での常用（4 週間・実際の復元・外の利用者 3 人）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。公開は毎回ユーザーの承認）
 - 未確認の検証（ユーザーの操作が要る）: ブラウザ拡張（Firefox での実動作、実際の権限のダイアログ、出版社のサイトでの PDF の取得と保存、ScienceDirect、Cloudflare Access の内側）、CSL の出力を Word / Google Docs に実際に貼ること、長く使われた大きな Zotero のライブラリ
 - 依存関係: メジャー更新（TypeScript 7、tailwind-merge 3、Tailwind 4）と mcp SDK 2.x は v1 の基準を終えてから 1 つずつ spec を書く（ユーザー判断 2026-11-12。`dependabot.yml` の ignore に記載）
 - biblioflow-mcp を外部の MCP カタログ（HOL Guard）に登録する: v1.0 になってから（PyPI に出すのが前提）

@@ -17,7 +17,7 @@
 | community | コミュニティのファイル（CONTRIBUTING・CODE_OF_CONDUCT・issue / PR テンプレート）と README の刷新 | done | #72（Code of Conduct はユーザーの連絡先待ち） |
 | d-csl | トラック D: 引用スタイル（CSL）での参考文献の出力のみ | done | #74 |
 | translate | PDF の翻訳: 選んだ文章の翻訳のみ | done | #76 |
-| v1-compat | v1 の基準 3（互換性の約束）: リリースごとに OpenAPI（`openapi.json`）を Release に添えて公開し、API の破壊的変更を検出する（前のタグとの差分）。CI で前のリリースタグを入れてから今の版にアップグレードし、`restore.sh --check` まで通す | ready | `specs/v1-compat.md`（2026-11-13 承認。PR の upgrade ジョブはパスで絞る）。R1〜R4 は完了（#131）。残りは R5〜R7（ci.yml の `upgrade` ジョブ・パスの絞り込み・ドキュメント） |
+| v1-compat | v1 の基準 3（互換性の約束）: リリースごとに OpenAPI（`openapi.json`）を Release に添えて公開し、API の破壊的変更を検出する（前のタグとの差分）。CI で前のリリースタグを入れてから今の版にアップグレードし、`restore.sh --check` まで通す | ready | `specs/v1-compat.md`（2026-11-13 承認。PR の upgrade ジョブはパスで絞る）。R1〜R4 は完了（#131）。R5〜R7（ci.yml の `upgrade` ジョブ・パスの絞り込み・ドキュメント）は PR（`ci/upgrade-from-previous-tag`）でマージ待ち |
 | dep-pypdf7 | pypdf 6 → 7（Dependabot #61） | done | #128（pypdf 7.1.0） |
 | dep-bibtexparser2 | bibtexparser 1.x → 2（Dependabot #62） | done | #128（bibtexparser 2.1.0） |
 | dist-clients | v1 の基準 6（クライアントの配布）の準備: biblioflow-mcp を PyPI に出せる形にする（パッケージの中身・版・trusted publishing の手順）と、拡張のストア掲載の文面・スクリーンショット・権限の説明。公開そのものはしない | spec | 公開・新しいワークフロー・アカウントの作成は毎回ユーザーの承認 |

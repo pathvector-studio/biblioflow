@@ -18,6 +18,8 @@ __pycache__
 .venv
 .pytest_cache
 backups/
+# scripts/upgrade-test.sh outside CI
+.upgrade-test/
 access-token.txt
 AGENTS.local.md
 

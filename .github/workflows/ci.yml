@@ -186,7 +186,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh
+      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh
       - name: scripts/dev-setup.sh keeps secrets outside the checkout
         env:
           BIBLIOFLOW_CONFIG_DIR: ${{ runner.temp }}/bf-config
@@ -319,3 +319,56 @@ jobs:
         run: docker compose logs --no-color
       - if: always()
         run: docker compose down -v
+
+  # Upgrade from the previous release (specs/v1-compat.md R5, R6): install it with install.sh, put data in it, back it
+  # up, upgrade to this commit with the release's own scripts/deploy.sh, and check that the session cookie, the PAT
+  # and the data survive and that the pre-upgrade backup still restores. The steps are in scripts/upgrade-test.sh.
+  # On pull requests only when something that can break an upgrade changed; the job still succeeds when skipped.
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags, and the base of a pull request for the path check
+          persist-credentials: false
+      - name: Decide whether to run
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            changed="$(git diff --name-only "$BASE...$HEAD")"
+            if ! grep -qE '^(backend/|frontend/|deploy/|scripts/|docker-compose\.yml$|install\.sh$|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+              echo "No change to the backend, frontend, compose, deploy, scripts, installer or this workflow: upgrade test skipped."
+              run=false
+            fi
+          fi
+          prev="$(scripts/upgrade-test.sh prev-tag)"
+          if [ "$run" = true ] && [ -z "$prev" ]; then
+            echo "No previous release tag: upgrade test skipped."
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+          if [ "$run" = true ]; then echo "Upgrading from $prev to $(git rev-parse --short HEAD)"; fi
+      - name: Install the previous release
+        if: steps.scope.outputs.run == 'true'
+        env:
+          PREV: ${{ steps.scope.outputs.prev }}
+        run: scripts/upgrade-test.sh install "$PREV"
+      - name: Seed data and back up
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/upgrade-test.sh seed
+      - name: Upgrade with the release's deploy.sh
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/upgrade-test.sh upgrade HEAD
+      - name: Verify
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/upgrade-test.sh verify
+      - if: failure()
+        run: scripts/upgrade-test.sh logs
+      - if: always()
+        run: scripts/upgrade-test.sh down
