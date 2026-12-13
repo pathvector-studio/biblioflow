@@ -2212,6 +2212,144 @@
         "title": "NoteAppendOut",
         "type": "object"
       },
+      "OaSource": {
+        "properties": {
+          "host_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Type"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "url",
+          "host_type",
+          "version",
+          "license"
+        ],
+        "title": "OaSource",
+        "type": "object"
+      },
+      "OpenAccessResult": {
+        "properties": {
+          "attempts": {
+            "default": 0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "attached",
+              "not_found",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaperDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown_doi",
+                  "not_open_access",
+                  "lookup_failed",
+                  "download_failed",
+                  "blocked",
+                  "too_large",
+                  "invalid_pdf",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OaSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "OpenAccessResult",
+        "type": "object"
+      },
+      "OpenAccessStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "enabled",
+          "problem"
+        ],
+        "title": "OpenAccessStatus",
+        "type": "object"
+      },
       "PaperDetail": {
         "properties": {
           "abstract": {
@@ -5085,6 +5223,28 @@
         ]
       }
     },
+    "/api/v1/papers/open-access/status": {
+      "get": {
+        "description": "Is the open-access PDF fetch on? Never contacts anyone. ``problem`` names settings only, never values.",
+        "operationId": "open_access_status_api_v1_papers_open_access_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAccessStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open Access Status",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
     "/api/v1/papers/upload": {
       "post": {
         "description": "Upload a PDF (multipart/form-data). Auth and the rate limit run before the body is parsed.",
@@ -5621,6 +5781,50 @@
           }
         },
         "summary": "Append Note",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/open-access-pdf": {
+      "post": {
+        "description": "Ask Unpaywall for an open-access copy of the paper's DOI and attach the first PDF found.\n\nLookup/download results come back as 200 with ``outcome`` = ``attached`` | ``not_found`` | ``failed`` (and a\n``reason``). Request errors: 404 when the feature is off or the paper is not editable by the caller, 409 when the\npaper already has a PDF, 422 when it has no DOI.",
+        "operationId": "fetch_open_access_pdf_api_v1_papers__paper_id__open_access_pdf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAccessResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch Open Access Pdf",
         "tags": [
           "papers"
         ]

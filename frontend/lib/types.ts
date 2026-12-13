@@ -23,6 +23,29 @@ export interface SearchStatus {
   degraded: boolean;
 }
 
+export interface OpenAccessStatus {
+  enabled: boolean;
+  problem: string | null;
+}
+
+export type OpenAccessReason =
+  | "unknown_doi"
+  | "not_open_access"
+  | "lookup_failed"
+  | "download_failed"
+  | "blocked"
+  | "too_large"
+  | "invalid_pdf"
+  | "timeout";
+
+export interface OpenAccessResult {
+  outcome: "attached" | "not_found" | "failed";
+  reason: OpenAccessReason | null;
+  attempts: number;
+  source: { url: string; host_type: string | null; version: string | null; license: string | null } | null;
+  paper: PaperDetail | null;
+}
+
 export interface MeResponse {
   user: User;
   auth_method: "session" | "pat";

@@ -1,6 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Collection, SearchStatus, Tag } from "@/lib/types";
+import type { Collection, OpenAccessStatus, SearchStatus, Tag } from "@/lib/types";
+
+export function useOpenAccessStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: ["open-access-status"],
+    queryFn: () => api.get<OpenAccessStatus>("/papers/open-access/status"),
+    enabled,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
 
 export function useTags(workspaceId: string) {
   return useQuery({
