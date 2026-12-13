@@ -91,7 +91,7 @@ capture() {
     fi
     python3 -c 'import json,sys; d=json.load(sys.stdin); keep=("id","workspace_id","identifier","citekey","title","authors","year","venue","status","has_pdf","relative_file_path","notes_md","file_sha256","page_count"); r={k:d.get(k) for k in keep}; r["tags"]=sorted(d["tags"]); r["served_sha256"]=sys.argv[1]; print(json.dumps(r, sort_keys=True))' "$served" < "$work/detail.json" >> "$work/details.jsonl"
   done
-  ws="$(json 'd[0]["workspace_id"]' < "$work/detail.json")"
+  ws="$(json 'd["workspace_id"]' < "$work/detail.json")"
   pat_curl "$base/tags?workspace_id=$ws" > "$work/tags.json"
   for word in zeppelinite quokkaride; do
     pat_curl "$base/search?q=$word&mode=keyword" > "$work/search-$word.json"
@@ -201,7 +201,8 @@ assert all(len(ids) == 1 for ids in d["search"].values()), d["search"]
 assert ("upgrade", 2) in [tuple(t) for t in d["tags"]], d["tags"]
 PY
     BACKUP_DIR="$work/backups" in_dir scripts/backup.sh
-    ls -1d "$work/backups"/2*Z | tail -n 1 > "$work/pre-upgrade-backup.txt"
+    snaps=("$work/backups"/2*Z)
+    printf '%s\n' "${snaps[-1]}" > "$work/pre-upgrade-backup.txt"
     ok "state recorded; pre-upgrade backup: $(cat "$work/pre-upgrade-backup.txt")"
     ;;
 
