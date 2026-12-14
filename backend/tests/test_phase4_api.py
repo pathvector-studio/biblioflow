@@ -178,3 +178,28 @@ async def test_annotations(login, resolver):
     assert (await ed1.delete(aurl)).status_code == 204
     assert (await owner.delete(f"{API}/annotations/{first['id']}")).status_code == 204
     assert (await owner.get(url)).json() == []
+
+
+async def test_underline_annotations(login, resolver):
+    _, owner = await login("a@example.com")
+    _, ed1 = await login("e1@example.com")
+    _, ed2 = await login("e2@example.com")
+    _, viewer = await login("v@example.com")
+    ws = await shared_ws(owner, **{"e1@example.com": (ed1, "editor"), "e2@example.com": (ed2, "editor"), "v@example.com": (viewer, "viewer")})
+    pid = (await add_wishlist(owner, "Underlined", workspace_id=ws))["id"]
+    url = f"{API}/papers/{pid}/annotations"
+    body = {"kind": "underline", "page_number": 1, "position": {"rects": [[0, 0, 1, 1]]}, "content_text": "key claim", "color": "#93c5fd"}
+
+    r = await ed1.post(url, json=body)
+    assert r.status_code == 201, r.text
+    ann = r.json()
+    assert ann["kind"] == "underline" and ann["content_text"] == "key claim" and ann["color"] == "#93c5fd"
+    assert (await viewer.get(url)).json()[0]["kind"] == "underline"
+    assert (await viewer.post(url, json=body)).status_code == 404
+
+    aurl = f"{API}/annotations/{ann['id']}"
+    assert (await ed2.patch(aurl, json={"comment": "no"})).status_code == 403
+    patched = await ed1.patch(aurl, json={"comment": "verify", "color": "#86efac"})
+    assert patched.status_code == 200 and patched.json()["kind"] == "underline" and patched.json()["comment"] == "verify"
+    assert (await ed1.delete(aurl)).status_code == 204
+    assert (await owner.get(url)).json() == []
