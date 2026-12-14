@@ -300,3 +300,49 @@ async def test_validation_permissions_and_scopes(login, resolver, crossref):
     assert (await c_owner.post(f"{API}/papers/{paper['id']}/retraction-dismiss", headers=headers)).status_code == 403
     assert (await c_owner.delete(f"{API}/papers/{paper['id']}/retraction-dismiss", headers=headers)).status_code == 403
     assert crossref.seen == []
+
+
+async def test_releases_db_connection_during_crossref_lookup(login, resolver, crossref):
+    from app.db.session import get_engine
+
+    _, c = await login("a@example.com")
+    p = await create_doi_paper(c, resolver)
+    crossref.routes[CROSSREF_URL] = work_response({"DOI": DOI, "title": ["Clean Paper"]})
+
+    checked_out_during_io: list[int] = []
+    orig_handler = crossref.handler
+
+    def spy_handler(request: httpx.Request) -> httpx.Response:
+        checked_out_during_io.append(get_engine().pool.checkedout())
+        return orig_handler(request)
+
+    crossref.handler = spy_handler
+    r = await c.post(f"{API}/papers/{p['id']}/retraction-check")
+    assert r.status_code == 200, r.text
+    assert r.json()["outcome"] == "checked"
+    assert checked_out_during_io == [0]
+
+
+async def test_paper_trashed_during_crossref_lookup_returns_404(login, resolver, crossref, monkeypatch):
+    from datetime import UTC, datetime
+    import uuid
+    from sqlalchemy import update
+    from app.db.session import get_sessionmaker
+    from app.models.paper import Paper
+
+    _, c = await login("a@example.com")
+    p = await create_doi_paper(c, resolver)
+    crossref.routes[CROSSREF_URL] = work_response({"DOI": DOI, "title": ["Clean Paper"]})
+
+    real_lookup = retraction.lookup_crossref
+
+    async def lookup_then_trash(*args, **kwargs):
+        res = await real_lookup(*args, **kwargs)
+        async with get_sessionmaker()() as db:
+            await db.execute(update(Paper).where(Paper.id == uuid.UUID(p["id"])).values(deleted_at=datetime.now(UTC)))
+            await db.commit()
+        return res
+
+    monkeypatch.setattr(retraction, "lookup_crossref", lookup_then_trash)
+    r = await c.post(f"{API}/papers/{p['id']}/retraction-check")
+    assert r.status_code == 404
