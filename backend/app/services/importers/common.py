@@ -54,6 +54,7 @@ class ImportItem:
     notes: list[str] = field(default_factory=list)
     attachments: list[str] = field(default_factory=list)
     item_type: str | None = None
+    item_type_hint: str | None = None
 
 
 @dataclass
@@ -187,6 +188,7 @@ def make_item(
     notes: list[str] | None = None,
     attachments: list[str] | None = None,
     item_type: str | None = None,
+    item_type_hint: str | None = None,
 ) -> ImportItem | ParseProblem:
     """Validate and cap a raw record. Returns a ``ParseProblem`` if it has no usable title."""
     title = clean(title)
@@ -215,4 +217,5 @@ def make_item(
         notes=notes_list,
         attachments=local_attachment_paths(attachments or []),
         item_type=clean(item_type)[:50] or None,
+        item_type_hint=clean(item_type_hint)[:100] or None,
     )

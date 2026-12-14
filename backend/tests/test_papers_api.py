@@ -12,7 +12,7 @@ from tests.pdfgen import make_pdf
 API = "/api/v1"
 LIGHT_KEYS = {
     "id", "identifier", "citekey", "title", "authors", "year", "venue", "tags", "status", "has_pdf",
-    "relative_file_path", "retraction_status", "retraction_dismissed",
+    "relative_file_path", "item_type", "retraction_status", "retraction_dismissed",
 }
 
 

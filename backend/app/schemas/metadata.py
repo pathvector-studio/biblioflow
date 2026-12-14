@@ -10,6 +10,7 @@ from app.models.paper import IdentifierType
 
 MetadataSource = Literal["arxiv", "crossref", "semantic_scholar", "pdf", "manual"]
 LookupKind = Literal["arxiv", "doi", "title"]
+ItemType = Literal["paper", "chapter", "phdthesis", "mastersthesis"]
 
 
 class Author(BaseModel):
@@ -29,6 +30,7 @@ class PaperMetadata(BaseModel):
     year: int | None = None
     venue: str | None = None
     abstract: str | None = None
+    item_type: ItemType = "paper"
     source: MetadataSource
 
 

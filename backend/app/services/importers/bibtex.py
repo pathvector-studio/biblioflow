@@ -32,7 +32,7 @@ from app.services.importers.common import (
 _ENTRY_START = re.compile(r"^[ \t]*@([A-Za-z]+)[ \t\r\n]*([{(])", re.MULTILINE)
 _SCAN = re.compile(r"\\[\s\S]|[{}]|\n[ \t]*@[A-Za-z]+[ \t\r\n]*[{(]")
 _KEY = re.compile(r"@[A-Za-z]+\s*[{(]\s*([^,\s{}]*)\s*,")
-_VENUE_FIELDS = ("journal", "journaltitle", "booktitle", "container-title", "howpublished")
+_VENUE_FIELDS = ("journal", "journaltitle", "booktitle", "container-title", "school", "institution", "howpublished")
 _FILE_MIME = re.compile(r"^(?P<rest>.*?):(?:application|text|image)/[\w.+-]+$")
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
 _AND = re.compile(r"\s+and\s+", re.IGNORECASE)
@@ -321,6 +321,7 @@ def _item(key: str, f: dict[str, str], raw: str, index: int, strings: str = "") 
         notes=notes,
         attachments=parse_file_field(f.get("file")),
         item_type=f.get("entrytype"),
+        item_type_hint=_tex(f.get("type")) or None,
     )
 
 
