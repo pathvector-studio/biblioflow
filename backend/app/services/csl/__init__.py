@@ -43,7 +43,7 @@ def _load_styles() -> dict[str, StyleInfo]:
 
 STYLES: dict[str, StyleInfo] = _load_styles()
 
-_CJK = re.compile(r"[⺀-鿿豈-﫿＀-￯　-〿\U00020000-\U0002ffff]")
+_CJK = re.compile("[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\U00020000-\U0002ffff]")
 _UNTOUCHED_KEYS = frozenset({"id", "type"})
 
 

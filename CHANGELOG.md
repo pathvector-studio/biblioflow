@@ -17,6 +17,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - The backend now uses pypdf 7 and bibtexparser 2 (both MIT). The BibTeX import reads the same files as before (`@string`, `#` concatenation, month abbreviations, LaTeX accents).
 - Prepared `biblioflow-mcp` (PyPI metadata, bundled `LICENSE`, standalone `README.md`, CI wheel/sdist build & smoke check, manual-only OIDC publish workflow) and the browser extension (16/48/96/128 icons, `homepage_url`, Firefox `data_collection_permissions`, store listing/privacy/reviewer drafts, and `-rc.N` zip version handling) for store and PyPI distribution.
 
+### Security
+- Removed an overlapping Unicode range in the CSL CJK name regex (CodeQL `py/overly-large-range`) and stabilized third-party image scan SARIF categories without image tags so tag updates replace previous code scanning analyses instead of leaving stale alerts.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added
