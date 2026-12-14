@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ClipboardCopy, FileText, Info, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardCopy, FileText, FolderTree, Info, Rss, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, describeError } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { formatAuthors } from "@/lib/format";
 import { fmt, useI18n } from "@/lib/i18n";
-import { useSearchStatus, useTags } from "@/lib/queries";
+import { useCollections, useSearchStatus, useTags } from "@/lib/queries";
 import { useMe, useWorkspace } from "@/lib/session";
 import { PAPER_STATUSES, type PaperDetail, type PaperLight, type PaperStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,8 @@ import { DuplicatesView } from "@/components/library/duplicates-view";
 import { type LibraryFilters, SavedSearches } from "@/components/library/saved-searches";
 import { TrashView } from "@/components/library/trash-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
+import { ItemTypeBadge } from "@/components/paper/item-type-badge";
+import { RetractionBadge } from "@/components/paper/retraction-badge";
 
 const PAGE_SIZE = 50;
 const SEMANTIC_NOTICE_KEY = "bf_semantic_notice_dismissed";
@@ -102,9 +104,20 @@ export function LibraryView() {
   }
   // 管理者にだけ、意味検索が無効（EMBEDDING_PROVIDER=none）のときの案内を出す
   const showSemanticNotice = isAdmin && searchStatus.data?.model_state === "disabled" && !noticeDismissed;
-  const onSelectCollection = useCallback((id: string | null) => setParams({ collection: id }), [setParams]);
+  // 狭い画面（md 未満）では左の列を畳んでおき、ボタンで開く。選んだら畳む
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const collections = useCollections(current.id);
+  const collectionName = collection ? collections.data?.find((c) => c.id === collection)?.name : undefined;
+  const onSelectCollection = useCallback(
+    (id: string | null) => {
+      setSidebarOpen(false);
+      setParams({ collection: id });
+    },
+    [setParams],
+  );
   const applySavedSearch = useCallback(
     (f: LibraryFilters) => {
+      setSidebarOpen(false);
       setQInput(f.q); // 入力欄の遅延反映が古い語句で URL を書き戻さないように先に揃える
       setParams({
         tab: null,
@@ -212,6 +225,24 @@ export function LibraryView() {
   const allSelected = items.length > 0 && items.every((p) => selected.has(p.id));
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
 
+  function statusSelect(p: PaperLight, className: string) {
+    return (
+      <Select
+        className={className}
+        aria-label={t.library.status}
+        value={p.status}
+        disabled={!canEdit || changeStatus.isPending}
+        onChange={(e) => changeStatus.mutate({ id: p.id, status: e.target.value as PaperStatus })}
+      >
+        {PAPER_STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {t.status[s]}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+
   function toggle(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -223,7 +254,27 @@ export function LibraryView() {
 
   return (
     <div className="flex flex-col gap-4 p-4 md:flex-row">
-      <div className="w-full shrink-0 space-y-4 md:w-56">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="justify-between md:hidden"
+        aria-expanded={sidebarOpen}
+        aria-controls="library-sidebar"
+        onClick={() => setSidebarOpen((v) => !v)}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <FolderTree className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">
+            {collectionName ? `${t.library.sidebarToggle}: ${collectionName}` : t.library.sidebarToggle}
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", sidebarOpen && "rotate-180")} aria-hidden />
+      </Button>
+      <div
+        id="library-sidebar"
+        className={cn("w-full shrink-0 space-y-4 md:w-56", !sidebarOpen && "max-md:hidden")}
+      >
         <CollectionsSidebar selectedId={collection} onSelect={onSelectCollection} />
         <SavedSearches
           filters={{ q, status, year, tag, collection }}
@@ -232,14 +283,14 @@ export function LibraryView() {
         />
       </div>
       <section className="min-w-0 flex-1 space-y-3">
-        <div className="flex gap-1 border-b">
+        <div className="flex gap-1 border-b max-sm:overflow-x-auto">
           {(["all", "wishlist", "duplicates", "trash"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setParams({ tab: tab === "all" ? null : tab, status: null })}
               className={cn(
-                "-mb-px border-b-2 px-3 py-1.5 text-sm",
+                "-mb-px border-b-2 max-sm:shrink-0 max-sm:whitespace-nowrap px-3 py-1.5 text-sm",
                 tab === activeTab ? "border-primary font-medium" : "border-transparent text-muted-foreground",
               )}
             >
@@ -277,7 +328,7 @@ export function LibraryView() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            className="w-64"
+            className="w-64 max-sm:w-full"
             type="search"
             aria-label={t.library.search}
             placeholder={t.library.search}
@@ -328,6 +379,17 @@ export function LibraryView() {
               <option value="csljson">{t.library.exportCsl}</option>
               <option value="bibliography">{t.bibliography.menu}</option>
             </Select>
+            <Button asChild size="sm" variant="outline">
+              <a
+                href={`/api/v1/workspaces/${current.id}/feed`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t.library.feedHint}
+              >
+                <Rss className="h-3.5 w-3.5" aria-hidden />
+                {t.library.feed}
+              </a>
+            </Button>
             {selected.size > 0 && (
               <>
                 <span className="text-xs text-muted-foreground">{fmt(t.library.selected, { n: selected.size })}</span>
@@ -360,9 +422,9 @@ export function LibraryView() {
                 </th>
                 <th className="px-2 py-2">{t.library.colTitle}</th>
                 <th className="hidden px-2 py-2 lg:table-cell">{t.library.colVenue}</th>
-                <th className="w-14 px-2 py-2">{t.library.year}</th>
-                <th className="w-32 px-2 py-2">{t.library.status}</th>
-                <th className="w-8 px-2 py-2">
+                <th className="w-14 px-2 py-2 max-sm:hidden">{t.library.year}</th>
+                <th className="w-32 px-2 py-2 max-sm:hidden">{t.library.status}</th>
+                <th className="w-8 px-2 py-2 max-sm:hidden">
                   <span className="sr-only">{t.library.hasPdf}</span>
                 </th>
                 {canEdit && <th className="w-8 px-2 py-2" />}
@@ -380,9 +442,15 @@ export function LibraryView() {
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <Link href={`/papers/${p.id}`} className="font-medium hover:underline">
+                    <Link href={`/papers/${p.id}`} className="font-medium hover:underline max-sm:[overflow-wrap:anywhere]">
                       {p.title}
                     </Link>
+                    <ItemTypeBadge type={p.item_type} className="ml-1.5 align-middle" />
+                    <RetractionBadge
+                      status={p.retraction_status}
+                      dismissed={p.retraction_dismissed}
+                      className="ml-1.5 align-middle"
+                    />
                     <div className="text-xs text-muted-foreground">{formatAuthors(p.authors)}</div>
                     {p.tags.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -391,25 +459,17 @@ export function LibraryView() {
                         ))}
                       </div>
                     )}
+                    {/* 狭い画面では年・状態・PDF の列を隠し、ここにまとめて出す */}
+                    <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground sm:hidden">
+                      {p.year && <span>{p.year}</span>}
+                      {p.has_pdf && <FileText className="h-3.5 w-3.5" aria-label={t.library.hasPdf} />}
+                      {statusSelect(p, "h-7 w-auto text-xs")}
+                    </div>
                   </td>
                   <td className="hidden px-2 py-2 text-xs text-muted-foreground lg:table-cell">{p.venue}</td>
-                  <td className="px-2 py-2">{p.year}</td>
-                  <td className="px-2 py-2">
-                    <Select
-                      className="h-7 w-full text-xs"
-                      aria-label={t.library.status}
-                      value={p.status}
-                      disabled={!canEdit || changeStatus.isPending}
-                      onChange={(e) => changeStatus.mutate({ id: p.id, status: e.target.value as PaperStatus })}
-                    >
-                      {PAPER_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {t.status[s]}
-                        </option>
-                      ))}
-                    </Select>
-                  </td>
-                  <td className="px-2 py-2">
+                  <td className="px-2 py-2 max-sm:hidden">{p.year}</td>
+                  <td className="px-2 py-2 max-sm:hidden">{statusSelect(p, "h-7 w-full text-xs")}</td>
+                  <td className="px-2 py-2 max-sm:hidden">
                     {p.has_pdf && <FileText className="h-4 w-4 text-muted-foreground" aria-label={t.library.hasPdf} />}
                   </td>
                   {canEdit && (

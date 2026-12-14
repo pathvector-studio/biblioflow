@@ -1,5 +1,5 @@
 import type { Dict } from "@/lib/i18n/ja";
-import type { ImportSummary, PaperDetail } from "@/lib/types";
+import type { EpubAttachment, ImportSummary, PaperDetail } from "@/lib/types";
 
 const BASE = "/api/v1";
 
@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string | null,
+    /** 409 のとき、すでにある論文の id */
+    public paperId: string | null = null,
   ) {
     super(detail ?? `HTTP ${status}`);
   }
@@ -22,6 +24,14 @@ function detailOf(body: unknown): string | null {
   if (body && typeof body === "object" && "detail" in body) {
     const d = (body as { detail: unknown }).detail;
     return typeof d === "string" ? d : null;
+  }
+  return null;
+}
+
+function paperIdOf(body: unknown): string | null {
+  if (body && typeof body === "object" && "paper_id" in body) {
+    const id = (body as { paper_id: unknown }).paper_id;
+    return typeof id === "string" ? id : null;
   }
   return null;
 }
@@ -53,7 +63,7 @@ async function send(path: string, opts: RequestOptions = {}): Promise<Response> 
   if (!res.ok) {
     if (res.status === 401 && !opts.noAuthRedirect) redirectToLogin();
     const body: unknown = await res.json().catch(() => null);
-    throw new ApiError(res.status, detailOf(body));
+    throw new ApiError(res.status, detailOf(body), paperIdOf(body));
   }
   return res;
 }
@@ -85,8 +95,8 @@ export const api = {
     a.remove();
     URL.revokeObjectURL(url);
   },
-  /** テキスト（整形済みの参考文献など）の取得。件数は X-Total-Count */
-  async getText(path: string, query: RequestOptions["query"]): Promise<{ text: string; total: number }> {
+  /** テキスト（整形済みの参考文献・HTML スナップショットなど）の取得。件数は X-Total-Count */
+  async getText(path: string, query?: RequestOptions["query"]): Promise<{ text: string; total: number }> {
     const res = await send(path, { query });
     const text = await res.text();
     return { text, total: Number(res.headers.get("X-Total-Count") ?? 0) };
@@ -145,6 +155,24 @@ export async function importBibliography(file: File, workspaceId: string, dryRun
     throw new ApiError(res.status, detailOf(body));
   }
   return body as ImportSummary;
+}
+
+/** EPUB ファイルを既存の文献に添付する */
+export async function uploadEpub(paperId: string, file: File): Promise<EpubAttachment> {
+  const form = new FormData();
+  form.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/papers/${paperId}/epubs`, { method: "POST", credentials: "same-origin", body: form });
+  } catch {
+    throw new ApiError(0, null);
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401) redirectToLogin();
+    throw new ApiError(res.status, detailOf(body));
+  }
+  return body as EpubAttachment;
 }
 
 /** API エラーを画面に出す文言にする。`overrides` はステータス別に呼び出し側で差し替える */

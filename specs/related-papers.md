@@ -4,7 +4,7 @@
 ロードマップのトラック D「関連文献のリンク」（Zotero の Related 相当、重要度「中」）。今は「この論文はあの論文の続編」「比較対象」といったつながりを、ノートに書くかタグで代用するしかない。論文の詳細画面から、同じワークスペースの別の論文を手で関連付け・解除し、どちらの論文から見ても相手が一覧に出るようにする。
 
 ## 要件
-- [x] R1: テーブル `paper_relations` を足す（マイグレーション `0012`）。列は `paper_a_id`・`paper_b_id`（どちらも papers、`ON DELETE CASCADE`）、`created_by`（users、`ON DELETE SET NULL`）、`created_at`。主キーは `(paper_a_id, paper_b_id)` で、`CHECK (paper_a_id < paper_b_id)` により 1 組の論文につき 1 行（向きを持たない）にする。`paper_b_id` 側からも引けるよう `paper_b_id` に索引を張る。ワークスペースの列は持たない（両端の論文が同じワークスペースにあることを作成時に確かめる。論文はワークスペースを移らない）。
+- [x] R1: テーブル `paper_relations` を足す（マイグレーション `0015`）。列は `paper_a_id`・`paper_b_id`（どちらも papers、`ON DELETE CASCADE`）、`created_by`（users、`ON DELETE SET NULL`）、`created_at`。主キーは `(paper_a_id, paper_b_id)` で、`CHECK (paper_a_id < paper_b_id)` により 1 組の論文につき 1 行（向きを持たない）にする。`paper_b_id` 側からも引けるよう `paper_b_id` に索引を張る。ワークスペースの列は持たない（両端の論文が同じワークスペースにあることを作成時に確かめる。論文はワークスペースを移らない）。
 - [x] R2: `GET /api/v1/papers/{id}/related`（`read:papers`、viewer 以上）。相手側の論文を `PaperLight` の欄に `related_at`（リンクを作った日時）を足して、タイトル順（大文字小文字を区別しない）で返す。どちらの論文から作ったリンクでも両方の一覧に出る。論文が見えない・ゴミ箱にあれば 404。
 - [x] R3: `PUT /api/v1/papers/{id}/related/{other_id}`（`write:papers`、`{id}` のワークスペースで editor 以上）。リンクを作り、相手の `RelatedPaper` を返す（200）。すでにリンクがあれば何もせず同じ応答を返す（冪等）。`{other_id}` が見えない・ゴミ箱にあれば 404。見えるが別のワークスペースの論文なら 422、自分自身なら 422。1 論文あたり 200 件まで（超えたら 409）。
 - [x] R4: `DELETE /api/v1/papers/{id}/related/{other_id}`（`write:papers`、editor 以上、204）。リンクがない・相手が見えない・相手がゴミ箱にあれば 404。

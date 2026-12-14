@@ -63,8 +63,17 @@
 	# Chunked bodies are cut by request_body max_size, which also answers 413.
 	# The API enforces the same limits itself (app/main.py), so these must stay in sync.
 
-	# PDF upload: the only route that takes a large body (MAX_UPLOAD_MB, as in the API).
+	# PDF upload: takes a large body (MAX_UPLOAD_MB, as in the API).
 	handle /api/v1/papers/upload {
+		import body_limit {$MAX_UPLOAD_MB:50}
+		reverse_proxy biblioflow-api:8000 {
+			import upstream_headers
+		}
+	}
+
+	# EPUB attachment upload: same MAX_UPLOAD_MB limit as PDF upload.
+	@epub_upload path /api/v1/papers/*/epubs
+	handle @epub_upload {
 		import body_limit {$MAX_UPLOAD_MB:50}
 		reverse_proxy biblioflow-api:8000 {
 			import upstream_headers

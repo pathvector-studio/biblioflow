@@ -15,8 +15,8 @@ from typing import Any, Literal
 Lang = Literal["en", "ja"]
 
 _LABELS: dict[str, dict[str, str]] = {
-    "en": {"heading": "## Annotations", "page": "### p. {n}", "area": "*[Area]*"},
-    "ja": {"heading": "## 注釈", "page": "### {n} ページ", "area": "*[図・範囲]*"},
+    "en": {"heading": "## Annotations", "page": "### p. {n}", "area": "*[Area]*", "underline": "*[Underline]*"},
+    "ja": {"heading": "## 注釈", "page": "### {n} ページ", "area": "*[図・範囲]*", "underline": "*[下線]*"},
 }
 
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]<>#!|~])")
@@ -25,7 +25,7 @@ _WS = re.compile(r"\s+")
 
 @dataclass(frozen=True)
 class ExportItem:
-    kind: str  # highlight | area | note
+    kind: str  # highlight | underline | area | note
     page_number: int
     position: dict[str, Any]
     content_text: str | None
@@ -59,6 +59,8 @@ def _blocks(item: ExportItem, labels: dict[str, str]) -> list[str]:
     parts: list[str] = []
     if item.kind == "area":
         parts.append(f"> {labels['area']}")
+    elif item.kind == "underline" and item.content_text and item.content_text.strip():
+        parts.append(f"> {labels['underline']} {escape_inline(item.content_text)}")
     elif item.kind == "highlight" and item.content_text and item.content_text.strip():
         parts.append(f"> {escape_inline(item.content_text)}")
     comment = (item.comment or "").strip()

@@ -3,7 +3,8 @@
 import { NotebookPen, Pencil, Trash2 } from "lucide-react";
 import { fmt, useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
-import type { Annotation } from "@/lib/types";
+import type { Annotation, AnnotationKind } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export function AnnotationsTab({
@@ -45,15 +46,44 @@ export function AnnotationsTab({
       <ul className="space-y-2">
         {sorted.map((a) => {
           const mine = canEdit && (a.user_id === me.data?.user.id || isOwner);
+          const color = a.color ?? "#fde047";
+          const kindLabel: Record<AnnotationKind, string> = {
+            highlight: t.reader.textKind,
+            underline: t.reader.underlineKind,
+            area: t.reader.areaKind,
+            note: t.reader.noteKind,
+          };
           return (
             <li key={a.id} className="flex gap-2 rounded-md border p-2 text-sm">
-              <span className="mt-1 h-3 w-3 shrink-0 rounded-full border border-black/20" style={{ background: a.color ?? "#fde047" }} />
+              {a.kind === "underline" ? (
+                <span
+                  aria-hidden
+                  className="mt-2.5 h-0.5 w-3 shrink-0 rounded-full"
+                  style={{ background: color }}
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="mt-1 h-3 w-3 shrink-0 rounded-full border border-black/20"
+                  style={{ background: color }}
+                />
+              )}
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFocus(a)}>
                 <span className="text-xs text-muted-foreground">
-                  {fmt(t.reader.pageLabel, { n: a.page_number })} · {a.kind === "area" ? t.reader.areaKind : t.reader.textKind} ·{" "}
+                  {fmt(t.reader.pageLabel, { n: a.page_number })} · {kindLabel[a.kind]} ·{" "}
                   {a.user_display_name}
                 </span>
-                {a.content_text && <span className="mt-0.5 line-clamp-3 block italic">{a.content_text}</span>}
+                {a.content_text && (
+                  <span
+                    className={cn(
+                      "mt-0.5 line-clamp-3 block",
+                      a.kind === "underline" ? "underline decoration-2 underline-offset-2" : "italic",
+                    )}
+                    style={a.kind === "underline" ? { textDecorationColor: color } : undefined}
+                  >
+                    {a.content_text}
+                  </span>
+                )}
                 {a.comment && <span className="mt-0.5 block whitespace-pre-wrap">{a.comment}</span>}
               </button>
               {mine && (

@@ -7,6 +7,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import Principal, get_paper_for_user, require_scopes
@@ -104,13 +105,20 @@ async def link_related(
     if exists_ is None:
         if await _count(db, paper.id) >= MAX_PER_PAPER or await _count(db, other.id) >= MAX_PER_PAPER:
             raise HTTPException(status_code=409, detail=f"At most {MAX_PER_PAPER} related papers per paper")
-        await db.execute(
-            pg_insert(PaperRelation)
-            .values(paper_a_id=a, paper_b_id=b, created_by=principal.user.id)
-            .on_conflict_do_nothing()
-        )
-        await db.commit()
-    return (await _related(db, paper, other.id))[0]
+        try:
+            await db.execute(
+                pg_insert(PaperRelation)
+                .values(paper_a_id=a, paper_b_id=b, created_by=principal.user.id)
+                .on_conflict_do_nothing()
+            )
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raise not_found() from None
+    rows = await _related(db, paper, other.id)
+    if not rows:
+        raise not_found()
+    return rows[0]
 
 
 @router.delete("/{other_id}", status_code=204)

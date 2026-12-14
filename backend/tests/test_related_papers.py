@@ -2,6 +2,7 @@
 import uuid
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1 import related as related_api
 from app.db.session import get_sessionmaker
@@ -150,3 +151,32 @@ async def test_merge_moves_links_to_primary(login, resolver):
     assert await related_ids(c, only_dup) == [primary]
     assert await related_ids(c, shared) == [primary]
     assert await n_links() == 2
+
+
+async def test_link_concurrent_delete_or_unlink_returns_404(login, resolver, monkeypatch):
+    _, c = await login("a@example.com")
+    p, q = await add(c, "Paper P"), await add(c, "Paper Q")
+
+    # Concurrent unlink or trash between insert/exists-check and readback must return 404, not 500 (IndexError).
+    async def empty_related(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(related_api, "_related", empty_related)
+    r = await c.put(url(p, q))
+    assert r.status_code == 404, r.text
+    # Same when the link row already exists and disappears before readback.
+    r = await c.put(url(p, q))
+    assert r.status_code == 404, r.text
+
+
+async def test_link_concurrent_integrity_error_returns_404(login, resolver, monkeypatch):
+    _, c = await login("a@example.com")
+    p, q = await add(c, "Paper P"), await add(c, "Paper Q")
+
+    # Concurrent permanent delete causing an IntegrityError on insert/commit must return 404, not 500.
+    def failing_insert(*_args, **_kwargs):
+        raise IntegrityError("INSERT", {}, Exception("fk violation"))
+
+    monkeypatch.setattr(related_api, "pg_insert", failing_insert)
+    r = await c.put(url(p, q))
+    assert r.status_code == 404, r.text

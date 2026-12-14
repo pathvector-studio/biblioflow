@@ -1,0 +1,266 @@
+"""Books by ISBN (specs/book-isbn.md). All HTTP is mocked; no real network."""
+
+import httpx
+import pytest
+
+from app.api.v1 import books as books_api
+from app.core.config import get_settings
+from app.core.net import USER_AGENT
+from app.services import books
+from app.services.metadata.isbn import isbn10_of, normalize_isbn
+from tests.helpers import join_workspace
+
+API = "/api/v1"
+ISBN13 = "9780262033848"  # Introduction to Algorithms, 3rd ed.
+ISBN10 = "0262033844"
+OL_URL = "https://openlibrary.org/api/books"
+
+
+# ------------------------------------------------------------------ ISBN normalization
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("978-0-262-03384-8", ISBN13),
+        ("ISBN 978-0262033848", ISBN13),
+        ("ISBN-13: 9780262033848", ISBN13),
+        ("0-262-03384-4", ISBN13),
+        ("isbn:0262033844", ISBN13),
+        ("4-00-310101-4", "9784003101018"),
+        ("0-8044-2957-x", "9780804429573"),  # ISBN-10 check digit X, lower case
+        ("979-10-90636-07-1", "9791090636071"),
+        ("9780262033849", None),  # bad check digit
+        ("0262033845", None),
+        ("978026203384", None),  # 12 digits
+        ("1234567890123", None),  # not 978/979
+        ("97802620338X8", None),
+        ("", None),
+        ("abc", None),
+    ],
+)
+def test_normalize_isbn(raw, expected):
+    assert normalize_isbn(raw) == expected
+
+
+def test_isbn10_of():
+    assert isbn10_of(ISBN13) == ISBN10
+    assert isbn10_of("9780804429573") == "080442957X"
+    assert isbn10_of("9791090636071") is None
+
+
+# ------------------------------------------------------------------ fixtures
+@pytest.fixture
+def lookup_on(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "book_lookup_enabled", True)
+    return s
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Every outgoing request goes through ``web.handler`` (``web.response`` or a callable)."""
+
+    class Web:
+        def __init__(self) -> None:
+            self.response: httpx.Response | Exception | None = None
+            self.seen: list[httpx.Request] = []
+
+        def handler(self, request: httpx.Request) -> httpx.Response:
+            self.seen.append(request)
+            if isinstance(self.response, Exception):
+                raise self.response
+            return self.response if self.response is not None else httpx.Response(404)
+
+        def factory(self):
+            client = books.lookup_client()  # same class/options/headers as production, but no real network
+            client._transport = httpx.MockTransport(self.handler)
+            return client
+
+    w = Web()
+    monkeypatch.setattr(books_api, "_lookup_client_factory", w.factory)
+    return w
+
+
+def ol_record(**over):
+    rec = {
+        "title": "Introduction to Algorithms",
+        "subtitle": "Third Edition",
+        "authors": [{"name": "Thomas H. Cormen"}, {"name": "夏目 漱石"}, {"name": ""}, {"url": "x"}],
+        "publishers": [{"name": "  MIT  Press "}, {"name": "Other"}],
+        "publish_date": "July 31, 2009",
+    }
+    rec.update(over)
+    return rec
+
+
+async def lookup(c, isbn):
+    return await c.post(f"{API}/books/lookup", json={"isbn": isbn})
+
+
+async def add_book(c, isbn=ISBN13, **kw):
+    body = {"isbn": isbn, "title": "Introduction to Algorithms", "authors": [{"family": "Cormen", "given": "Thomas H."}],
+            "year": 2009, "publisher": "MIT Press", **kw}
+    return await c.post(f"{API}/books", json=body)
+
+
+async def personal_ws(c) -> dict:
+    return next(w for w in (await c.get(f"{API}/workspaces")).json() if w["kind"] == "personal")
+
+
+# ------------------------------------------------------------------ lookup
+async def test_disabled_by_default(login, web, monkeypatch):
+    assert type(get_settings()).model_fields["book_lookup_enabled"].default is False
+    monkeypatch.setattr(get_settings(), "book_lookup_enabled", False)
+    _, c = await login("a@example.com")
+    r = await c.get(f"{API}/books/lookup/status")
+    assert r.status_code == 200 and r.json() == {"enabled": False, "problem": "BOOK_LOOKUP_ENABLED is false"}
+    assert (await lookup(c, ISBN13)).status_code == 404
+    assert web.seen == []  # neither the status nor a disabled lookup contacts anyone
+
+
+async def test_lookup_found(login, lookup_on, web):
+    web.response = httpx.Response(200, json={f"ISBN:{ISBN13}": ol_record()})
+    _, c = await login("a@example.com")
+    assert (await c.get(f"{API}/books/lookup/status")).json() == {"enabled": True, "problem": None}
+    r = await lookup(c, "978-0-262-03384-8")
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "outcome": "found",
+        "reason": None,
+        "isbn": ISBN13,
+        "book": {
+            "isbn": ISBN13,
+            "title": "Introduction to Algorithms: Third Edition",
+            "authors": [{"family": "Cormen", "given": "Thomas H."}, {"family": "夏目 漱石", "given": None}],
+            "year": 2009,
+            "publisher": "MIT Press",
+            "source": "openlibrary",
+        },
+    }
+    (req,) = web.seen
+    assert req.url.host == "openlibrary.org" and req.url.path == "/api/books"
+    assert req.url.params["bibkeys"] == f"ISBN:{ISBN13},ISBN:{ISBN10}"
+    assert req.url.params["jscmd"] == "data" and req.url.params["format"] == "json"
+    assert req.headers["user-agent"] == USER_AGENT and "mailto" not in req.headers["user-agent"]
+
+
+async def test_lookup_uses_isbn10_key(login, lookup_on, web):
+    web.response = httpx.Response(200, json={f"ISBN:{ISBN10}": ol_record(subtitle=None, publish_date="1990")})
+    _, c = await login("a@example.com")
+    body = (await lookup(c, ISBN10)).json()
+    assert body["outcome"] == "found" and body["isbn"] == ISBN13
+    assert body["book"]["title"] == "Introduction to Algorithms" and body["book"]["year"] == 1990
+
+
+@pytest.mark.parametrize(
+    "response, outcome, reason",
+    [
+        (httpx.Response(200, json={}), "not_found", None),
+        (httpx.Response(200, json={f"ISBN:{ISBN13}": {"publishers": [{"name": "X"}]}}), "not_found", None),
+        (httpx.Response(503, text="down"), "failed", "lookup_failed"),
+        (httpx.Response(200, text="<html>"), "failed", "lookup_failed"),
+        (httpx.Response(200, json=["not", "a", "dict"]), "failed", "lookup_failed"),
+        (httpx.ConnectError("boom"), "failed", "lookup_failed"),
+        (httpx.Response(302, headers={"location": "https://evil.example.com/"}), "failed", "blocked"),
+    ],
+)
+async def test_lookup_not_found_and_failures(login, lookup_on, web, response, outcome, reason):
+    web.response = response
+    _, c = await login("a@example.com")
+    r = await lookup(c, ISBN13)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"outcome": outcome, "reason": reason, "isbn": ISBN13, "book": None}
+
+
+async def test_lookup_invalid_isbn_and_scopes(login, lookup_on, web, pat_client):
+    _, c = await login("a@example.com")
+    assert (await lookup(c, "9780262033849")).status_code == 422
+    assert web.seen == []
+    web.response = httpx.Response(200, json={})
+    reader = await pat_client(c, scopes=("read:papers",))
+    assert (await lookup(reader, ISBN13)).status_code == 200
+
+
+# ------------------------------------------------------------------ register
+async def test_create_book_without_network(login, storage, web, pat_client):
+    _, c = await login("a@example.com")
+    r = await add_book(c, "0-262-03384-4", tags=["algorithms"])
+    assert r.status_code == 201, r.text
+    book = r.json()
+    assert web.seen == []  # registering never contacts anyone
+    assert book["item_type"] == "book" and book["identifier_type"] == "isbn" and book["identifier"] == ISBN13
+    assert book["publisher"] == "MIT Press" and book["status"] == "unread" and book["has_pdf"] is False
+    assert book["tags"] == ["algorithms"] and book["citekey"] == "cormen2009introduction"
+    assert book["bibtex"].startswith("@book{cormen2009introduction,")
+    assert "publisher = {MIT Press}" in book["bibtex"] and f"isbn = {{{ISBN13}}}" in book["bibtex"]
+
+    # the same ISBN again (as ISBN-13 with hyphens): 409 with the existing id
+    r = await add_book(c, "978-0-262-03384-8")
+    assert r.status_code == 409 and r.json()["paper_id"] == book["id"]
+    assert (await add_book(c, "0262033845")).status_code == 422
+    assert (await add_book(c, ISBN13, title="   ")).status_code == 422
+
+    # in the trash: still reserved
+    assert (await c.delete(f"{API}/papers/{book['id']}")).status_code == 204
+    r = await add_book(c)
+    assert r.status_code == 409 and r.json()["detail"] == "paper_in_trash"
+
+    reader = await pat_client(c, scopes=("read:papers",))
+    assert (await add_book(reader, "9784003101018")).status_code == 403
+
+
+async def test_book_permissions(login, storage):
+    _, owner = await login("owner@example.com")
+    _, other = await login("other@example.com")
+    shared = (await owner.post(f"{API}/workspaces", json={"name": "Lab"})).json()
+    await join_workspace(owner, other, shared["id"], "other@example.com", role="viewer")
+    assert (await add_book(other, workspace_id=shared["id"])).status_code == 404  # viewer
+    r = await add_book(owner, workspace_id=shared["id"], status="wishlist")
+    assert r.status_code == 201 and r.json()["status"] == "wishlist"
+    _, stranger = await login("stranger@example.com")
+    assert (await stranger.get(f"{API}/papers/{r.json()['id']}")).status_code == 404
+    # the same ISBN in another workspace is fine
+    assert (await add_book(owner)).status_code == 201
+
+
+async def test_book_in_library_features(login, storage):
+    _, c = await login("a@example.com")
+    ws = await personal_ws(c)
+    book = (await add_book(c)).json()
+    article = (await c.post(f"{API}/papers/metadata-only", json={"title": "A paper about 9780262033848"})).json()
+    assert article["item_type"] == "paper" and article["publisher"] is None
+
+    rows = (await c.get(f"{API}/papers/light")).json()
+    assert {r["id"]: r["item_type"] for r in rows} == {book["id"]: "book", article["id"]: "paper"}
+    # an ISBN in any form finds the book (and the paper whose title contains the digits)
+    found = (await c.get(f"{API}/papers/light", params={"q": "0-262-03384-4"})).json()
+    assert [r["id"] for r in found] == [book["id"]]
+    found = (await c.get(f"{API}/papers/light", params={"q": "978-0-262-03384-8"})).json()
+    assert [r["id"] for r in found] == [book["id"]]
+    found = {r["id"] for r in (await c.get(f"{API}/papers/light", params={"q": ISBN13})).json()}
+    assert found == {book["id"], article["id"]}
+
+    coll = (await c.post(f"{API}/collections", json={"workspace_id": ws["id"], "name": "Shelf"})).json()
+    r = await c.patch(
+        f"{API}/papers/{book['id']}",
+        json={"tags": ["textbook"], "collection_ids": [coll["id"]], "notes_md": "ch. 3", "publisher": "The MIT Press"},
+    )
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["tags"] == ["textbook"] and b["collection_ids"] == [coll["id"]] and b["notes_md"] == "ch. 3"
+    assert b["publisher"] == "The MIT Press" and "publisher = {The MIT Press}" in b["bibtex"]
+    assert b["item_type"] == "book" and b["identifier"] == ISBN13
+    rows = (await c.get(f"{API}/papers/light", params={"collection_id": coll["id"]})).json()
+    assert [r["id"] for r in rows] == [book["id"]]
+    assert (await c.patch(f"{API}/papers/{book['id']}", json={"publisher": None})).json()["publisher"] is None
+
+
+async def test_book_exports(login, storage):
+    _, c = await login("a@example.com")
+    await add_book(c)
+    bib = (await c.get(f"{API}/export", params={"format": "bibtex"})).text
+    assert bib.startswith("@book{cormen2009introduction,") and "publisher = {MIT Press}" in bib
+    ris = (await c.get(f"{API}/export", params={"format": "ris"})).text
+    assert "TY  - BOOK\r\n" in ris and "PB  - MIT Press\r\n" in ris and f"SN  - {ISBN13}\r\n" in ris
+    (item,) = (await c.get(f"{API}/export", params={"format": "csljson"})).json()
+    assert item["type"] == "book" and item["publisher"] == "MIT Press" and item["ISBN"] == ISBN13
+    assert "container-title" not in item

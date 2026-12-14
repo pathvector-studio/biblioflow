@@ -1,6 +1,10 @@
 export type PaperStatus = "unread" | "reading" | "read" | "wishlist";
 export const PAPER_STATUSES: PaperStatus[] = ["unread", "reading", "read", "wishlist"];
 
+export type PaperItemType = "paper" | "chapter" | "phdthesis" | "mastersthesis";
+export type ItemType = PaperItemType | "book";
+export const ITEM_TYPES: PaperItemType[] = ["paper", "chapter", "phdthesis", "mastersthesis"];
+
 export type Role = "viewer" | "editor" | "owner";
 
 export interface Author {
@@ -106,6 +110,50 @@ export interface AutoExport {
   created_at: string;
 }
 
+export type RetractionNoticeKind = "retracted" | "concern" | "corrected";
+export type RetractionStatus = "none" | RetractionNoticeKind;
+export type RetractionCheckReason = "unknown_doi" | "lookup_failed" | "timeout";
+
+export interface RetractionNotice {
+  kind: RetractionNoticeKind;
+  type: string | null;
+  label: string | null;
+  doi: string | null;
+  date: string | null;
+  source: string | null;
+}
+
+export interface WebSnapshot {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string | null;
+  content_type: string;
+  size: number;
+  sha256: string;
+  captured_at: string;
+}
+
+export interface EpubAttachment {
+  id: string;
+  filename: string;
+  title: string | null;
+  authors: string[];
+  isbn: string | null;
+  size: number;
+  sha256: string;
+  uploaded_at: string;
+}
+
+export interface RetractionCheckResult {
+  outcome: "checked" | "not_found" | "failed";
+  status: RetractionStatus | null;
+  notices: RetractionNotice[];
+  checked_at: string | null;
+  reason: RetractionCheckReason | null;
+  paper: PaperDetail | null;
+}
+
 export interface PaperLight {
   id: string;
   identifier: string;
@@ -118,6 +166,9 @@ export interface PaperLight {
   status: PaperStatus;
   has_pdf: boolean;
   relative_file_path: string | null;
+  item_type: ItemType;
+  retraction_status: RetractionStatus | null;
+  retraction_dismissed: boolean;
 }
 
 /** ゴミ箱の論文（`GET /papers/trash`） */
@@ -133,6 +184,8 @@ export interface RelatedPaper extends PaperLight {
 
 export interface PaperDetail extends PaperLight {
   workspace_id: string;
+  identifier_type: "arxiv" | "doi" | "internal" | "isbn";
+  publisher: string | null;
   doi: string | null;
   arxiv_id: string | null;
   abstract: string | null;
@@ -140,6 +193,9 @@ export interface PaperDetail extends PaperLight {
   notes_md: string;
   collection_ids: string[];
   page_count: number | null;
+  retraction_checked_at: string | null;
+  retraction_dismissed_at: string | null;
+  retraction_notices: RetractionNotice[];
   updated_at: string;
 }
 
@@ -148,8 +204,10 @@ export interface PaperPatch {
   authors?: Author[];
   year?: number | null;
   venue?: string | null;
+  publisher?: string | null;
   abstract?: string | null;
   status?: PaperStatus;
+  item_type?: PaperItemType;
   citekey?: string;
   notes_md?: string;
   tags?: string[];
@@ -163,6 +221,7 @@ export interface LookupItem {
   authors: Author[];
   year: number | null;
   venue: string | null;
+  item_type?: ItemType;
   bibtex: string;
 }
 
@@ -170,6 +229,25 @@ export interface LookupResult {
   query: string;
   kind: "arxiv" | "doi" | "title";
   results: LookupItem[];
+}
+
+export interface BookLookupStatus {
+  enabled: boolean;
+  problem: string | null;
+}
+
+export interface BookLookupResult {
+  outcome: "found" | "not_found" | "failed";
+  reason: "lookup_failed" | "blocked" | "timeout" | null;
+  isbn: string;
+  book: {
+    isbn: string;
+    title: string;
+    authors: Author[];
+    year: number | null;
+    publisher: string | null;
+    source: "openlibrary";
+  } | null;
 }
 
 export interface Tag {
@@ -215,7 +293,7 @@ export interface CreatedApiToken extends ApiToken {
   token: string;
 }
 
-export type AnnotationKind = "highlight" | "area" | "note";
+export type AnnotationKind = "highlight" | "area" | "note" | "underline";
 
 export interface Annotation {
   id: string;

@@ -12,6 +12,7 @@ import { api, describeError } from "@/lib/api";
 import { formatAuthors } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useMe, useWorkspaceRole } from "@/lib/session";
+import { cn } from "@/lib/utils";
 import type { RegionCapture } from "@/lib/ai/crop";
 import type { Annotation, AnnotationDraft, ChatStatus, Citation, PaperChunks, PaperDetail } from "@/lib/types";
 import {
@@ -29,8 +30,12 @@ import { AnnotationExportDialog } from "@/components/paper/annotation-export-dia
 import { AiTab, type ExplainRequest } from "@/components/paper/ai-tab";
 import { AnnotationsTab } from "@/components/paper/annotations-tab";
 import { BibliographyTab } from "@/components/paper/bibliography-tab";
+import { EpubsTab } from "@/components/paper/epubs-tab";
+import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
 import { RelatedTab } from "@/components/paper/related-tab";
+import { RetractionBadge } from "@/components/paper/retraction-badge";
+import { SnapshotsTab } from "@/components/paper/snapshots-tab";
 import { UploadBox } from "@/components/paper/upload-box";
 import type { CitationRequest } from "@/components/paper/pdf-pane";
 
@@ -58,6 +63,8 @@ export function PaperView({ paperId }: { paperId: string }) {
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null);
   const [citation, setCitation] = useState<CitationRequest | null>(null);
   const [tab, setTab] = useState("notes");
+  // 狭い画面（md 未満）では PDF と右ペインを切り替えて片方だけを出す。null は「既定」（PDF があれば PDF）
+  const [mobilePane, setMobilePane] = useState<"pdf" | "side" | null>(null);
   const [editing, setEditing] = useState<Annotation | null>(null);
   const [deleting, setDeleting] = useState<Annotation | null>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -88,6 +95,7 @@ export function PaperView({ paperId }: { paperId: string }) {
       setNoteAppend({ markdown, nonce: Date.now() });
       setExporting(false);
       setTab("notes");
+      setMobilePane("side");
       toast.success(t.reader.exportAdded);
     },
     [t],
@@ -95,6 +103,7 @@ export function PaperView({ paperId }: { paperId: string }) {
   const [explainRequest, setExplainRequest] = useState<ExplainRequest | null>(null);
   const onExplain = useCallback((capture: RegionCapture, question: string) => {
     setTab("ai");
+    setMobilePane("side");
     setExplainRequest({ capture, question, nonce: Date.now() });
   }, []);
 
@@ -162,10 +171,10 @@ export function PaperView({ paperId }: { paperId: string }) {
   );
   const onEdit = useCallback((a: Annotation) => setEditing(a), []);
   const onDelete = useCallback((a: Annotation) => setDeleting(a), []);
-  const onCite = useCallback(
-    (c: Citation) => setCitation({ pageNumber: c.page_number, bboxes: c.bboxes, nonce: Date.now() }),
-    [],
-  );
+  const onCite = useCallback((c: Citation) => {
+    setMobilePane("pdf");
+    setCitation({ pageNumber: c.page_number, bboxes: c.bboxes, nonce: Date.now() });
+  }, []);
   const onCreate = useCallback((d: AnnotationDraft) => createAnnotation(d), [createAnnotation]);
 
   function onDividerPointerDown(e: React.PointerEvent<HTMLDivElement>) {
@@ -180,6 +189,7 @@ export function PaperView({ paperId }: { paperId: string }) {
   if (paper.isError) return <p className="p-6 text-sm text-destructive">{describeError(t, paper.error)}</p>;
   if (!paper.data) return <p className="p-6 text-sm text-muted-foreground">{t.common.loading}</p>;
   const p = paper.data;
+  const pane = mobilePane ?? (p.has_pdf ? "pdf" : "side");
 
   return (
     <div className="flex h-full flex-col">
@@ -187,15 +197,40 @@ export function PaperView({ paperId }: { paperId: string }) {
         <Link href="/library" className="text-muted-foreground hover:text-foreground" aria-label={t.nav.library}>
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold">{p.title}</h1>
+        <div className="min-w-0 max-md:flex-1">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-sm font-semibold">{p.title}</h1>
+            <ItemTypeBadge type={p.item_type} className="shrink-0" />
+            <RetractionBadge status={p.retraction_status} dismissed={p.retraction_dismissed} className="shrink-0" />
+          </div>
           <p className="truncate text-xs text-muted-foreground">
             {[formatAuthors(p.authors), p.year, p.venue].filter(Boolean).join(" · ")}
           </p>
         </div>
+        <div role="group" aria-label={t.reader.paneSwitch} className="flex shrink-0 rounded-md border p-0.5 md:hidden">
+          {(["pdf", "side"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={pane === v}
+              onClick={() => setMobilePane(v)}
+              className={cn(
+                "rounded px-2 py-1 text-xs",
+                pane === v ? "bg-accent font-medium" : "text-muted-foreground",
+              )}
+            >
+              {v === "pdf" ? t.reader.panePdf : t.reader.paneSide}
+            </button>
+          ))}
+        </div>
       </div>
       <div ref={container} className="flex min-h-0 flex-1 flex-col md:flex-row" style={{ "--split": `${split}%` } as React.CSSProperties}>
-        <div className="h-[60vh] shrink-0 overflow-auto md:h-auto md:basis-[var(--split)]">
+        <div
+          className={cn(
+            "shrink-0 overflow-auto max-md:min-h-0 max-md:flex-1 md:h-auto md:basis-[var(--split)]",
+            pane !== "pdf" && "max-md:hidden",
+          )}
+        >
           {p.has_pdf ? (
             <PdfPane
               key={p.id}
@@ -240,12 +275,18 @@ export function PaperView({ paperId }: { paperId: string }) {
           }}
           className="hidden w-1.5 shrink-0 cursor-col-resize bg-border hover:bg-primary/40 focus-visible:bg-primary/40 md:block"
         />
-        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
-          <TabsList className="self-start">
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          className={cn("flex min-h-0 min-w-0 flex-1 flex-col p-3", pane !== "side" && "max-md:hidden")}
+        >
+          <TabsList className="self-start max-md:max-w-full max-md:justify-start max-md:overflow-x-auto">
             <TabsTrigger value="notes">{t.reader.tabNotes}</TabsTrigger>
             <TabsTrigger value="bibliography">{t.reader.tabBibliography}</TabsTrigger>
             <TabsTrigger value="annotations">{t.reader.tabAnnotations}</TabsTrigger>
             <TabsTrigger value="related">{t.reader.tabRelated}</TabsTrigger>
+            <TabsTrigger value="snapshots">{t.reader.tabSnapshots}</TabsTrigger>
+            <TabsTrigger value="epubs">{t.reader.tabEpubs}</TabsTrigger>
             <TabsTrigger value="ai">{t.reader.tabAi}</TabsTrigger>
           </TabsList>
           <TabsContent value="notes" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
@@ -259,7 +300,10 @@ export function PaperView({ paperId }: { paperId: string }) {
               annotations={annotations.data ?? []}
               canEdit={canEdit}
               isOwner={isOwner}
-              onFocus={(a) => setFocus({ id: a.id, nonce: Date.now() })}
+              onFocus={(a) => {
+                setMobilePane("pdf");
+                setFocus({ id: a.id, nonce: Date.now() });
+              }}
               onEdit={onEdit}
               onDelete={onDelete}
               onExport={() => setExporting(true)}
@@ -267,6 +311,12 @@ export function PaperView({ paperId }: { paperId: string }) {
           </TabsContent>
           <TabsContent value="related" className="mt-3 min-h-0 flex-1 overflow-auto">
             <RelatedTab key={p.id} paper={p} />
+          </TabsContent>
+          <TabsContent value="snapshots" className="mt-3 min-h-0 flex-1 overflow-auto">
+            <SnapshotsTab key={p.id} paperId={p.id} canEdit={canEdit} />
+          </TabsContent>
+          <TabsContent value="epubs" className="mt-3 min-h-0 flex-1 overflow-auto">
+            <EpubsTab key={p.id} paperId={p.id} canEdit={canEdit} />
           </TabsContent>
           <TabsContent value="ai" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
             <AiTab key={p.id} paperId={p.id} active={tab === "ai"} onCite={onCite} explainRequest={explainRequest} />

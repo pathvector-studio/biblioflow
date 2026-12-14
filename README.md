@@ -82,6 +82,8 @@ To go back, restore that backup on the previous release (see [Backup and restore
 
 **Open-access PDFs (optional, off by default).** Set `OA_PDF_FETCH_ENABLED=true` and `UNPAYWALL_EMAIL=you@example.com` in `.env` and restart. A paper that has a DOI but no PDF then shows "Find an open-access PDF" to editors. Only when someone presses it, the API sends the paper's DOI and that email address to [Unpaywall](https://unpaywall.org/products/api) (Unpaywall's terms ask for a contact address), then downloads the PDF from the publisher or repository Unpaywall names (plain HTTPS GETs through the SSRF guard, at most 3 locations, the upload size limit, 2 minutes in all). Publisher sites often refuse server downloads; BiblioFlow does not work around that, so upload the PDF yourself in that case. Details: `specs/oa-pdf-fetch.md`.
 
+**Books by ISBN.** The Add page has a "Add a book (ISBN)" form: enter the ISBN, title, authors, year and publisher and the book joins the library like any paper (tags, collections, notes, export as `@book` / `TY  - BOOK` / CSL `book`, bibliographies). Fetching those details from the ISBN is optional and off by default: set `BOOK_LOOKUP_ENABLED=true` in `.env` and restart, and the form shows "Fetch from Open Library". Only when someone presses it, the API sends that ISBN (nothing else, no email address) to [Open Library](https://openlibrary.org/developers/api). Details: `specs/book-isbn.md`.
+
 ## Create a user
 
 Self-registration is off by default (`ALLOW_REGISTRATION=false`). Create accounts from the CLI, in a terminal (the password prompt needs a TTY):
@@ -324,7 +326,7 @@ Run the backup daily and verify the latest snapshot weekly. With cron (`crontab 
 # daily 03:00: snapshot
 0 3 * * *  cd /path/to/biblioflow && PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin BACKUP_DIR=/mnt/nas/biblioflow scripts/backup.sh >> /mnt/nas/biblioflow.log 2>&1
 # Sunday 03:30: restore the newest snapshot into a throwaway database and compare
-30 3 * * 0 cd /path/to/biblioflow && PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin scripts/restore.sh --check "$(ls -1d /mnt/nas/biblioflow/2*Z | tail -n 1)" >> /mnt/nas/biblioflow.log 2>&1
+30 3 * * 0 cd /path/to/biblioflow && PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin scripts/restore.sh --check "$(ls -1d /mnt/nas/biblioflow/2*Z* | LC_ALL=C sort | tail -n 1)" >> /mnt/nas/biblioflow.log 2>&1
 ```
 
 - cron runs with a minimal `PATH`; it must include the directory of the `docker` CLI (`/usr/local/bin` for Docker Desktop and OrbStack on macOS, `/usr/bin` on most Linux distributions).

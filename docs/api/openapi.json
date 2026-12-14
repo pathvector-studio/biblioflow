@@ -141,7 +141,8 @@
         "enum": [
           "highlight",
           "area",
-          "note"
+          "note",
+          "underline"
         ],
         "title": "AnnotationKind",
         "type": "string"
@@ -579,6 +580,245 @@
           "file"
         ],
         "title": "Body_preview_import_api_v1_imports_preview_post",
+        "type": "object"
+      },
+      "Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post",
+        "type": "object"
+      },
+      "BookIn": {
+        "description": "Register a book from values the user has checked. Never contacts anyone (lookup is a separate call).",
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "maxItems": 500,
+            "title": "Authors",
+            "type": "array"
+          },
+          "isbn": {
+            "description": "ISBN-10 or ISBN-13 (hyphens allowed)",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Isbn",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperStatus",
+            "default": "unread"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "isbn",
+          "title"
+        ],
+        "title": "BookIn",
+        "type": "object"
+      },
+      "BookLookupIn": {
+        "properties": {
+          "isbn": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Isbn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isbn"
+        ],
+        "title": "BookLookupIn",
+        "type": "object"
+      },
+      "BookLookupResult": {
+        "properties": {
+          "book": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isbn": {
+            "description": "The requested ISBN normalized to ISBN-13",
+            "title": "Isbn",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "found",
+              "not_found",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lookup_failed",
+                  "blocked",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "outcome",
+          "isbn"
+        ],
+        "title": "BookLookupResult",
+        "type": "object"
+      },
+      "BookLookupStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "enabled",
+          "problem"
+        ],
+        "title": "BookLookupStatus",
+        "type": "object"
+      },
+      "BookMetadata": {
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "isbn": {
+            "description": "ISBN-13, digits only",
+            "title": "Isbn",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source": {
+            "const": "openlibrary",
+            "default": "openlibrary",
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "isbn",
+          "title"
+        ],
+        "title": "BookMetadata",
         "type": "object"
       },
       "ChatMessageOut": {
@@ -1303,6 +1543,70 @@
         "title": "DuplicatePaper",
         "type": "object"
       },
+      "EpubAttachment": {
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "size",
+          "sha256",
+          "uploaded_at"
+        ],
+        "title": "EpubAttachment",
+        "type": "object"
+      },
       "ExplainRegionRequest": {
         "properties": {
           "conversation_id": {
@@ -1370,7 +1674,8 @@
         "enum": [
           "arxiv",
           "doi",
-          "internal"
+          "internal",
+          "isbn"
         ],
         "title": "IdentifierType",
         "type": "string"
@@ -1827,6 +2132,17 @@
         "title": "InvitationCreated",
         "type": "object"
       },
+      "ItemType": {
+        "enum": [
+          "paper",
+          "book",
+          "chapter",
+          "phdthesis",
+          "mastersthesis"
+        ],
+        "title": "ItemType",
+        "type": "string"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1900,6 +2216,21 @@
           },
           "identifier_type": {
             "$ref": "#/components/schemas/IdentifierType"
+          },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
           },
           "source": {
             "enum": [
@@ -2159,6 +2490,23 @@
               }
             ],
             "title": "Identifier"
+          },
+          "item_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paper",
+                  "chapter",
+                  "phdthesis",
+                  "mastersthesis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Type"
           },
           "tags": {
             "items": {
@@ -2544,6 +2892,11 @@
           "index_status": {
             "$ref": "#/components/schemas/IndexStatus"
           },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper",
+            "description": "Bibliographic item type"
+          },
           "notes_md": {
             "title": "Notes Md",
             "type": "string"
@@ -2559,6 +2912,17 @@
             ],
             "title": "Page Count"
           },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
           "relative_file_path": {
             "anyOf": [
               {
@@ -2569,6 +2933,59 @@
               }
             ],
             "title": "Relative File Path"
+          },
+          "retraction_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Checked At"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Dismissed At"
+          },
+          "retraction_notices": {
+            "items": {
+              "$ref": "#/components/schemas/RetractionNotice"
+            },
+            "title": "Retraction Notices",
+            "type": "array"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
           },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
@@ -2679,6 +3096,11 @@
             "title": "Identifier",
             "type": "string"
           },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper",
+            "description": "Bibliographic item type"
+          },
           "relative_file_path": {
             "anyOf": [
               {
@@ -2689,6 +3111,28 @@
               }
             ],
             "title": "Relative File Path"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
           },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
@@ -2802,6 +3246,23 @@
             ],
             "title": "Collection Ids"
           },
+          "item_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paper",
+                  "chapter",
+                  "phdthesis",
+                  "mastersthesis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Type"
+          },
           "notes_md": {
             "anyOf": [
               {
@@ -2813,6 +3274,18 @@
               }
             ],
             "title": "Notes Md"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
           },
           "status": {
             "anyOf": [
@@ -3018,6 +3491,11 @@
             "title": "Identifier",
             "type": "string"
           },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper",
+            "description": "Bibliographic item type"
+          },
           "related_at": {
             "description": "When the link was created (links have no direction)",
             "format": "date-time",
@@ -3034,6 +3512,28 @@
               }
             ],
             "title": "Relative File Path"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
           },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
@@ -3087,6 +3587,159 @@
           "related_at"
         ],
         "title": "RelatedPaper",
+        "type": "object"
+      },
+      "RetractionCheckResult": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/RetractionNotice"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "checked",
+              "not_found",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaperDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown_doi",
+                  "lookup_failed",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "RetractionCheckResult",
+        "type": "object"
+      },
+      "RetractionNotice": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "kind": {
+            "enum": [
+              "retracted",
+              "concern",
+              "corrected"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "RetractionNotice",
         "type": "object"
       },
       "SavedSearchCreate": {
@@ -3755,6 +4408,11 @@
             "title": "Identifier",
             "type": "string"
           },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper",
+            "description": "Bibliographic item type"
+          },
           "relative_file_path": {
             "anyOf": [
               {
@@ -3765,6 +4423,28 @@
               }
             ],
             "title": "Relative File Path"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
           },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
@@ -3960,6 +4640,77 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WebSnapshot": {
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "final_url": {
+            "title": "Final Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "final_url",
+          "content_type",
+          "size",
+          "sha256",
+          "captured_at"
+        ],
+        "title": "WebSnapshot",
+        "type": "object"
+      },
+      "WebSnapshotCreate": {
+        "properties": {
+          "url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "WebSnapshotCreate",
         "type": "object"
       },
       "WorkspaceCreate": {
@@ -4560,6 +5311,112 @@
         "summary": "List Styles",
         "tags": [
           "bibliography"
+        ]
+      }
+    },
+    "/api/v1/books": {
+      "post": {
+        "description": "Register a book from the given values (no network). 409 if the workspace already has this ISBN.",
+        "operationId": "create_book_api_v1_books_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Book",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/lookup": {
+      "post": {
+        "description": "Look an ISBN up in Open Library without saving anything. 404 when the feature is off, 422 for an invalid\nISBN; otherwise 200 with ``outcome`` = ``found`` | ``not_found`` | ``failed`` (and a ``reason``).",
+        "operationId": "lookup_book_api_v1_books_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookLookupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookLookupResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Book",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/lookup/status": {
+      "get": {
+        "description": "Is the ISBN lookup on? Never contacts anyone. ``problem`` names settings only.",
+        "operationId": "book_lookup_status_api_v1_books_lookup_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookLookupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Book Lookup Status",
+        "tags": [
+          "books"
         ]
       }
     },
@@ -6367,6 +7224,205 @@
         ]
       }
     },
+    "/api/v1/papers/{paper_id}/epubs": {
+      "get": {
+        "description": "List EPUB files attached to a paper, newest first.",
+        "operationId": "list_paper_epubs_api_v1_papers__paper_id__epubs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EpubAttachment"
+                  },
+                  "title": "Response List Paper Epubs Api V1 Papers  Paper Id  Epubs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Paper Epubs",
+        "tags": [
+          "papers"
+        ]
+      },
+      "post": {
+        "description": "Upload and attach an EPUB file to a paper, extracting its Dublin Core metadata.",
+        "operationId": "upload_paper_epub_api_v1_papers__paper_id__epubs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpubAttachment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Paper Epub",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/epubs/{epub_id}": {
+      "delete": {
+        "description": "Delete an attached EPUB file.",
+        "operationId": "delete_paper_epub_api_v1_papers__paper_id__epubs__epub_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "epub_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Epub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Paper Epub",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/epubs/{epub_id}/download": {
+      "get": {
+        "description": "Download a saved EPUB attachment (always as an attachment, never rendered inline).",
+        "operationId": "download_paper_epub_api_v1_papers__paper_id__epubs__epub_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "epub_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Epub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Paper Epub",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
     "/api/v1/papers/{paper_id}/explain-region": {
       "post": {
         "description": "Explain a rectangle the user cut out of one page (figure, equation, table). Same events as ``POST /chat``;\n``meta.sources`` is empty and the answer has no citations (the page text is context only). The image is checked\nand re-encoded, sent to the vision model, and never stored or logged.",
@@ -6781,6 +7837,335 @@
           }
         },
         "summary": "Restore Paper",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/retraction-check": {
+      "post": {
+        "description": "Explicitly query Crossref for retraction / expression-of-concern / correction notices for the paper's DOI.\n\nLookup results come back as 200 with ``outcome`` = ``checked`` | ``not_found`` | ``failed``.\nRequest errors: 404 when the paper is not editable by the caller, 422 when it has no DOI, 429 on rate limit.",
+        "operationId": "check_paper_retraction_api_v1_papers__paper_id__retraction_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetractionCheckResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Paper Retraction",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/retraction-dismiss": {
+      "delete": {
+        "description": "Restore a previously dismissed retraction / concern / correction warning badge.",
+        "operationId": "restore_retraction_warning_api_v1_papers__paper_id__retraction_dismiss_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Retraction Warning",
+        "tags": [
+          "papers"
+        ]
+      },
+      "post": {
+        "description": "Hide a retraction / concern / correction warning badge for this paper (e.g. false positive).",
+        "operationId": "dismiss_retraction_warning_api_v1_papers__paper_id__retraction_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Retraction Warning",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/snapshots": {
+      "get": {
+        "description": "List web page snapshots attached to a paper, newest first.",
+        "operationId": "list_paper_snapshots_api_v1_papers__paper_id__snapshots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebSnapshot"
+                  },
+                  "title": "Response List Paper Snapshots Api V1 Papers  Paper Id  Snapshots Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Paper Snapshots",
+        "tags": [
+          "papers"
+        ]
+      },
+      "post": {
+        "description": "Explicitly fetch a web page's HTML (SSRF-safe, size-capped) and attach it to a paper.",
+        "operationId": "create_paper_snapshot_api_v1_papers__paper_id__snapshots_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebSnapshotCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Paper Snapshot",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/snapshots/{snapshot_id}": {
+      "delete": {
+        "description": "Delete a saved web page snapshot.",
+        "operationId": "delete_paper_snapshot_api_v1_papers__paper_id__snapshots__snapshot_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Paper Snapshot",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/snapshots/{snapshot_id}/content": {
+      "get": {
+        "description": "Serve a saved HTML snapshot with a strict sandbox CSP so scripts and external loads cannot run.",
+        "operationId": "get_paper_snapshot_content_api_v1_papers__paper_id__snapshots__snapshot_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Paper Snapshot Content",
         "tags": [
           "papers"
         ]
@@ -7406,6 +8791,84 @@
         "summary": "Delete Auto Export",
         "tags": [
           "export"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/feed": {
+      "get": {
+        "description": "Return an Atom 1.0 or RSS 2.0 feed of recently added papers in ``workspace_id``.",
+        "operationId": "workspace_feed_api_v1_workspaces__workspace_id__feed_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "atom",
+              "enum": [
+                "atom",
+                "rss"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/atom+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {}
+              },
+              "application/rss+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Atom 1.0 or RSS 2.0 XML feed of recently added papers in the workspace."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workspace Feed",
+        "tags": [
+          "feed"
         ]
       }
     },

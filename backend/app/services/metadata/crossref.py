@@ -12,10 +12,11 @@ import httpx
 from app.models.paper import IdentifierType
 from app.schemas.metadata import Author, PaperMetadata, UpstreamError
 from app.services.metadata._http import fetch_json
+from app.services.metadata.item_types import normalize_item_type
 from app.services.metadata.names import clean
 
 BASE = "https://api.crossref.org"
-_SELECT = "DOI,title,author,issued,published,published-print,published-online,container-title,abstract,type"
+_SELECT = "DOI,title,author,issued,published,published-print,published-online,container-title,abstract,type,publisher"
 _ARXIV_DOI = re.compile(r"^10\.48550/arxiv\.(.+?)(?:v\d+)?$", re.IGNORECASE)
 
 
@@ -54,6 +55,15 @@ def _authors(item: dict[str, Any]) -> list[Author]:
     return out
 
 
+def _institution(item: dict[str, Any]) -> str:
+    inst = item.get("institution")
+    if isinstance(inst, list) and inst:
+        inst = inst[0]
+    if isinstance(inst, dict):
+        return _text(inst.get("name"))
+    return _text(inst)
+
+
 def to_metadata(item: Any) -> PaperMetadata | None:
     if not isinstance(item, dict):
         return None
@@ -71,6 +81,10 @@ def to_metadata(item: Any) -> PaperMetadata | None:
         ident, itype, arxiv_id = m.group(1), IdentifierType.arxiv, m.group(1)
     else:
         ident, itype, arxiv_id = doi, IdentifierType.doi, None
+    item_type = normalize_item_type(_text(item.get("type")))
+    venue = _first(item.get("container-title")) or None
+    if not venue and item_type in ("phdthesis", "mastersthesis"):
+        venue = _institution(item) or _first(item.get("publisher")) or None
     return PaperMetadata(
         identifier=ident,
         identifier_type=itype,
@@ -79,8 +93,9 @@ def to_metadata(item: Any) -> PaperMetadata | None:
         title=title,
         authors=_authors(item),
         year=_year(item),
-        venue=_first(item.get("container-title")) or None,
+        venue=venue,
         abstract=abstract,
+        item_type=item_type,
         source="crossref",
     )
 

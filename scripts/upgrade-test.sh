@@ -200,9 +200,10 @@ assert all(p["served_sha256"] == p["file_sha256"] for p in d["papers"] if p["has
 assert all(len(ids) == 1 for ids in d["search"].values()), d["search"]
 assert ("upgrade", 2) in [tuple(t) for t in d["tags"]], d["tags"]
 PY
-    BACKUP_DIR="$work/backups" in_dir scripts/backup.sh
-    snaps=("$work/backups"/2*Z)
-    printf '%s\n' "${snaps[-1]}" > "$work/pre-upgrade-backup.txt"
+    BACKUP_DIR="$work/backups/pre-upgrade" in_dir scripts/backup.sh
+    snap="$(find "$work/backups/pre-upgrade" -mindepth 1 -maxdepth 1 -type d -name '2*Z*' | LC_ALL=C sort | tail -n 1)"
+    [ -n "$snap" ] || die "pre-upgrade backup snapshot not found in $work/backups/pre-upgrade"
+    printf '%s\n' "$snap" > "$work/pre-upgrade-backup.txt"
     ok "state recorded; pre-upgrade backup: $(cat "$work/pre-upgrade-backup.txt")"
     ;;
 
@@ -212,7 +213,7 @@ PY
     # install.sh only takes tags and branches, so the commit under test comes from this checkout.
     git -C "$dir" fetch -q "$src" "$target"
     commit="$(git -C "$dir" rev-parse FETCH_HEAD)"
-    BACKUP_DIR="$work/backups" in_dir scripts/deploy.sh "$commit"
+    BACKUP_DIR="$work/backups/deploy" in_dir scripts/deploy.sh "$commit"
     test "$(git -C "$dir" rev-parse HEAD)" = "$commit" || die "deploy.sh did not check out $commit"
     ok "upgraded to $commit with the installed release's deploy.sh"
     ;;

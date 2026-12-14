@@ -18,6 +18,15 @@ class IdentifierType(str, enum.Enum):
     arxiv = "arxiv"
     doi = "doi"
     internal = "internal"
+    isbn = "isbn"  # books: identifier is the 13-digit ISBN-13
+
+
+class ItemType(str, enum.Enum):
+    paper = "paper"
+    book = "book"
+    chapter = "chapter"
+    phdthesis = "phdthesis"
+    mastersthesis = "mastersthesis"
 
 
 class PaperStatus(str, enum.Enum):
@@ -54,6 +63,10 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
     authors: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     year: Mapped[int | None] = mapped_column(SmallInteger)
     venue: Mapped[str | None] = mapped_column(Text)
+    item_type: Mapped[ItemType] = mapped_column(
+        pg_enum(ItemType, "item_type"), nullable=False, server_default=text("'paper'")
+    )
+    publisher: Mapped[str | None] = mapped_column(Text)
     abstract: Mapped[str | None] = mapped_column(Text)
     bibtex: Mapped[str | None] = mapped_column(Text)
     status: Mapped[PaperStatus] = mapped_column(
@@ -74,6 +87,12 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
     deleted_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Explicit retraction / correction check via Crossref (specs/retraction-warning.md).
+    # NULL retraction_status = never checked; "none" | "retracted" | "concern" | "corrected".
+    retraction_status: Mapped[str | None] = mapped_column(String(32))
+    retraction_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retraction_info: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    retraction_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     search_tsv: Mapped[Any] = mapped_column(TSVECTOR, Computed(PAPER_SEARCH_TSV_EXPR, persisted=True))
 
     __table_args__ = (
