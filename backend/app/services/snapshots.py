@@ -132,9 +132,30 @@ def list_snapshots(paper_id: uuid.UUID, root: str | Path) -> list[WebSnapshot]:
     return out
 
 
+def _find_snapshot_files(
+    paper_id: uuid.UUID, snapshot_id: uuid.UUID, root: str | Path
+) -> tuple[Path | None, Path | None]:
+    """Locate ``(html_path, meta_path)`` by matching entries from ``iterdir()`` rather than joining request input."""
+    snap_dir = _paper_dir(paper_id, root)
+    if not snap_dir.is_dir():
+        return None, None
+    want_html = f"{snapshot_id}.html"
+    want_meta = f"{snapshot_id}.meta.json"
+    html_path: Path | None = None
+    meta_path: Path | None = None
+    for entry in snap_dir.iterdir():
+        if entry.name == want_html:
+            html_path = entry
+        elif entry.name == want_meta:
+            meta_path = entry
+    return html_path, meta_path
+
+
 def get_snapshot_content(paper_id: uuid.UUID, snapshot_id: uuid.UUID, root: str | Path) -> tuple[Path, str, str]:
     """Return ``(html_path, media_type_header, sha256)`` or raise ``FileNotFoundError``."""
-    html_path, meta_path = _snapshot_paths(paper_id, snapshot_id, root)
+    html_path, meta_path = _find_snapshot_files(paper_id, snapshot_id, root)
+    if html_path is None or meta_path is None:
+        raise FileNotFoundError("snapshot not found")
     parsed = _read_meta(meta_path)
     if parsed is None or html_path.is_symlink() or not html_path.is_file():
         raise FileNotFoundError("snapshot not found")
@@ -144,10 +165,10 @@ def get_snapshot_content(paper_id: uuid.UUID, snapshot_id: uuid.UUID, root: str 
 
 def delete_snapshot(paper_id: uuid.UUID, snapshot_id: uuid.UUID, root: str | Path) -> bool:
     """Remove a snapshot's HTML and metadata files. Return True if anything was removed."""
-    html_path, meta_path = _snapshot_paths(paper_id, snapshot_id, root)
+    html_path, meta_path = _find_snapshot_files(paper_id, snapshot_id, root)
     existed = False
     for path in (meta_path, html_path):
-        if path.exists() or path.is_symlink():
+        if path is not None and (path.exists() or path.is_symlink()):
             path.unlink(missing_ok=True)
             existed = True
     snap_dir = _paper_dir(paper_id, root)
