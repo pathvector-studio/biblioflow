@@ -17,10 +17,11 @@
 | community | コミュニティのファイル（CONTRIBUTING・CODE_OF_CONDUCT・issue / PR テンプレート）と README の刷新 | done | #72（Code of Conduct はユーザーの連絡先待ち） |
 | d-csl | トラック D: 引用スタイル（CSL）での参考文献の出力のみ | done | #74 |
 | translate | PDF の翻訳: 選んだ文章の翻訳のみ | done | #76 |
-| v1-compat | v1 の基準 3（互換性の約束）: リリースごとに OpenAPI（`openapi.json`）を Release に添えて公開し、API の破壊的変更を検出する（前のタグとの差分）。CI で前のリリースタグを入れてから今の版にアップグレードし、`restore.sh --check` まで通す | ready | `specs/v1-compat.md`（2026-11-13 承認。PR の upgrade ジョブはパスで絞る）。R1〜R4 は完了（#131）。R5〜R7（ci.yml の `upgrade` ジョブ・パスの絞り込み・ドキュメント）は PR（`ci/upgrade-from-previous-tag`）でマージ待ち |
+| v1-compat | v1 の基準 3（互換性の約束）: リリースごとに OpenAPI（`openapi.json`）を Release に添えて公開し、API の破壊的変更を検出する（前のタグとの差分）。CI で前のリリースタグを入れてから今の版にアップグレードし、`restore.sh --check` まで通す | done | #131（R1〜R4）・#136（R5〜R7）。`specs/v1-compat.md` |
 | dep-pypdf7 | pypdf 6 → 7（Dependabot #61） | done | #128（pypdf 7.1.0） |
 | dep-bibtexparser2 | bibtexparser 1.x → 2（Dependabot #62） | done | #128（bibtexparser 2.1.0） |
-| dist-clients | v1 の基準 6（クライアントの配布）の準備: biblioflow-mcp を PyPI に出せる形にする（パッケージの中身・版・trusted publishing の手順）と、拡張のストア掲載の文面・スクリーンショット・権限の説明。公開そのものはしない | spec | 公開・新しいワークフロー・アカウントの作成は毎回ユーザーの承認 |
+| dist-clients | v1 の基準 6（クライアントの配布）の準備: biblioflow-mcp を PyPI に出せる形にする（パッケージの中身・版・trusted publishing の手順）と、拡張のストア掲載の文面・スクリーンショット・権限の説明。公開そのものはしない | waiting | spec のドラフト（#133）とリポジトリ側の準備 R1〜R4・R7・R9（#134）は済み。spec の承認（「承認時に決めること」）、#134 で足した `publish-mcp.yml` の承認、R5・R6・R8・R10・R11 は保守者の判断・操作待ち。公開・新しいワークフロー・アカウントの作成は毎回ユーザーの承認 |
+| d-rest | トラック D の残り（重複・OA の PDF・注釈の書き出し・ゴミ箱・保存した検索・下線・撤回の警告・本（ISBN）・関連文献・モバイル・RSS・Web のスナップショット・学位論文と章・EPUB・手書き） | done | #135・#137〜#139・#141〜#147・#149・#151・#153・#154。プラグインの仕組みは未着手（下の「ユーザー待ち」） |
 
 ## ユーザー待ち（ループの対象外）
 - CODE_OF_CONDUCT.md の連絡先（専用のアドレス）。届いたら小さな PR で足し（Contributor Covenant 2.1 を参照する短い文面と、そのアドレスで受ける「Reporting」の節）、CONTRIBUTING からリンクする
@@ -29,3 +30,4 @@
 - Dependabot のメジャー更新（TypeScript 7、tailwind-merge 3、Tailwind 4、mcp SDK 2.x、eslint 10〔#129、上流のプラグイン待ち〕）: v1 の基準を終えてから 1 つずつ spec（ユーザー判断 2026-11-12）
 - v1 の基準 5（本番での常用 4 週間・実際の復元・外の利用者 3 人）はユーザーの運用
 - 開発環境の `EMBEDDING_PROVIDER`
+- トラック D の最後の項目「プラグインの仕組み」（`specs/roadmap.md`）: spec はまだない。キューに入れるかはユーザーの判断

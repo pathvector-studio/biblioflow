@@ -1,18 +1,19 @@
 # STATUS
 
-親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-12-12（監査で実態に合わせた）
+親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-12-15（2026-12-12〜15 にマージした #133〜#154 を反映）
 
 ## 進行中
-- 開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）。v1-compat の R5〜R7（CI の `upgrade` ジョブ・PR でのパスの絞り込み・ドキュメント）は PR を出した（`ci/upgrade-from-previous-tag`、マージ待ち）。その後は dist-clients（基準 6 の準備）の spec
-- Dependabot の minor・patch の PR（#124 frontend、#130 backend）。minor・patch の自動マージと、エージェントの PR の自動マージの規則が有効（保守者の判断 2026-12-08・2026-12-12）
+- 開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）。`ready` の項目は残っていない。トラック D はプラグインの仕組みだけが残っている（spec なし。キューに入れるかはユーザーの判断）
+- minor・patch の Dependabot の PR と、エージェントの PR の自動マージの規則が有効（保守者の判断 2026-12-08・2026-12-12）
 
 ## 承認待ち（ユーザー）
+- dist-clients（`specs/dist-clients.md`、基準 6）: spec の「承認時に決めること」（公開のトリガー、Firefox の `strict_min_version`、プライバシーポリシーの URL など）と、#134 で足した `.github/workflows/publish-mcp.yml`（手動トリガーのみ）・`pypa/gh-action-pypi-publish` の承認。PyPI・Chrome Web Store・AMO のアカウントと公開、スクリーンショット、Firefox の実機確認は保守者の操作
 - CODE_OF_CONDUCT.md の連絡先（専用のアドレス。個人のメールは書かない）。文面は用意済み。ファイルはまだない
 - GitHub Sponsors の tier（文案は `specs/community.md` の末尾）。SUPPORT.md（#120）は Sponsors にリンク済み
 - model-distribution の D5（既存の環境の扱い）: 保守者の環境での確認が要る
 
 ## 予定
-- v1.0 の基準（`RELEASING.md`）: 1 移行・2 CSL・4 セキュリティは完了。3 互換性の約束は OpenAPI のスナップショット・破壊的変更の検出・Release への添付（#131）と、前のタグからのアップグレードの CI（v1-compat R5〜R7、`scripts/upgrade-test.sh`、マージ待ち）で揃う。残りは 5 本番での常用（4 週間・実際の復元・外の利用者 3 人）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。公開は毎回ユーザーの承認）
+- v1.0 の基準（`RELEASING.md`）: 1 移行・2 CSL・3 互換性の約束（#131・#136）・4 セキュリティは完了。残りは 5 本番での常用（4 週間・実際の復元・外の利用者 3 人）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。リポジトリ側の準備は #134。公開は毎回ユーザーの承認）
 - 未確認の検証（ユーザーの操作が要る）: ブラウザ拡張（Firefox での実動作、実際の権限のダイアログ、出版社のサイトでの PDF の取得と保存、ScienceDirect、Cloudflare Access の内側）、CSL の出力を Word / Google Docs に実際に貼ること、長く使われた大きな Zotero のライブラリ
 - 依存関係: メジャー更新（TypeScript 7、tailwind-merge 3、Tailwind 4）と mcp SDK 2.x は v1 の基準を終えてから 1 つずつ spec を書く（ユーザー判断 2026-11-12。`dependabot.yml` の ignore に記載）
 - biblioflow-mcp を外部の MCP カタログ（HOL Guard）に登録する: v1.0 になってから（PyPI に出すのが前提）
@@ -21,6 +22,14 @@
 - なし（Remote Control 経由では子セッションを起動できないので、子は subagent を既定にした）
 
 ## 直近の完了
+- トラック D（プラグインの仕組みを除く）: 重複の検出と統合（#135）、オープンアクセスの PDF の取得（#137、既定オフ）、注釈のノートへの書き出し（#138）、ゴミ箱と復元（#139）、保存した検索（#141）、下線（#142）、撤回論文の警告（#143）、本（ISBN、#144）、関連文献（#145）、モバイル（#146）、RSS / Atom フィード（#147）、Web ページのスナップショット（#149）、学位論文・章（#151）、EPUB（#153）、手書き注釈（#154）
+- backup.sh で同じ秒のスナップショット名がぶつかる問題（`snapshot already exists`）を連番で回避し、upgrade-test.sh のバックアップ先を分けた（#148。upgrade ジョブのフレークの原因）
+- レビューの指摘 4 件: deploy.sh のロールバックの案内、外部への通信の前に DB の接続を返す、0012 の downgrade、重複の統合とゴミ箱の競合（#152）
+- CI の backend ジョブが `tee` で pytest の失敗を隠していたのを `set -o pipefail` で直し、隠れていた失敗 4 件（CSL・子プロセスの kill・取り込みのテスト）を直した（#150）
+- CSL の CJK の正規表現の範囲の重なり（CodeQL）と image-scan の SARIF のカテゴリ（#140）
+- v1-compat R5〜R7: 前のリリースタグからの `upgrade` ジョブ（#136）。基準 3 が完了
+- dist-clients: spec のドラフト（#133）と、リポジトリ側の準備 R1〜R4・R7・R9（#134。MCP のパッケージ、拡張のアイコン・manifest・ストアの文面の下書き）
+- STATUS・LOOP・RELEASING の同期（#132）、Dependabot の minor・patch（#124・#130）
 - v1-compat R1〜R4（#131）: `docs/api/openapi.json` のスナップショットと CI の一致検査、`scripts/openapi.py diff`、`api-compat.yml` での前のリリースタグとの比較（`breaking-api` ラベル）、Release への `openapi.json` の添付手順
 - eslint 10 を Dependabot の ignore で保留（#129。上流のプラグインの対応待ち）
 - pypdf 7.1.0・bibtexparser 2.1.0（#128）
