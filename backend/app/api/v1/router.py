@@ -15,6 +15,7 @@ from app.api.v1 import (
     invitations,
     open_access,
     papers,
+    saved_searches,
     search,
     system,
     tokens,
@@ -36,6 +37,7 @@ api_router.include_router(imports.router)
 api_router.include_router(import_jobs.router)
 api_router.include_router(auto_exports.router)
 api_router.include_router(collections.router)
+api_router.include_router(saved_searches.router)
 api_router.include_router(annotations.router)
 api_router.include_router(search.router)
 api_router.include_router(chat.router)
