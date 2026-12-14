@@ -1,0 +1,185 @@
+from datetime import UTC, datetime, timedelta
+
+from app.services.annotation_export import ExportItem, escape_inline, format_annotations
+from tests.helpers import join_workspace
+
+API = "/api/v1"
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def pos(page, y1, x1=10.0, height=800.0):
+    return {"boundingRect": {"x1": x1, "y1": y1, "x2": x1 + 100, "y2": y1 + 20, "width": 600, "height": height,
+                             "pageNumber": page}, "rects": []}
+
+
+def item(kind="highlight", page=1, position=None, text=None, comment=None, author="Alice", minutes=0):
+    return ExportItem(kind=kind, page_number=page, position=position if position is not None else pos(page, 100),
+                      content_text=text, comment=comment, author=author, created_at=T0 + timedelta(minutes=minutes))
+
+
+# ---------------------------------------------------------------- formatting
+def test_order_by_page_then_position():
+    md, n = format_annotations([
+        item(page=2, position=pos(2, 50), text="page two"),
+        item(page=1, position=pos(1, 500), text="lower", minutes=0),
+        item(page=1, position=pos(1, 100), text="upper", minutes=5),
+        item(kind="note", page=1, position={}, comment="unpositioned note"),
+    ])
+    assert n == 4
+    assert md == (
+        "## Annotations\n\n### p. 1\n\n> upper\n\n> lower\n\nunpositioned note\n\n### p. 2\n\n> page two"
+    )
+
+
+def test_position_is_relative_to_page_height():
+    # different render scales: 300/1000 is above 300/600
+    md, _ = format_annotations([
+        item(position=pos(1, 300, height=600), text="B"),
+        item(position=pos(1, 300, height=1000), text="A"),
+    ])
+    assert md.index("> A") < md.index("> B")
+
+
+def test_escape_and_collapse_pdf_text():
+    md, _ = format_annotations([item(text="# Heading\n  ![x](http://evil/x.png) <script>a_b</script>")])
+    assert "> \\# Heading \\!\\[x\\](http://evil/x.png) \\<script\\>a\\_b\\</script\\>" in md
+    assert "\n#" not in md.replace("\n## Annotations", "").replace("\n### p.", "")
+    assert escape_inline("a  \n b") == "a b"
+
+
+def test_area_comment_and_authors():
+    md, n = format_annotations([
+        item(kind="area", comment="a figure\n\n- point", author="Alice"),
+        item(text="quote", position=pos(1, 200), author="Bob"),
+        item(text="   ", position=pos(1, 300)),  # nothing to export
+    ])
+    assert n == 2
+    assert "> *[Area]*\n\na figure\n\n- point\n\n— Alice" in md
+    assert "> quote\n\n— Bob" in md
+
+
+def test_single_author_has_no_name_and_ja_labels():
+    md, _ = format_annotations([item(text="x"), item(kind="area", page=3, position=pos(3, 1))], "ja")
+    assert md == "## 注釈\n\n### 1 ページ\n\n> x\n\n### 3 ページ\n\n> *[図・範囲]*"
+
+
+def test_empty():
+    assert format_annotations([]) == ("", 0)
+    assert format_annotations([item(text="")]) == ("", 0)
+
+
+# ---------------------------------------------------------------- API
+async def add_paper(c, workspace_id=None):
+    body = {"title": "Annotated paper"}
+    if workspace_id:
+        body["workspace_id"] = workspace_id
+    r = await c.post(f"{API}/papers/metadata-only", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def annotate(c, pid, page, y1, **kw):
+    body = {"kind": "highlight", "page_number": page, "position": pos(page, y1), **kw}
+    r = await c.post(f"{API}/papers/{pid}/annotations", json=body)
+    assert r.status_code == 201, r.text
+
+
+async def test_preview_and_append(login, resolver, pat_client):
+    _, a = await login("a@example.com")
+    pid = await add_paper(a)
+    url = f"{API}/papers/{pid}/annotations/export"
+
+    empty = (await a.get(url)).json()
+    assert empty == {"markdown": "", "count": 0, "length": 0, "already_in_notes": False}
+    r = await a.post(f"{url}-to-notes", json={})
+    assert r.status_code == 200 and r.json() == {"appended": False, "count": 0, "notes_length": 0}
+
+    await annotate(a, pid, 2, 10, content_text="second page")
+    await annotate(a, pid, 1, 10, content_text="first page", comment="my *comment*")
+    await a.patch(f"{API}/papers/{pid}", json={"notes_md": "existing notes"})
+
+    prev = (await a.get(url)).json()
+    assert prev["count"] == 2 and not prev["already_in_notes"]
+    assert prev["markdown"] == "## Annotations\n\n### p. 1\n\n> first page\n\nmy *comment*\n\n### p. 2\n\n> second page"
+    assert prev["length"] == len(prev["markdown"])
+
+    r = await a.post(f"{url}-to-notes", json={})
+    assert r.status_code == 200, r.text
+    notes = (await a.get(f"{API}/papers/{pid}")).json()["notes_md"]
+    assert notes == "existing notes\n\n" + prev["markdown"]
+    assert r.json() == {"appended": True, "count": 2, "notes_length": len(notes)}
+
+    # second time: already there, nothing changes
+    assert (await a.get(url)).json()["already_in_notes"] is True
+    r = await a.post(f"{url}-to-notes", json={})
+    assert r.json() == {"appended": False, "count": 2, "notes_length": len(notes)}
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == notes
+
+    ja = (await a.get(url, params={"lang": "ja"})).json()["markdown"]
+    assert ja.startswith("## 注釈\n\n### 1 ページ")
+    assert (await a.get(url, params={"lang": "fr"})).status_code == 422
+
+    ro = await pat_client(a, scopes=("read:papers",))
+    assert (await ro.get(url)).status_code == 200
+    assert (await ro.post(f"{url}-to-notes", json={})).status_code == 403
+
+
+async def test_append_into_empty_notes_and_size_cap(login, resolver):
+    _, a = await login("a@example.com")
+    pid = await add_paper(a)
+    await annotate(a, pid, 1, 10, content_text="hello")
+    url = f"{API}/papers/{pid}/annotations/export-to-notes"
+    assert (await a.post(url, json={"lang": "ja"})).json()["appended"] is True
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == "## 注釈\n\n### 1 ページ\n\n> hello"
+
+    big = "n" * 499_990
+    await a.patch(f"{API}/papers/{pid}", json={"notes_md": big})
+    r = await a.post(url, json={})
+    assert r.status_code == 422
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == big
+
+
+async def test_shared_workspace_authors_and_permissions(login, resolver):
+    ua, a = await login("a@example.com")
+    ub, b = await login("b@example.com")
+    _, v = await login("v@example.com")
+    _, x = await login("x@example.com")
+    ws = (await a.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
+    await join_workspace(a, b, ws, "b@example.com", "editor")
+    await join_workspace(a, v, ws, "v@example.com", "viewer")
+    pid = await add_paper(a, ws)
+    await annotate(a, pid, 1, 10, content_text="from a")
+    await annotate(b, pid, 1, 20, content_text="from b")
+    url = f"{API}/papers/{pid}/annotations/export"
+
+    md = (await v.get(url)).json()["markdown"]
+    assert f"> from a\n\n— {ua.display_name}" in md and f"> from b\n\n— {ub.display_name}" in md
+
+    mine = (await b.get(url, params={"author": "me"})).json()
+    assert mine["count"] == 1 and mine["markdown"] == "## Annotations\n\n### p. 1\n\n> from b"
+
+    assert (await v.post(f"{url}-to-notes", json={})).status_code == 404  # viewer
+    assert (await x.get(url)).status_code == 404  # outsider
+    assert (await x.post(f"{url}-to-notes", json={})).status_code == 404
+
+    r = await b.post(f"{url}-to-notes", json={"author": "me"})
+    assert r.status_code == 200 and r.json()["count"] == 1
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == mine["markdown"]
+
+
+async def test_trashed_paper_is_404_and_notes_kept(login, resolver):
+    _, a = await login("a@example.com")
+    pid = await add_paper(a)
+    await annotate(a, pid, 1, 10, content_text="hello")
+    await a.patch(f"{API}/papers/{pid}", json={"notes_md": "kept"})
+    url = f"{API}/papers/{pid}/annotations/export"
+
+    assert (await a.delete(f"{API}/papers/{pid}")).status_code == 204  # moves it to the trash
+    assert (await a.get(url)).status_code == 404
+    assert (await a.post(f"{url}-to-notes", json={})).status_code == 404
+
+    assert (await a.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == "kept"
+    assert (await a.get(url)).json()["count"] == 1
+    assert (await a.post(f"{url}-to-notes", json={})).json()["appended"] is True
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"].startswith("kept\n\n## Annotations")

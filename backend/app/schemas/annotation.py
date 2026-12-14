@@ -1,7 +1,7 @@
 import json
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -44,6 +44,26 @@ class AnnotationCreate(BaseModel):
     @classmethod
     def _pos(cls, v: dict[str, Any]) -> dict[str, Any]:
         return _check_position(v)
+
+
+class AnnotationExportOut(BaseModel):
+    """Preview of the Markdown that ``export-to-notes`` would append."""
+
+    markdown: str
+    count: int
+    length: int
+    already_in_notes: bool
+
+
+class AnnotationExportIn(BaseModel):
+    author: Literal["all", "me"] = "all"
+    lang: Literal["en", "ja"] = "en"
+
+
+class AnnotationExportResult(BaseModel):
+    appended: bool
+    count: int
+    notes_length: int
 
 
 class AnnotationPatch(BaseModel):
