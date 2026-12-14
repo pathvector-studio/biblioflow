@@ -40,6 +40,12 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Security
 - Removed an overlapping Unicode range in the CSL CJK name regex (CodeQL `py/overly-large-range`) and stabilized third-party image scan SARIF categories without image tags so tag updates replace previous code scanning analyses instead of leaving stale alerts.
 
+### Upgrade notes
+- New optional `.env` keys, all off by default: `OA_PDF_FETCH_ENABLED` (default `false`), `UNPAYWALL_EMAIL` (default empty) and `BOOK_LOOKUP_ENABLED` (default `false`). An existing `.env` without them works unchanged and BiblioFlow sends nothing new outside. With `OA_PDF_FETCH_ENABLED=true` and a valid `UNPAYWALL_EMAIL` (both are needed; otherwise the feature stays off and the API still starts), pressing "Find an open-access PDF" sends the paper's DOI and that e-mail address to `api.unpaywall.org`, then downloads the PDF from the publisher or repository it names. With `BOOK_LOOKUP_ENABLED=true`, pressing the Open Library button sends only the ISBN to `openlibrary.org`. See `.env.example`.
+- Database migrations `0010` to `0015` (trash, saved searches, underline annotations, retraction warnings, books, related papers) run automatically when the API starts; there is nothing to run by hand. Going back to 0.4.0 after they ran needs the backup taken before the update: when a deploy fails after a migration, `scripts/deploy.sh` now says so and prints the restore steps (check out the previous commit, `docker compose up -d --no-start`, `scripts/restore.sh --yes <backup>`, start the stack) instead of suggesting `scripts/deploy.sh <previous commit>`, which would fail with "Can't locate revision".
+- EPUB attachments and web page snapshots are stored in two new folders inside the library, `data/library/epubs/` and `data/library/snapshots/`, created when first used. No new directory or `.env` key is needed, and `scripts/backup.sh` copies them with the rest of `data/library`. Tools that read the library folder (Obsidian, scripts) see these folders next to the year folders.
+- The gateway's `deploy/Caddyfile` gains an upload limit for EPUB attachments (`MAX_UPLOAD_MB`, as for PDFs). It is part of the update; if you keep your own copy of the Caddyfile, add the `/api/v1/papers/*/epubs` rule.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added
