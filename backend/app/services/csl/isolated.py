@@ -11,15 +11,17 @@ memory limits, and is killed when the wall-clock limit expires. Same approach as
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
+import signal
 import sys
 from pathlib import Path
 from typing import Any
 
 from app.services.csl import BibliographyError, Format, format_entries
 
-TIMEOUT_SECONDS = 30  # wall clock; the child's CPU limit is the same number
+TIMEOUT_SECONDS = 30  # wall clock; the child's CPU limit is one second more
 MEMORY_BYTES = 512 * 1024 * 1024  # a normal request needs well under 100 MiB; 100,000 authors on one record about 110 MiB
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -40,7 +42,8 @@ async def format_entries_isolated(
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": str(_PROJECT_ROOT), "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
     request = json.dumps({"items": items, "style": style, "format": fmt, "locale": locale}).encode()
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "app.services.csl.isolated", str(max(1, int(timeout))), str(int(memory_bytes)),
+        # CPU limit one second past the wall clock, so that a slow request normally ends on the wall-clock timeout.
+        sys.executable, "-m", "app.services.csl.isolated", str(max(1, int(timeout)) + 1), str(int(memory_bytes)),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
@@ -50,16 +53,21 @@ async def format_entries_isolated(
     try:
         out, _ = await asyncio.wait_for(proc.communicate(request), timeout)
     except TimeoutError:
-        proc.kill()
+        # The child may have just exited on its own (e.g. at its CPU limit).
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
         await proc.wait()
         raise BibliographyError("Formatting took too long; narrow the selection") from None
     except BaseException:
         if proc.returncode is None:
-            proc.kill()
+            with contextlib.suppress(ProcessLookupError):  # it may exit on its own meanwhile
+                proc.kill()
             await proc.wait()
         raise
+    if proc.returncode == -signal.SIGXCPU:
+        raise BibliographyError("Formatting took too long; narrow the selection")
     if proc.returncode != 0 or len(out) > MAX_RESULT_BYTES:
-        # A non-zero exit is the CPU limit (SIGXCPU), the memory limit or a crash in the formatter.
+        # Any other non-zero exit is the memory limit or a crash in the formatter.
         raise BibliographyError("The bibliography could not be formatted (too large or too complex)")
     try:
         payload = json.loads(out)

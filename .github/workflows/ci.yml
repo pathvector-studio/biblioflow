@@ -50,7 +50,9 @@ jobs:
       - name: OpenAPI snapshot matches the code
         run: uv run python ../scripts/openapi.py check
       - name: Run tests (integration tests must not be skipped)
+        # pipefail: without it the step's status is tee's, and failing tests left the job green.
         run: |
+          set -o pipefail
           uv run pytest -q -rs -p no:cacheprovider | tee pytest.log
           if grep -qi "skipped" pytest.log; then echo "::error::tests were skipped"; exit 1; fi
 
@@ -243,6 +245,7 @@ jobs:
           docker compose --project-directory "$RUNNER_TEMP/bf-ss" config -q
       - name: Default ref is the latest release tag
         run: |
+          set -o pipefail  # a failing install.sh must fail the step, not only tee
           for t in v0.9.0 v0.10.0 v1.0.0-rc1 vnext; do git tag "$t"; done
           BIBLIOFLOW_DIR="$RUNNER_TEMP/bf-tag" BIBLIOFLOW_REPO="$PWD" BIBLIOFLOW_NO_START=1 bash install.sh | tee "$RUNNER_TEMP/out.txt"
           grep -qF '(v0.10.0)' "$RUNNER_TEMP/out.txt"
