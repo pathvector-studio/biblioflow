@@ -29,5 +29,5 @@ BiblioFlow にすでにあるもの: Web だけで完結、ファイル名の規
 | 中 | 全文検索 | A（3b） |
 | 中 | オープンアクセスの PDF の自動取得（Unpaywall） | D |
 | 中 | ゴミ箱と復元、保存した検索、関連文献のリンク（関連文献は `specs/related-papers.md`） | D |
-| 中 | 注釈の種類（手書き・下線。下線は実装済み、`specs/annotation-underline.md`）、注釈をノートへ書き出す（書き出しは実装済み、`specs/annotation-export.md`） | D |
+| 中 | 注釈の種類（手書き・下線。下線は実装済み `specs/annotation-underline.md`、手書きも実装済み `specs/handwriting-annotation.md`）、注釈をノートへ書き出す（書き出しは実装済み、`specs/annotation-export.md`） | D |
 | 低 | モバイル対応、RSS フィード、撤回論文の警告、プラグインの仕組み | D |

@@ -15,8 +15,20 @@ from typing import Any, Literal
 Lang = Literal["en", "ja"]
 
 _LABELS: dict[str, dict[str, str]] = {
-    "en": {"heading": "## Annotations", "page": "### p. {n}", "area": "*[Area]*", "underline": "*[Underline]*"},
-    "ja": {"heading": "## 注釈", "page": "### {n} ページ", "area": "*[図・範囲]*", "underline": "*[下線]*"},
+    "en": {
+        "heading": "## Annotations",
+        "page": "### p. {n}",
+        "area": "*[Area]*",
+        "handwriting": "*[Handwriting]*",
+        "underline": "*[Underline]*",
+    },
+    "ja": {
+        "heading": "## 注釈",
+        "page": "### {n} ページ",
+        "area": "*[図・範囲]*",
+        "handwriting": "*[手書き]*",
+        "underline": "*[下線]*",
+    },
 }
 
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]<>#!|~])")
@@ -58,7 +70,8 @@ def _sort_key(item: ExportItem) -> tuple[int, int, float, float, datetime]:
 def _blocks(item: ExportItem, labels: dict[str, str]) -> list[str]:
     parts: list[str] = []
     if item.kind == "area":
-        parts.append(f"> {labels['area']}")
+        is_ink = isinstance(item.position, dict) and isinstance(item.position.get("ink"), dict)
+        parts.append(f"> {labels['handwriting'] if is_ink else labels['area']}")
     elif item.kind == "underline" and item.content_text and item.content_text.strip():
         parts.append(f"> {labels['underline']} {escape_inline(item.content_text)}")
     elif item.kind == "highlight" and item.content_text and item.content_text.strip():

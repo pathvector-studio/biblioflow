@@ -11,7 +11,7 @@ from app.api.deps import Principal, get_paper_for_user, require_scopes
 from app.core.errors import not_found
 from app.core.security import SCOPE_READ_PAPERS, SCOPE_WRITE_PAPERS
 from app.db.session import get_db
-from app.models.annotation import Annotation
+from app.models.annotation import Annotation, AnnotationKind
 from app.models.paper import Paper
 from app.models.user import User
 from app.models.workspace import WorkspaceMember, WorkspaceRole
@@ -188,6 +188,11 @@ async def patch_annotation(
     db: AsyncSession = Depends(get_db),
 ) -> AnnotationOut:
     ann, name = await _owned_annotation(db, annotation_id, principal)
+    if "position" in body.model_fields_set and body.position is not None and "ink" in body.position:
+        if ann.kind != AnnotationKind.area:
+            raise HTTPException(status_code=422, detail="ink position is only allowed for area annotations")
+        if body.position["boundingRect"]["pageNumber"] != ann.page_number:
+            raise HTTPException(status_code=422, detail="boundingRect.pageNumber must match page_number")
     for field in body.model_fields_set:
         value = getattr(body, field)
         if field in ("color", "position") and value is None:
