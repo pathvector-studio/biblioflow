@@ -26,6 +26,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - New : community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
 ### Changed
+- Synced remaining project documentation (`AGENTS.md` 6.1, `specs/security-baseline.md`, and `specs/community.md`) with the current repository state (roadmap D completion except plugin implementation pending maintainer decisions on `specs/plugin-system.md`, and verified requirement checklists).
 - Strengthened backend test coverage for roadmap D features (trash/restore, saved searches, RSS/Atom feeds, web snapshots, EPUB attachments, handwriting/underline annotations and note export, open-access PDF fetch, retraction warnings, books by ISBN, related papers) and SSRF defenses, covering editor/viewer/PAT permission boundaries, cross-workspace/cross-paper isolation, trash exclusion, rate limits, and input/redirect bypass edge cases.
 - Phones (about 375px wide): the header shows icon-only navigation, the library folds collections and saved searches behind a button and shows year, PDF and reading status under each title, and a paper shows either the PDF or the notes/AI panel with a switch in its header. Wider screens look the same as before.
 - The backend now uses pypdf 7 and bibtexparser 2 (both MIT). The BibTeX import reads the same files as before (`@string`, `#` concatenation, month abbreviations, LaTeX accents).
