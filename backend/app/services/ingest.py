@@ -72,6 +72,8 @@ def meta_from_paper(paper: Paper) -> PaperMetadata:
         year=paper.year,
         venue=paper.venue,
         abstract=paper.abstract,
+        item_type=paper.item_type,
+        publisher=paper.publisher,
         source="manual",
     )
 
@@ -194,6 +196,8 @@ def _new_paper_fields(meta: PaperMetadata) -> dict[str, Any]:
         "year": meta.year,
         "venue": meta.venue,
         "abstract": meta.abstract,
+        "item_type": meta.item_type,
+        "publisher": meta.publisher,
     }
 
 
@@ -438,9 +442,16 @@ async def ingest_pdf(
 
 
 async def create_metadata_only(
-    db: AsyncSession, *, workspace: Workspace, user_id: uuid.UUID, meta: PaperMetadata, tags: list[str]
+    db: AsyncSession,
+    *,
+    workspace: Workspace,
+    user_id: uuid.UUID,
+    meta: PaperMetadata,
+    tags: list[str],
+    status: PaperStatus = PaperStatus.wishlist,
 ) -> Paper:
-    """Persist a wishlist paper without a PDF. 409 if the identifier already exists in the workspace."""
+    """Persist a paper (or book) without a PDF, as a wishlist entry unless ``status`` says otherwise.
+    409 if the identifier already exists in the workspace."""
     tags = normalize_tags(tags)
     existing = await _find_by_identifier(db, workspace.id, meta.identifier)
     _reject_trashed(existing)
@@ -458,7 +469,7 @@ async def create_metadata_only(
             created_by=user_id,
             citekey=citekey,
             bibtex=make_bibtex(meta, citekey),
-            status=PaperStatus.wishlist,
+            status=status,
             has_pdf=False,
             **_new_paper_fields(meta),
         )

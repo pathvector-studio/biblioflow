@@ -42,6 +42,8 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
   const [authors, setAuthors] = useState(authorsToText(paper.authors));
   const [year, setYear] = useState(paper.year?.toString() ?? "");
   const [venue, setVenue] = useState(paper.venue ?? "");
+  const isBook = paper.item_type === "book";
+  const [publisher, setPublisher] = useState(paper.publisher ?? "");
   const [abstract, setAbstract] = useState(paper.abstract ?? "");
   const [status, setStatus] = useState<PaperStatus>(paper.status);
   const [citekey, setCitekey] = useState(paper.citekey ?? "");
@@ -76,6 +78,7 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
       tags: [...new Set(tagText.split(",").map((s) => s.trim()).filter(Boolean))],
       collection_ids: collectionIds,
     };
+    if (isBook) patch.publisher = publisher.trim() || null;
     if (citekey.trim()) patch.citekey = citekey.trim();
     save.mutate(patch);
   }
@@ -109,6 +112,16 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
               </Select>
             </Field>
           </div>
+          {isBook && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t.book.isbn} htmlFor="b-isbn">
+                <Input id="b-isbn" readOnly value={paper.identifier} />
+              </Field>
+              <Field label={t.book.publisher} htmlFor="b-publisher">
+                <Input id="b-publisher" maxLength={500} value={publisher} onChange={(e) => setPublisher(e.target.value)} />
+              </Field>
+            </div>
+          )}
           <Field label={t.paper.venue} htmlFor="b-venue">
             <Input id="b-venue" maxLength={500} value={venue} onChange={(e) => setVenue(e.target.value)} />
           </Field>

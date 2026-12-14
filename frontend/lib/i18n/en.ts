@@ -2,6 +2,24 @@ import type { Dict } from "./ja";
 
 // Dict は ja.ts から導出される。キーの過不足は typecheck で検出される。
 export const en: Dict = {
+  book: {
+    badge: "Book",
+    title: "Add a book (ISBN)",
+    isbn: "ISBN",
+    isbnPlaceholder: "978-... (ISBN-10 or ISBN-13)",
+    fetch: "Fetch from Open Library",
+    fetching: "Fetching...",
+    disabledNote:
+      "Looking up bibliographic data by ISBN is disabled (an administrator can enable it with BOOK_LOOKUP_ENABLED). You can still enter the details by hand.",
+    notFound: "Not found in Open Library. You can enter the details by hand.",
+    failed: "The lookup failed. You can enter the details by hand.",
+    fetched: "Bibliographic data fetched. Check it before adding the book.",
+    publisher: "Publisher",
+    add: "Add book",
+    registered: "Book added",
+    exists: "A book with this ISBN already exists",
+    openExisting: "Open the existing book",
+  },
   common: {
     cancel: "Cancel",
     close: "Close",

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.models.paper import IdentifierType, IndexStatus, PaperStatus
+from app.models.paper import IdentifierType, IndexStatus, ItemType, PaperStatus
 from app.schemas.metadata import Author
 
 MAX_TAGS = 30
@@ -39,6 +39,7 @@ class PaperLight(BaseModel):
     relative_file_path: str | None
     retraction_status: RetractionStatus | None = None
     retraction_dismissed: bool = False
+    item_type: ItemType = Field(ItemType.article, description="\"book\" for books registered by ISBN")
 
 
 class TrashedPaper(PaperLight):
@@ -55,6 +56,7 @@ class PaperDetail(PaperLight):
     identifier_type: IdentifierType
     doi: str | None
     arxiv_id: str | None
+    publisher: str | None = None
     abstract: str | None
     bibtex: str | None
     notes_md: str
@@ -86,6 +88,7 @@ class PaperPatch(BaseModel):
     authors: list[Author] | None = Field(default=None, max_length=500)
     year: int | None = Field(default=None, ge=1, le=9999)
     venue: str | None = Field(default=None, max_length=500)
+    publisher: str | None = Field(default=None, max_length=500)
     abstract: str | None = Field(default=None, max_length=50_000)
     status: PaperStatus | None = None
     citekey: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_:.\-]+$")
@@ -97,7 +100,7 @@ class PaperPatch(BaseModel):
 
     @model_validator(mode="after")
     def _non_nullable(self) -> PaperPatch:
-        nullable = {"year", "venue", "abstract"}
+        nullable = {"year", "venue", "publisher", "abstract"}
         for name in self.model_fields_set - nullable:
             if getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null")

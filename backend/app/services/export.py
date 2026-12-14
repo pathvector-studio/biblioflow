@@ -7,7 +7,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from app.models.paper import IdentifierType
+from app.models.paper import IdentifierType, ItemType
 from app.schemas.metadata import Author, PaperMetadata
 from app.services.metadata.bibtex import citekey_base, make_bibtex
 
@@ -34,6 +34,12 @@ class ExportRecord:
     venue: str | None = None
     abstract: str | None = None
     bibtex: str | None = None
+    item_type: ItemType = ItemType.article
+    publisher: str | None = None
+
+    @property
+    def isbn(self) -> str | None:
+        return self.identifier if self.identifier_type == IdentifierType.isbn else None
 
 
 def record_from_paper(p) -> ExportRecord:
@@ -49,13 +55,16 @@ def record_from_paper(p) -> ExportRecord:
         venue=p.venue,
         abstract=p.abstract,
         bibtex=p.bibtex,
+        item_type=p.item_type,
+        publisher=p.publisher,
     )
 
 
 def _meta(r: ExportRecord) -> PaperMetadata:
     return PaperMetadata(
         identifier=r.identifier, identifier_type=r.identifier_type, doi=r.doi, arxiv_id=r.arxiv_id,
-        title=r.title, authors=r.authors, year=r.year, venue=r.venue, abstract=r.abstract, source="manual",
+        title=r.title, authors=r.authors, year=r.year, venue=r.venue, abstract=r.abstract, item_type=r.item_type,
+        publisher=r.publisher, source="manual",
     )
 
 
@@ -106,7 +115,8 @@ def to_ris(records: Sequence[ExportRecord]) -> str:
     out: list[str] = []
     for r, key in zip(records, unique_keys(records)):
         is_arxiv = r.identifier_type == IdentifierType.arxiv
-        out.append(_ris_line("TY", "JOUR" if r.venue and not is_arxiv else "GEN"))
+        is_book = r.item_type == ItemType.book
+        out.append(_ris_line("TY", "BOOK" if is_book else "JOUR" if r.venue and not is_arxiv else "GEN"))
         out.append(_ris_line("ID", key))
         out.append(_ris_line("TI", r.title))
         for a in r.authors:
@@ -114,7 +124,11 @@ def to_ris(records: Sequence[ExportRecord]) -> str:
         if r.year:
             out.append(_ris_line("PY", str(r.year)))
         if r.venue:
-            out.append(_ris_line("JO", r.venue))
+            out.append(_ris_line("T3" if is_book else "JO", r.venue))
+        if is_book and r.publisher:
+            out.append(_ris_line("PB", r.publisher))
+        if r.isbn:
+            out.append(_ris_line("SN", r.isbn))
         if r.doi:
             out.append(_ris_line("DO", r.doi))
         aid = _arxiv_id(r)
@@ -133,16 +147,21 @@ def to_csl_items(records: Sequence[ExportRecord]) -> list[dict]:
     items: list[dict] = []
     for r, key in zip(records, unique_keys(records)):
         is_arxiv = r.identifier_type == IdentifierType.arxiv
+        is_book = r.item_type == ItemType.book
         item: dict = {
             "id": key,
-            "type": "article-journal" if r.venue and not is_arxiv else "article",
+            "type": "book" if is_book else "article-journal" if r.venue and not is_arxiv else "article",
             "title": r.title,
             "author": [{"family": a.family, **({"given": a.given} if a.given else {})} for a in r.authors],
         }
         if r.year:
             item["issued"] = {"date-parts": [[r.year]]}
         if r.venue:
-            item["container-title"] = r.venue
+            item["collection-title" if is_book else "container-title"] = r.venue
+        if is_book and r.publisher:
+            item["publisher"] = r.publisher
+        if r.isbn:
+            item["ISBN"] = r.isbn
         if r.doi:
             item["DOI"] = r.doi
         aid = _arxiv_id(r)

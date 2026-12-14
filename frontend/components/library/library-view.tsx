@@ -381,6 +381,11 @@ export function LibraryView() {
                     />
                   </td>
                   <td className="px-2 py-2">
+                    {p.item_type === "book" && (
+                      <Badge variant="outline" className="mr-1.5 align-middle">
+                        {t.book.badge}
+                      </Badge>
+                    )}
                     <Link href={`/papers/${p.id}`} className="font-medium hover:underline">
                       {p.title}
                     </Link>

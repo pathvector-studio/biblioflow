@@ -142,6 +142,7 @@ export interface PaperLight {
   relative_file_path: string | null;
   retraction_status: RetractionStatus | null;
   retraction_dismissed: boolean;
+  item_type: "article" | "book";
 }
 
 /** ゴミ箱の論文（`GET /papers/trash`） */
@@ -152,6 +153,8 @@ export interface TrashedPaper extends PaperLight {
 
 export interface PaperDetail extends PaperLight {
   workspace_id: string;
+  identifier_type: "arxiv" | "doi" | "internal" | "isbn";
+  publisher: string | null;
   doi: string | null;
   arxiv_id: string | null;
   abstract: string | null;
@@ -170,6 +173,7 @@ export interface PaperPatch {
   authors?: Author[];
   year?: number | null;
   venue?: string | null;
+  publisher?: string | null;
   abstract?: string | null;
   status?: PaperStatus;
   citekey?: string;
@@ -192,6 +196,25 @@ export interface LookupResult {
   query: string;
   kind: "arxiv" | "doi" | "title";
   results: LookupItem[];
+}
+
+export interface BookLookupStatus {
+  enabled: boolean;
+  problem: string | null;
+}
+
+export interface BookLookupResult {
+  outcome: "found" | "not_found" | "failed";
+  reason: "lookup_failed" | "blocked" | "timeout" | null;
+  isbn: string;
+  book: {
+    isbn: string;
+    title: string;
+    authors: Author[];
+    year: number | null;
+    publisher: string | null;
+    source: "openlibrary";
+  } | null;
 }
 
 export interface Tag {

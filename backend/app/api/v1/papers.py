@@ -51,6 +51,7 @@ from app.schemas.paper import (
 from app.services import ingest, remote_pdf, retraction as retraction_service
 from app.services.ingest import IngestError
 from app.services.metadata import get_resolver, identifiers
+from app.services.metadata.isbn import normalize_isbn
 from app.services.storage.files import TooLarge, receive_stream
 from app.services.storage.paths import PathTraversalError, generate_internal_identifier, resolve_in_library
 
@@ -123,6 +124,8 @@ async def _detail(db: AsyncSession, paper: Paper) -> PaperDetail:
         authors=_authors(paper.authors),
         year=paper.year,
         venue=paper.venue,
+        item_type=paper.item_type,
+        publisher=paper.publisher,
         abstract=paper.abstract,
         bibtex=paper.bibtex,
         notes_md=paper.notes_md,
@@ -176,14 +179,16 @@ def filter_conditions(
     conds: list[Any] = [Paper.deleted_at.is_(None)]
     if q and q.strip():
         pat = _like_pattern(q.strip())
-        conds.append(
-            or_(
-                Paper.title.ilike(pat, escape=LIKE_ESCAPE),
-                Paper.identifier.ilike(pat, escape=LIKE_ESCAPE),
-                Paper.citekey.ilike(pat, escape=LIKE_ESCAPE),
-                _author_matches(pat),
-            )
-        )
+        matches = [
+            Paper.title.ilike(pat, escape=LIKE_ESCAPE),
+            Paper.identifier.ilike(pat, escape=LIKE_ESCAPE),
+            Paper.citekey.ilike(pat, escape=LIKE_ESCAPE),
+            _author_matches(pat),
+        ]
+        isbn = normalize_isbn(q)  # "978-4-00-..." or an ISBN-10 also finds the book stored as ISBN-13
+        if isbn is not None:
+            matches.append(and_(Paper.identifier_type == IdentifierType.isbn, Paper.identifier == isbn))
+        conds.append(or_(*matches))
     if tag:
         conds.append(
             exists().where(
@@ -256,7 +261,7 @@ async def list_papers_light(
         await db.execute(
             select(
                 Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
-                Paper.status, Paper.has_pdf, Paper.relative_file_path,
+                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.item_type,
                 Paper.retraction_status, Paper.retraction_dismissed_at,
             )
             .where(where)
@@ -271,7 +276,7 @@ async def list_papers_light(
         PaperLight(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
-            relative_file_path=r.relative_file_path,
+            relative_file_path=r.relative_file_path, item_type=r.item_type,
             retraction_status=r.retraction_status,  # type: ignore[arg-type]
             retraction_dismissed=r.retraction_dismissed_at is not None,
         )
@@ -479,7 +484,8 @@ async def list_trash(
         await db.execute(
             select(
                 Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
-                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.deleted_at, User.display_name,
+                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.item_type, Paper.deleted_at,
+                User.display_name,
             )
             .outerjoin(User, User.id == Paper.deleted_by)
             .where(where)
@@ -494,7 +500,8 @@ async def list_trash(
         TrashedPaper(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
-            relative_file_path=r.relative_file_path, deleted_at=r.deleted_at, deleted_by_name=r.display_name,
+            relative_file_path=r.relative_file_path, item_type=r.item_type, deleted_at=r.deleted_at,
+            deleted_by_name=r.display_name,
         )
         for r in rows
     ]
@@ -593,7 +600,7 @@ async def append_note(
     return NoteAppendOut(paper_id=paper.id, notes_length=length)
 
 
-_BIB_FIELDS = {"title", "authors", "year", "venue", "citekey"}
+_BIB_FIELDS = {"title", "authors", "year", "venue", "publisher", "citekey"}
 
 
 @router.patch("/{paper_id}", response_model=PaperDetail)
@@ -630,7 +637,7 @@ async def patch_paper(
             raise HTTPException(status_code=409, detail="Citekey already in use")
 
     try:
-        for name in ("title", "authors", "year", "venue", "abstract", "status", "citekey", "notes_md"):
+        for name in ("title", "authors", "year", "venue", "publisher", "abstract", "status", "citekey", "notes_md"):
             if name in fields:
                 value = getattr(body, name)
                 if name == "authors":

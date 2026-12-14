@@ -18,6 +18,12 @@ class IdentifierType(str, enum.Enum):
     arxiv = "arxiv"
     doi = "doi"
     internal = "internal"
+    isbn = "isbn"  # books: identifier is the 13-digit ISBN-13
+
+
+class ItemType(str, enum.Enum):
+    article = "article"
+    book = "book"
 
 
 class PaperStatus(str, enum.Enum):
@@ -54,6 +60,10 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
     authors: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     year: Mapped[int | None] = mapped_column(SmallInteger)
     venue: Mapped[str | None] = mapped_column(Text)
+    item_type: Mapped[ItemType] = mapped_column(
+        pg_enum(ItemType, "item_type"), nullable=False, server_default=text("'article'")
+    )
+    publisher: Mapped[str | None] = mapped_column(Text)
     abstract: Mapped[str | None] = mapped_column(Text)
     bibtex: Mapped[str | None] = mapped_column(Text)
     status: Mapped[PaperStatus] = mapped_column(
