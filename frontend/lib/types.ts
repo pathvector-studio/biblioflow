@@ -106,6 +106,39 @@ export interface AutoExport {
   created_at: string;
 }
 
+export type RetractionNoticeKind = "retracted" | "concern" | "corrected";
+export type RetractionStatus = "none" | RetractionNoticeKind;
+export type RetractionCheckReason = "unknown_doi" | "lookup_failed" | "timeout";
+
+export interface RetractionNotice {
+  kind: RetractionNoticeKind;
+  type: string | null;
+  label: string | null;
+  doi: string | null;
+  date: string | null;
+  source: string | null;
+}
+
+export interface WebSnapshot {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string | null;
+  content_type: string;
+  size: number;
+  sha256: string;
+  captured_at: string;
+}
+
+export interface RetractionCheckResult {
+  outcome: "checked" | "not_found" | "failed";
+  status: RetractionStatus | null;
+  notices: RetractionNotice[];
+  checked_at: string | null;
+  reason: RetractionCheckReason | null;
+  paper: PaperDetail | null;
+}
+
 export interface PaperLight {
   id: string;
   identifier: string;
@@ -118,6 +151,8 @@ export interface PaperLight {
   status: PaperStatus;
   has_pdf: boolean;
   relative_file_path: string | null;
+  retraction_status: RetractionStatus | null;
+  retraction_dismissed: boolean;
 }
 
 /** ゴミ箱の論文（`GET /papers/trash`） */
@@ -135,6 +170,9 @@ export interface PaperDetail extends PaperLight {
   notes_md: string;
   collection_ids: string[];
   page_count: number | null;
+  retraction_checked_at: string | null;
+  retraction_dismissed_at: string | null;
+  retraction_notices: RetractionNotice[];
   updated_at: string;
 }
 

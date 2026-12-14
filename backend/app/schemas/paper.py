@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -10,6 +11,18 @@ from app.schemas.metadata import Author
 
 MAX_TAGS = 30
 MAX_TAG_LEN = 100
+
+RetractionNoticeKind = Literal["retracted", "concern", "corrected"]
+RetractionStatus = Literal["none", "retracted", "concern", "corrected"]
+
+
+class RetractionNotice(BaseModel):
+    kind: RetractionNoticeKind
+    type: str | None = None
+    label: str | None = None
+    doi: str | None = None
+    date: str | None = None
+    source: str | None = None
 
 
 class PaperLight(BaseModel):
@@ -24,6 +37,8 @@ class PaperLight(BaseModel):
     status: PaperStatus
     has_pdf: bool
     relative_file_path: str | None
+    retraction_status: RetractionStatus | None = None
+    retraction_dismissed: bool = False
 
 
 class TrashedPaper(PaperLight):
@@ -48,6 +63,9 @@ class PaperDetail(PaperLight):
     file_sha256: str | None = None
     page_count: int | None
     index_status: IndexStatus
+    retraction_checked_at: datetime | None = None
+    retraction_dismissed_at: datetime | None = None
+    retraction_notices: list[RetractionNotice] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

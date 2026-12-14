@@ -39,6 +39,28 @@ async def test_slow_parse_is_killed(monkeypatch):
     assert time.monotonic() - t < 10
 
 
+async def test_timeout_when_the_child_has_just_exited(monkeypatch):
+    # The child's CPU limit equals the wall-clock limit, so it can exit (SIGXCPU) right as the timeout fires.
+    # kill() on a process that is already gone raised ProcessLookupError, and the API answered 500.
+    async def wait_for(coro, timeout):
+        await coro  # the child finishes ...
+        raise TimeoutError  # ... and the timeout fires anyway
+
+    monkeypatch.setattr(isolated.asyncio, "wait_for", wait_for)
+    with pytest.raises(ImportFormatError, match="too long"):
+        await parse_file_isolated(b"@article{k, title={T}}", "x.bib")
+
+
+async def test_child_stopped_by_its_cpu_limit_took_too_long(monkeypatch):
+    async def spawn(*args, **kwargs):
+        return await real(sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGXCPU)", **kwargs)
+
+    real = isolated.asyncio.create_subprocess_exec
+    monkeypatch.setattr(isolated.asyncio, "create_subprocess_exec", spawn)
+    with pytest.raises(ImportFormatError, match="too long"):
+        await parse_file_isolated(b"@article{k, title={T}}", "x.bib")
+
+
 async def test_child_crash_is_an_import_format_error(monkeypatch):
     async def spawn(*args, **kwargs):
         return await real(sys.executable, "-c", "import sys; sys.exit(137)", **kwargs)

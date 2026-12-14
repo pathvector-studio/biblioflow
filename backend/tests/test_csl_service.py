@@ -68,6 +68,10 @@ def test_malformed_items_are_a_bibliography_error():
         format_entries([{"id": "x"}], "apa")  # no type
     with pytest.raises(BibliographyError):
         format_entries([item(author="not a list")], "apa")
+    with pytest.raises(BibliographyError):
+        format_entries([{"id": "x", "type": ""}], "apa")
+    with pytest.raises(BibliographyError):
+        format_entries(["not a dict"], "apa")  # type: ignore[list-item]
 
 
 async def test_isolated_gives_the_same_result():

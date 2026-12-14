@@ -7,6 +7,7 @@ limits, so a malicious file cannot hang or exhaust the API / worker process.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -172,12 +173,15 @@ async def _run_child(cmd: list[str], timeout: float, max_bytes: int) -> dict[str
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout)
     except TimeoutError:
-        proc.kill()
+        # The child may have just exited on its own (e.g. at its CPU limit).
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
         await proc.wait()
         raise InvalidPdf("PDF took too long to parse") from None
     except BaseException:
         if proc.returncode is None:
-            proc.kill()
+            with contextlib.suppress(ProcessLookupError):  # it may exit on its own meanwhile
+                proc.kill()
             await proc.wait()
         raise
     if proc.returncode != 0 or len(out) > max_bytes:
