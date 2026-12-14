@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { BibliographyPanel } from "@/components/bibliography/bibliography-panel";
+import { RetractionPanel } from "@/components/paper/retraction-panel";
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
@@ -152,6 +153,8 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
           {canEdit && <Button type="submit">{t.common.save}</Button>}
         </fieldset>
       </form>
+
+      <RetractionPanel paper={paper} canEdit={canEdit} />
 
       <div className="space-y-1.5">
         <Label>{t.bibliography.citation}</Label>

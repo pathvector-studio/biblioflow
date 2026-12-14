@@ -74,6 +74,12 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
     deleted_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Explicit retraction / correction check via Crossref (specs/retraction-warning.md).
+    # NULL retraction_status = never checked; "none" | "retracted" | "concern" | "corrected".
+    retraction_status: Mapped[str | None] = mapped_column(String(32))
+    retraction_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retraction_info: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    retraction_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     search_tsv: Mapped[Any] = mapped_column(TSVECTOR, Computed(PAPER_SEARCH_TSV_EXPR, persisted=True))
 
     __table_args__ = (
