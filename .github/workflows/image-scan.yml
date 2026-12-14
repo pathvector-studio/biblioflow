@@ -93,7 +93,13 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: |
           mkdir -p "$RUNNER_TEMP/sarif"
-          name="$(printf '%s' "$IMAGE" | tr -c 'A-Za-z0-9._-' '-')"
+          # Strip digest and tag so the SARIF category stays stable across tag bumps
+          # and code scanning replaces the previous analysis instead of leaving stale alerts.
+          repo="${IMAGE%%@*}"
+          case "${repo##*/}" in
+            *:*) repo="${repo%:*}" ;;
+          esac
+          name="$(printf '%s' "$repo" | tr -c 'A-Za-z0-9._-' '-')"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           docker run --rm -v "$RUNNER_TEMP/sarif:/out" "$GRYPE_IMAGE" "registry:$IMAGE" \
             --only-fixed -o table -o "sarif=/out/$name.sarif"
