@@ -475,6 +475,35 @@ export const ja = {
     autoExportQuery: "検索語",
     autoExportStatus: "状態",
   },
+  retraction: {
+    title: "撤回・訂正の確認",
+    help: "ボタンを押したときだけ Crossref にこの論文の DOI を問い合わせ、撤回・懸念表明・訂正の記録を確認します。自動では問い合わせません。",
+    check: "撤回・訂正を確認",
+    recheck: "再確認",
+    checking: "確認中…",
+    noDoi: "DOI がないため確認できません。",
+    notChecked: "未確認",
+    checkedAt: "最終確認: {date}",
+    statusNone: "撤回・訂正の記録は見つかりませんでした。",
+    badge: {
+      retracted: "撤回",
+      concern: "懸念表明",
+      corrected: "訂正あり",
+    },
+    dismiss: "警告を非表示",
+    restore: "警告を再表示",
+    dismissedNotice: "この警告は非表示にされています（誤判定などの場合）。再表示または再確認できます。",
+    dismissed: "警告を非表示にしました",
+    restored: "警告を再表示しました",
+    checkedToast: "確認が完了しました",
+    noticeDoi: "通知 DOI",
+    noticeSource: "取得元",
+    reasons: {
+      unknown_doi: "Crossref にこの DOI の記録が見つかりませんでした。",
+      lookup_failed: "Crossref への問い合わせに失敗しました。時間をおいて再度お試しください。",
+      timeout: "問い合わせがタイムアウトしました。",
+    },
+  },
 };
 
 export type Dict = typeof ja;
