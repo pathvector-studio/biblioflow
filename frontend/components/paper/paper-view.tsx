@@ -31,6 +31,7 @@ import { AiTab, type ExplainRequest } from "@/components/paper/ai-tab";
 import { AnnotationsTab } from "@/components/paper/annotations-tab";
 import { BibliographyTab } from "@/components/paper/bibliography-tab";
 import { EpubsTab } from "@/components/paper/epubs-tab";
+import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
 import { RetractionBadge } from "@/components/paper/retraction-badge";
 import { SnapshotsTab } from "@/components/paper/snapshots-tab";
@@ -198,6 +199,7 @@ export function PaperView({ paperId }: { paperId: string }) {
         <div className="min-w-0 max-md:flex-1">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-sm font-semibold">{p.title}</h1>
+            <ItemTypeBadge type={p.item_type} className="shrink-0" />
             <RetractionBadge status={p.retraction_status} dismissed={p.retraction_dismissed} className="shrink-0" />
           </div>
           <p className="truncate text-xs text-muted-foreground">

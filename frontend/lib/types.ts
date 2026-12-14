@@ -1,6 +1,9 @@
 export type PaperStatus = "unread" | "reading" | "read" | "wishlist";
 export const PAPER_STATUSES: PaperStatus[] = ["unread", "reading", "read", "wishlist"];
 
+export type ItemType = "paper" | "chapter" | "phdthesis" | "mastersthesis";
+export const ITEM_TYPES: ItemType[] = ["paper", "chapter", "phdthesis", "mastersthesis"];
+
 export type Role = "viewer" | "editor" | "owner";
 
 export interface Author {
@@ -162,6 +165,7 @@ export interface PaperLight {
   status: PaperStatus;
   has_pdf: boolean;
   relative_file_path: string | null;
+  item_type?: ItemType;
   retraction_status: RetractionStatus | null;
   retraction_dismissed: boolean;
 }
@@ -194,6 +198,7 @@ export interface PaperPatch {
   venue?: string | null;
   abstract?: string | null;
   status?: PaperStatus;
+  item_type?: ItemType;
   citekey?: string;
   notes_md?: string;
   tags?: string[];
@@ -207,6 +212,7 @@ export interface LookupItem {
   authors: Author[];
   year: number | null;
   venue: string | null;
+  item_type?: ItemType;
   bibtex: string;
 }
 

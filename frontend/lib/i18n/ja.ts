@@ -34,6 +34,12 @@ export const ja = {
     read: "読了",
     wishlist: "Wishlist",
   },
+  itemTypes: {
+    paper: "論文",
+    chapter: "章（書籍）",
+    phdthesis: "博士論文",
+    mastersthesis: "修士論文",
+  },
   errors: {
     network: "サーバーに接続できません。ネットワークを確認してください。",
     e401: "ログインが必要です。",
@@ -245,7 +251,10 @@ export const ja = {
     authors: "著者",
     authorsHint: "1 行に 1 人、「姓, 名」の形式",
     year: "年",
+    itemType: "文献タイプ",
     venue: "掲載誌",
+    venueBook: "書籍タイトル",
+    venueSchool: "大学・機関",
     status: "状態",
     citekey: "citekey",
     tags: "タグ",

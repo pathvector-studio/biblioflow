@@ -10,15 +10,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.errors import not_found
 from app.core.net import BlockedDestination, UpstreamHTTPError, safe_get_json
 from app.models.paper import Paper
 from app.schemas.metadata import UpstreamError
@@ -203,21 +206,23 @@ async def lookup_crossref(
 async def check_for_paper(
     db: AsyncSession,
     *,
-    paper: Paper,
+    paper_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    doi: str,
     settings: Settings,
     client_factory: Callable[[], httpx.AsyncClient],
 ) -> tuple[RetractionCheckResult, Paper | None]:
-    """Query Crossref for ``paper.doi`` and persist the result on ``paper``.
+    """Query Crossref for ``doi`` and persist the result on the paper.
 
+    The caller has checked access and ended any read transaction so no DB connection is held during network I/O.
     Returns ``(result_without_paper, updated_paper_or_none)``.
     """
-    assert paper.doi
-    paper_id = paper.id
+    assert doi
 
     async def run_lookup() -> dict[str, Any] | None | RetractionCheckResult:
         async with client_factory() as client:
             try:
-                return await lookup_crossref(client, paper.doi or "", mailto=settings.crossref_mailto)
+                return await lookup_crossref(client, doi, mailto=settings.crossref_mailto)
             except LookupFailed:
                 return RetractionCheckResult(outcome="failed", reason="lookup_failed")
 
@@ -235,6 +240,13 @@ async def check_for_paper(
         return RetractionCheckResult(outcome="not_found", reason="unknown_doi"), None
 
     status, notices = parse_crossref_message(raw)
+    paper = (
+        await db.execute(
+            select(Paper).where(Paper.id == paper_id, Paper.workspace_id == workspace_id, Paper.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if paper is None:
+        raise not_found()
     now = datetime.now(UTC)
     paper.retraction_status = status
     paper.retraction_checked_at = now

@@ -36,6 +36,12 @@ export const en: Dict = {
     read: "Read",
     wishlist: "Wishlist",
   },
+  itemTypes: {
+    paper: "Paper",
+    chapter: "Book chapter",
+    phdthesis: "PhD thesis",
+    mastersthesis: "Master's thesis",
+  },
   errors: {
     network: "Cannot reach the server. Check your network connection.",
     e401: "You need to log in.",
@@ -251,7 +257,10 @@ export const en: Dict = {
     authors: "Authors",
     authorsHint: "One per line, as \"Family, Given\"",
     year: "Year",
+    itemType: "Item type",
     venue: "Venue",
+    venueBook: "Book title",
+    venueSchool: "University / Institution",
     status: "Status",
     citekey: "Citekey",
     tags: "Tags",

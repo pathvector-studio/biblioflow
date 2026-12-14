@@ -1981,6 +1981,17 @@
           "identifier_type": {
             "$ref": "#/components/schemas/IdentifierType"
           },
+          "item_type": {
+            "default": "paper",
+            "enum": [
+              "paper",
+              "chapter",
+              "phdthesis",
+              "mastersthesis"
+            ],
+            "title": "Item Type",
+            "type": "string"
+          },
           "source": {
             "enum": [
               "arxiv",
@@ -2239,6 +2250,23 @@
               }
             ],
             "title": "Identifier"
+          },
+          "item_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paper",
+                  "chapter",
+                  "phdthesis",
+                  "mastersthesis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Type"
           },
           "tags": {
             "items": {
@@ -2624,6 +2652,17 @@
           "index_status": {
             "$ref": "#/components/schemas/IndexStatus"
           },
+          "item_type": {
+            "default": "paper",
+            "enum": [
+              "paper",
+              "chapter",
+              "phdthesis",
+              "mastersthesis"
+            ],
+            "title": "Item Type",
+            "type": "string"
+          },
           "notes_md": {
             "title": "Notes Md",
             "type": "string"
@@ -2812,6 +2851,17 @@
             "title": "Identifier",
             "type": "string"
           },
+          "item_type": {
+            "default": "paper",
+            "enum": [
+              "paper",
+              "chapter",
+              "phdthesis",
+              "mastersthesis"
+            ],
+            "title": "Item Type",
+            "type": "string"
+          },
           "relative_file_path": {
             "anyOf": [
               {
@@ -2956,6 +3006,23 @@
               }
             ],
             "title": "Collection Ids"
+          },
+          "item_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paper",
+                  "chapter",
+                  "phdthesis",
+                  "mastersthesis"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Type"
           },
           "notes_md": {
             "anyOf": [
@@ -3957,6 +4024,17 @@
           },
           "identifier": {
             "title": "Identifier",
+            "type": "string"
+          },
+          "item_type": {
+            "default": "paper",
+            "enum": [
+              "paper",
+              "chapter",
+              "phdthesis",
+              "mastersthesis"
+            ],
+            "title": "Item Type",
             "type": "string"
           },
           "relative_file_path": {

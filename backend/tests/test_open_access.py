@@ -316,3 +316,55 @@ async def test_rate_limit(login, resolver, storage, enqueued, oa_on, web):
     codes = [(await fetch(c, p["id"])).status_code for _ in range(oa_api.USER_RATE_LIMIT + 1)]
     assert codes[:-1] == [200] * oa_api.USER_RATE_LIMIT and codes[-1] == 429
     assert len(web.seen) == oa_api.USER_RATE_LIMIT
+
+
+async def test_releases_db_connection_during_network_io(login, resolver, storage, enqueued, oa_on, web):
+    from app.db.session import get_engine
+
+    data = make_pdf(["Scalable BGP Routing in Clos Fabrics"])
+    web.routes[UNPAYWALL] = httpx.Response(200, json=record(loc("https://repo.example.org/files/paper.pdf")))
+    web.routes["https://repo.example.org/files/paper.pdf"] = pdf_response(data)
+    _, c = await login("a@example.com")
+    p = await wishlist(c, resolver)
+
+    checked_out_during_io: list[int] = []
+    orig_handler = web.handler
+
+    def spy_handler(request: httpx.Request) -> httpx.Response:
+        checked_out_during_io.append(get_engine().pool.checkedout())
+        return orig_handler(request)
+
+    web.handler = spy_handler
+    r = await fetch(c, p["id"])
+    assert r.status_code == 200, r.text
+    assert r.json()["outcome"] == "attached"
+    assert r.json()["paper"]["has_pdf"] is True
+    assert checked_out_during_io == [0, 0]  # both Unpaywall lookup and PDF download held no DB connection
+
+
+async def test_paper_trashed_during_download_returns_404(login, resolver, storage, enqueued, oa_on, web, monkeypatch):
+    from datetime import UTC, datetime
+    import uuid
+    from sqlalchemy import update
+    from app.db.session import get_sessionmaker
+    from app.models.paper import Paper
+
+    data = make_pdf(["Scalable BGP Routing in Clos Fabrics"])
+    web.routes[UNPAYWALL] = httpx.Response(200, json=record(loc("https://repo.example.org/files/paper.pdf")))
+    web.routes["https://repo.example.org/files/paper.pdf"] = pdf_response(data)
+    _, c = await login("a@example.com")
+    p = await wishlist(c, resolver)
+
+    real_download = open_access.download_first
+
+    async def download_then_trash(*args, **kwargs):
+        res = await real_download(*args, **kwargs)
+        async with get_sessionmaker()() as db:
+            await db.execute(update(Paper).where(Paper.id == uuid.UUID(p["id"])).values(deleted_at=datetime.now(UTC)))
+            await db.commit()
+        return res
+
+    monkeypatch.setattr(open_access, "download_first", download_then_trash)
+    r = await fetch(c, p["id"])
+    assert r.status_code == 404
+    assert no_leftovers(storage) and enqueued.jobs == []

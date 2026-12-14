@@ -145,7 +145,13 @@ def _venue(el: Element) -> str | None:
             t = clean(title.text)
             if t:
                 return t
-    return _text(el, "z:proceedingsTitle") or _text(el, "prism:publicationName") or None
+    return (
+        _text(el, "z:proceedingsTitle")
+        or _text(el, "prism:publicationName")
+        or _text(el, "dc:publisher//foaf:name")
+        or _text(el, "dc:publisher")
+        or None
+    )
 
 
 def _tags(el: Element) -> list[str]:
@@ -266,6 +272,7 @@ def parse(text: str) -> ParseResult:
             notes=notes[:_MAX_ITEM_NOTES],
             attachments=attachments,
             item_type=item_type,
+            item_type_hint=_text(el, "z:type") or None,
         )
         if isinstance(item, ParseProblem):
             result.problems.append(item)

@@ -148,26 +148,27 @@ async def download_first(
 async def fetch_for_paper(
     db: AsyncSession,
     *,
-    paper: Paper,
-    workspace: Workspace,
+    paper_id: uuid.UUID,
+    doi: str,
+    workspace_id: uuid.UUID,
     user_id: uuid.UUID,
     resolver: MetadataResolver,
     settings: Settings,
     lookup_client_factory: Callable[[], httpx.AsyncClient],
     download_client_factory: Callable[[], httpx.AsyncClient],
 ) -> tuple[OpenAccessResult, Paper | None]:
-    """Look ``paper.doi`` up and attach the first open-access PDF. The caller has checked access, has_pdf and doi.
+    """Look ``doi`` up and attach the first open-access PDF. The caller has checked access, has_pdf and doi,
+    and ended any read transaction so no DB connection is held during network I/O.
 
     Returns the result (without ``paper``) and the updated paper when attached. ``IngestError`` other than an
     unreadable PDF (e.g. a concurrent upload: 409) propagates.
     """
-    assert paper.doi
-    paper_id = paper.id
+    assert doi
 
     async def find() -> tuple[StagedFile, str, Location, int] | OpenAccessResult:
         async with lookup_client_factory() as client:
             try:
-                record = await lookup(client, paper.doi or "", (settings.unpaywall_email or "").strip())
+                record = await lookup(client, doi, (settings.unpaywall_email or "").strip())
             except LookupFailed:
                 return OpenAccessResult(outcome="failed", reason="lookup_failed")
         if record is None:
@@ -192,6 +193,10 @@ async def fetch_for_paper(
 
     staged, filename, loc, attempts = found
     host = httpx.URL(loc.url).host
+    workspace = await db.get(Workspace, workspace_id)
+    if workspace is None:
+        discard(staged)
+        raise IngestError(404, "Not found")
     try:
         updated = await ingest.ingest_pdf(
             db,
