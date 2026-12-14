@@ -160,7 +160,7 @@ export function SavedSearches({
               <span className="truncate">{s.name}</span>
             </button>
             {canEdit && (
-              <span className="flex opacity-0 focus-within:opacity-100 group-hover:opacity-100">
+              <span className="flex opacity-0 focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
                 <Button
                   variant="ghost"
                   size="icon"
