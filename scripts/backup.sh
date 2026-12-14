@@ -31,14 +31,36 @@ LIBRARY="./data/library"
 case "$BACKUP_KEEP" in ''|*[!0-9]*|0) die "BACKUP_KEEP must be a positive integer." ;; esac
 
 mkdir -p "$BACKUP_DIR"
+
+# List valid snapshots (both legacy YYYYMMDDTHHMMSSZ and same-second suffixed YYYYMMDDTHHMMSSZ-NN)
+# in chronological order.
+list_snapshots() {
+  local dir="$1" path name
+  for path in "$dir"/2*Z "$dir"/2*Z-*; do
+    [ -d "$path" ] || continue
+    name="${path##*/}"
+    case "$name" in
+      [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z|\
+      [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-[0-9]*)
+        case "${name#*-}" in
+          "$name") printf '%s\n' "$path" ;;
+          *[!0-9]*) ;;
+          *) printf '%s\n' "$path" ;;
+        esac
+        ;;
+    esac
+  done | LC_ALL=C sort
+}
+
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-dest="$BACKUP_DIR/$stamp"
-tmp="$BACKUP_DIR/.$stamp.partial"
-[ ! -e "$dest" ] || die "snapshot $dest already exists (run again in a second)."
-rm -rf "$tmp"
-mkdir -p "$tmp"
-trap 'rm -rf "$tmp"' EXIT
 umask 077
+tmp="$(mktemp -d "$BACKUP_DIR/.${stamp}.partial.XXXXXX")"
+lock=""
+cleanup() {
+  [ -n "$lock" ] && rmdir "$lock" 2>/dev/null || true
+  [ -n "$tmp" ] && rm -rf "$tmp" 2>/dev/null || true
+}
+trap cleanup EXIT
 
 # 1. Database first: the library copy taken afterwards then holds every file the dump refers to
 #    (files are written before their row is committed).
@@ -47,7 +69,7 @@ docker compose exec -T biblioflow-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POS
 ok "database dumped ($(du -h "$tmp/db.dump" | cut -f1))"
 
 # 2. Library, hard-linking unchanged files to the previous snapshot.
-prev="$(ls -1d "$BACKUP_DIR"/2*Z 2>/dev/null | sort | tail -n 1 || true)"
+prev="$(list_snapshots "$BACKUP_DIR" | tail -n 1 || true)"
 link=()
 if [ -n "$prev" ] && [ -d "$prev/library" ]; then
   link=(--link-dest "$(cd "$prev/library" && pwd)")
@@ -68,12 +90,31 @@ counts="$(docker compose exec -T biblioflow-db sh -c \
   echo "pdf_files=$(find "$tmp/library" -type f -name '*.pdf' | wc -l | tr -d ' ')"
 } > "$tmp/MANIFEST"
 
+# Atomically claim a unique snapshot name (YYYYMMDDTHHMMSSZ, or YYYYMMDDTHHMMSSZ-NN on same-second collision).
+lock_dir="$BACKUP_DIR/.snapshot.lock"
+tries=0
+while ! mkdir "$lock_dir" 2>/dev/null; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 100 ] || die "could not acquire snapshot lock $lock_dir"
+  sleep 0.05
+done
+lock="$lock_dir"
+dest="$BACKUP_DIR/$stamp"
+seq=1
+while [ -e "$dest" ]; do
+  dest="$(printf '%s/%s-%02d' "$BACKUP_DIR" "$stamp" "$seq")"
+  seq=$((seq + 1))
+done
 mv "$tmp" "$dest"
+tmp=""
+rmdir "$lock"
+lock=""
 trap - EXIT
 ok "snapshot $dest"
 
 # 4. Retention.
-ls -1d "$BACKUP_DIR"/2*Z 2>/dev/null | sort | awk -v keep="$BACKUP_KEEP" '{a[NR]=$0} END {for (i = 1; i <= NR - keep; i++) print a[i]}' | while read -r old; do
+while IFS= read -r old; do
+  [ -n "$old" ] || continue
   rm -rf "$old"
   ok "removed old snapshot $old"
-done
+done < <(list_snapshots "$BACKUP_DIR" | awk -v keep="$BACKUP_KEEP" '{a[NR]=$0} END {for (i = 1; i <= NR - keep; i++) print a[i]}')
