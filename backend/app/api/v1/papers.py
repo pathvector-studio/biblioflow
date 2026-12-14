@@ -48,7 +48,7 @@ from app.schemas.paper import (
     TrashedPaper,
     TrashEmptied,
 )
-from app.services import ingest, remote_pdf
+from app.services import ingest, remote_pdf, retraction as retraction_service
 from app.services.ingest import IngestError
 from app.services.metadata import get_resolver, identifiers
 from app.services.storage.files import TooLarge, receive_stream
@@ -134,6 +134,11 @@ async def _detail(db: AsyncSession, paper: Paper) -> PaperDetail:
         file_sha256=paper.file_sha256 if paper.has_pdf else None,
         page_count=paper.page_count,
         index_status=paper.index_status,
+        retraction_status=paper.retraction_status,  # type: ignore[arg-type]
+        retraction_dismissed=paper.retraction_dismissed_at is not None,
+        retraction_checked_at=paper.retraction_checked_at,
+        retraction_dismissed_at=paper.retraction_dismissed_at,
+        retraction_notices=retraction_service.parse_stored_notices(paper.retraction_info),
         collection_ids=sorted(cids),
         created_at=paper.created_at,
         updated_at=paper.updated_at,
@@ -252,6 +257,7 @@ async def list_papers_light(
             select(
                 Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
                 Paper.status, Paper.has_pdf, Paper.relative_file_path,
+                Paper.retraction_status, Paper.retraction_dismissed_at,
             )
             .where(where)
             .order_by(Paper.created_at.desc(), Paper.id)
@@ -266,6 +272,8 @@ async def list_papers_light(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
             relative_file_path=r.relative_file_path,
+            retraction_status=r.retraction_status,  # type: ignore[arg-type]
+            retraction_dismissed=r.retraction_dismissed_at is not None,
         )
         for r in rows
     ]
