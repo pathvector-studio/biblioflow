@@ -159,7 +159,7 @@ async def _lock_pair(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> dict[uuid.
     rows = (
         await db.execute(
             select(Paper)
-            .where(Paper.id.in_([a, b]))
+            .where(Paper.id.in_([a, b]), Paper.deleted_at.is_(None))
             .order_by(Paper.id)
             .with_for_update()
             .execution_options(populate_existing=True)

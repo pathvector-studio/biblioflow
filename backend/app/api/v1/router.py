@@ -19,6 +19,7 @@ from app.api.v1 import (
     retraction,
     saved_searches,
     search,
+    snapshots,
     system,
     tokens,
     workspaces,
@@ -33,6 +34,7 @@ api_router.include_router(invitations.router)
 api_router.include_router(duplicates.router)  # before papers: /papers/duplicates vs /papers/{paper_id}
 api_router.include_router(open_access.router)  # before papers, like duplicates
 api_router.include_router(retraction.router)
+api_router.include_router(snapshots.router)
 api_router.include_router(papers.router)
 api_router.include_router(books.router)
 api_router.include_router(export.router)

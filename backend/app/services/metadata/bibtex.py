@@ -100,6 +100,26 @@ def make_bibtex(meta: PaperMetadata, citekey: str) -> str:
         if meta.doi:
             doi = _verbatim(meta.doi)
             fields += [("doi", doi), ("url", f"https://doi.org/{doi}")]
+    elif meta.item_type == ItemType.chapter:
+        entry = "incollection"
+        if meta.venue:
+            fields.append(("booktitle", _esc(meta.venue)))
+        if meta.doi:
+            doi = _verbatim(meta.doi)
+            fields += [("doi", doi), ("url", f"https://doi.org/{doi}")]
+        elif is_arxiv:
+            aid = _verbatim(meta.arxiv_id or meta.identifier)
+            fields += [("eprint", aid), ("archivePrefix", "arXiv"), ("url", f"https://arxiv.org/abs/{aid}")]
+    elif meta.item_type in (ItemType.phdthesis, ItemType.mastersthesis):
+        entry = meta.item_type.value
+        if meta.venue:
+            fields.append(("school", _esc(meta.venue)))
+        if meta.doi:
+            doi = _verbatim(meta.doi)
+            fields += [("doi", doi), ("url", f"https://doi.org/{doi}")]
+        elif is_arxiv:
+            aid = _verbatim(meta.arxiv_id or meta.identifier)
+            fields += [("eprint", aid), ("archivePrefix", "arXiv"), ("url", f"https://arxiv.org/abs/{aid}")]
     elif is_arxiv:
         entry = "misc"
         aid = _verbatim(meta.arxiv_id or meta.identifier)

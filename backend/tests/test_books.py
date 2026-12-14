@@ -227,10 +227,10 @@ async def test_book_in_library_features(login, storage):
     ws = await personal_ws(c)
     book = (await add_book(c)).json()
     article = (await c.post(f"{API}/papers/metadata-only", json={"title": "A paper about 9780262033848"})).json()
-    assert article["item_type"] == "article" and article["publisher"] is None
+    assert article["item_type"] == "paper" and article["publisher"] is None
 
     rows = (await c.get(f"{API}/papers/light")).json()
-    assert {r["id"]: r["item_type"] for r in rows} == {book["id"]: "book", article["id"]: "article"}
+    assert {r["id"]: r["item_type"] for r in rows} == {book["id"]: "book", article["id"]: "paper"}
     # an ISBN in any form finds the book (and the paper whose title contains the digits)
     found = (await c.get(f"{API}/papers/light", params={"q": "0-262-03384-4"})).json()
     assert [r["id"] for r in found] == [book["id"]]

@@ -33,7 +33,7 @@ from app.db.session import get_db
 from app.db.sql import LIKE_ESCAPE, escape_like
 from app.models.chunk import PaperChunk
 from app.models.collection import Collection, paper_collections
-from app.models.paper import IdentifierType, Paper, PaperStatus
+from app.models.paper import IdentifierType, ItemType, Paper, PaperStatus
 from app.models.tag import Tag, paper_tags
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceKind, WorkspaceRole
@@ -276,7 +276,8 @@ async def list_papers_light(
         PaperLight(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
-            relative_file_path=r.relative_file_path, item_type=r.item_type,
+            relative_file_path=r.relative_file_path,
+            item_type=r.item_type,
             retraction_status=r.retraction_status,  # type: ignore[arg-type]
             retraction_dismissed=r.retraction_dismissed_at is not None,
         )
@@ -320,6 +321,8 @@ async def create_metadata_only(
         if not result.results:
             raise HTTPException(status_code=404, detail="No metadata found")
         meta = PaperMetadata.model_validate(result.results[0].model_dump(exclude={"bibtex"}))
+        if body.item_type is not None:
+            meta = meta.model_copy(update={"item_type": ItemType(body.item_type)})
     else:
         assert body.title is not None
         meta = PaperMetadata(
@@ -329,6 +332,7 @@ async def create_metadata_only(
             authors=body.authors,
             year=body.year,
             venue=body.venue,
+            item_type=ItemType(body.item_type) if body.item_type is not None else ItemType.paper,
             source="manual",
         )
     paper = await ingest.create_metadata_only(db, workspace=ws, user_id=principal.user.id, meta=meta, tags=body.tags)
@@ -600,7 +604,7 @@ async def append_note(
     return NoteAppendOut(paper_id=paper.id, notes_length=length)
 
 
-_BIB_FIELDS = {"title", "authors", "year", "venue", "publisher", "citekey"}
+_BIB_FIELDS = {"title", "authors", "year", "venue", "publisher", "citekey", "item_type"}
 
 
 @router.patch("/{paper_id}", response_model=PaperDetail)
@@ -636,6 +640,9 @@ async def patch_paper(
         if clash is not None:
             raise HTTPException(status_code=409, detail="Citekey already in use")
 
+    if "item_type" in fields and paper.item_type == ItemType.book:
+        raise HTTPException(status_code=422, detail="Cannot change item_type of a book")
+
     try:
         for name in ("title", "authors", "year", "venue", "publisher", "abstract", "status", "citekey", "notes_md"):
             if name in fields:
@@ -643,8 +650,12 @@ async def patch_paper(
                 if name == "authors":
                     value = [a.model_dump() for a in value]
                 setattr(paper, name, value)
+        if "item_type" in fields and body.item_type is not None:
+            paper.item_type = ItemType(body.item_type)
         if fields & _BIB_FIELDS:
-            ingest.regenerate_bibtex(paper)
+            ingest.regenerate_bibtex(
+                paper, item_type=ItemType(body.item_type) if "item_type" in fields and body.item_type is not None else None
+            )
         if "tags" in fields and body.tags is not None:
             await ingest.set_paper_tags(db, paper, body.tags)
         if "collection_ids" in fields and body.collection_ids is not None:
@@ -699,6 +710,7 @@ async def restore_paper(
 async def _purge(db: AsyncSession, papers: list[Paper]) -> None:
     """Delete rows for good (annotations, tag/collection links and chunks go via ON DELETE CASCADE), commit, then
     remove each PDF no other paper (trashed ones included) still refers to."""
+    paper_ids = [p.id for p in papers]
     paths = {p.relative_file_path for p in papers if p.relative_file_path}
     for p in papers:
         await db.delete(p)
@@ -715,6 +727,10 @@ async def _purge(db: AsyncSession, papers: list[Paper]) -> None:
             resolve_in_library(rel, root).unlink(missing_ok=True)
         except (PathTraversalError, OSError):
             pass  # the DB rows are already gone; a stray file is harmless
+    from app.services import snapshots as snapshots_svc
+
+    for pid in paper_ids:
+        snapshots_svc.purge_for_paper(pid, root)
 
 
 @router.delete("/{paper_id}/permanent", status_code=204)

@@ -1,6 +1,10 @@
 export type PaperStatus = "unread" | "reading" | "read" | "wishlist";
 export const PAPER_STATUSES: PaperStatus[] = ["unread", "reading", "read", "wishlist"];
 
+export type PaperItemType = "paper" | "chapter" | "phdthesis" | "mastersthesis";
+export type ItemType = PaperItemType | "book";
+export const ITEM_TYPES: PaperItemType[] = ["paper", "chapter", "phdthesis", "mastersthesis"];
+
 export type Role = "viewer" | "editor" | "owner";
 
 export interface Author {
@@ -119,6 +123,17 @@ export interface RetractionNotice {
   source: string | null;
 }
 
+export interface WebSnapshot {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string | null;
+  content_type: string;
+  size: number;
+  sha256: string;
+  captured_at: string;
+}
+
 export interface RetractionCheckResult {
   outcome: "checked" | "not_found" | "failed";
   status: RetractionStatus | null;
@@ -140,9 +155,9 @@ export interface PaperLight {
   status: PaperStatus;
   has_pdf: boolean;
   relative_file_path: string | null;
+  item_type: ItemType;
   retraction_status: RetractionStatus | null;
   retraction_dismissed: boolean;
-  item_type: "article" | "book";
 }
 
 /** ゴミ箱の論文（`GET /papers/trash`） */
@@ -176,6 +191,7 @@ export interface PaperPatch {
   publisher?: string | null;
   abstract?: string | null;
   status?: PaperStatus;
+  item_type?: PaperItemType;
   citekey?: string;
   notes_md?: string;
   tags?: string[];
@@ -189,6 +205,7 @@ export interface LookupItem {
   authors: Author[];
   year: number | null;
   venue: string | null;
+  item_type?: ItemType;
   bibtex: string;
 }
 

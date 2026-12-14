@@ -22,8 +22,11 @@ class IdentifierType(str, enum.Enum):
 
 
 class ItemType(str, enum.Enum):
-    article = "article"
+    paper = "paper"
     book = "book"
+    chapter = "chapter"
+    phdthesis = "phdthesis"
+    mastersthesis = "mastersthesis"
 
 
 class PaperStatus(str, enum.Enum):
@@ -61,7 +64,7 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
     year: Mapped[int | None] = mapped_column(SmallInteger)
     venue: Mapped[str | None] = mapped_column(Text)
     item_type: Mapped[ItemType] = mapped_column(
-        pg_enum(ItemType, "item_type"), nullable=False, server_default=text("'article'")
+        pg_enum(ItemType, "item_type"), nullable=False, server_default=text("'paper'")
     )
     publisher: Mapped[str | None] = mapped_column(Text)
     abstract: Mapped[str | None] = mapped_column(Text)

@@ -16,7 +16,8 @@ export default function AddPage() {
     return <p className="p-6 text-sm text-muted-foreground">{t.common.readOnly}</p>;
   }
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 p-4 lg:grid-cols-2">
+    // 狭い画面では列の幅を画面に固定し、長いファイル名やパスは折り返す（横にはみ出さないように）
+    <div className="mx-auto grid max-w-5xl gap-8 p-4 lg:grid-cols-2 max-sm:grid-cols-1 max-sm:break-words">
       <UploadZone />
       <LookupPanel />
       <BookPanel />

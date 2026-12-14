@@ -78,12 +78,18 @@ def parse(text: str) -> ParseResult:
         year = parse_year(first("PY")) or parse_year(first("Y1")) or parse_year(first("DA"))
         doi, arxiv = extract_ids(first("DO"), *fields.get("UR", []), first("JO", "JF", "T2"), first("M3"))
         tags = [t for v in fields.get("KW", []) for t in split_keywords(v)]
+        ris_type = first("TY")
+        venue = first(*_VENUE_TAGS)
+        if venue == title:
+            venue = None
+        if not venue and (ris_type or "").upper() == "THES":
+            venue = first("PB")
         item = make_item(
             ref=ref,
             title=title,
             authors=authors,
             year=year,
-            venue=first(*_VENUE_TAGS) if first(*_VENUE_TAGS) != title else None,
+            venue=venue,
             doi=doi,
             arxiv_id=arxiv,
             abstract=first(*_ABSTRACT_TAGS),
@@ -91,7 +97,8 @@ def parse(text: str) -> ParseResult:
             tags=tags,
             notes=fields.get("N1", []),
             attachments=[v for t in _FILE_TAGS for v in fields.get(t, [])] + fields.get("UR", []),
-            item_type=first("TY"),
+            item_type=ris_type,
+            item_type_hint=first("M3"),
         )
         if isinstance(item, ParseProblem):
             result.problems.append(item)

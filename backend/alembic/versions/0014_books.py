@@ -17,15 +17,30 @@ depends_on = None
 def upgrade() -> None:
     # ADD VALUE may run inside the migration's transaction (PostgreSQL 12+); the value is not used before commit.
     op.execute("ALTER TYPE identifier_type ADD VALUE IF NOT EXISTS 'isbn'")
-    pg.ENUM("article", "book", name="item_type").create(op.get_bind(), checkfirst=True)
+    pg.ENUM("paper", "book", "chapter", "phdthesis", "mastersthesis", name="item_type").create(
+        op.get_bind(), checkfirst=True
+    )
     op.add_column(
         "papers",
         sa.Column(
             "item_type",
-            pg.ENUM("article", "book", name="item_type", create_type=False),
+            pg.ENUM("paper", "book", "chapter", "phdthesis", "mastersthesis", name="item_type", create_type=False),
             nullable=False,
-            server_default=sa.text("'article'"),
+            server_default=sa.text("'paper'"),
         ),
+    )
+    # Backfill chapter/thesis rows created before 0014 (when item_type was inferred only from BibTeX).
+    op.execute(
+        """
+        UPDATE papers
+        SET item_type = CASE
+          WHEN bibtex ~* '(^|\\n)[ \\t]*@(incollection|inbook)[ \\t\\r\\n]*[{(]' THEN 'chapter'::item_type
+          WHEN bibtex ~* '(^|\\n)[ \\t]*@mastersthesis[ \\t\\r\\n]*[{(]' THEN 'mastersthesis'::item_type
+          WHEN bibtex ~* '(^|\\n)[ \\t]*@phdthesis[ \\t\\r\\n]*[{(]' THEN 'phdthesis'::item_type
+          ELSE 'paper'::item_type
+        END
+        WHERE bibtex IS NOT NULL
+        """
     )
     op.add_column("papers", sa.Column("publisher", sa.Text(), nullable=True))
 

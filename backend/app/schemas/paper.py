@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.paper import IdentifierType, IndexStatus, ItemType, PaperStatus
-from app.schemas.metadata import Author
+from app.schemas.metadata import Author, PaperItemType
 
 MAX_TAGS = 30
 MAX_TAG_LEN = 100
@@ -37,9 +37,9 @@ class PaperLight(BaseModel):
     status: PaperStatus
     has_pdf: bool
     relative_file_path: str | None
+    item_type: ItemType = Field(ItemType.paper, description="Bibliographic item type")
     retraction_status: RetractionStatus | None = None
     retraction_dismissed: bool = False
-    item_type: ItemType = Field(ItemType.article, description="\"book\" for books registered by ISBN")
 
 
 class TrashedPaper(PaperLight):
@@ -91,6 +91,7 @@ class PaperPatch(BaseModel):
     publisher: str | None = Field(default=None, max_length=500)
     abstract: str | None = Field(default=None, max_length=50_000)
     status: PaperStatus | None = None
+    item_type: PaperItemType | None = None
     citekey: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_:.\-]+$")
     notes_md: str | None = Field(default=None, max_length=500_000)
     tags: list[str] | None = None
@@ -113,6 +114,7 @@ class MetadataOnlyIn(BaseModel):
     authors: list[Author] = Field(default_factory=list, max_length=500)
     year: int | None = Field(default=None, ge=1, le=9999)
     venue: str | None = Field(default=None, max_length=500)
+    item_type: PaperItemType | None = None
     workspace_id: uuid.UUID | None = None
     tags: list[str] = Field(default_factory=list)
 
