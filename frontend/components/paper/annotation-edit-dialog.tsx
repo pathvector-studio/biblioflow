@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { INK_COLORS, isInkAnnotation } from "@/lib/ink";
 import type { Annotation } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,13 +29,15 @@ export function AnnotationEditDialog({
     }
   }, [annotation]);
 
+  const ink = annotation ? isInkAnnotation(annotation) : false;
+
   return (
     <Dialog open={annotation !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent closeLabel={t.common.close}>
         <DialogHeader>
           <DialogTitle>{t.reader.editAnnotation}</DialogTitle>
         </DialogHeader>
-        <ColorSwatches value={color} onChange={setColor} />
+        <ColorSwatches value={color} onChange={setColor} colors={ink ? INK_COLORS : undefined} />
         <Textarea
           autoFocus
           aria-label={t.reader.comment}

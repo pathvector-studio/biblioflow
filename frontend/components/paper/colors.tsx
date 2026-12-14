@@ -3,10 +3,18 @@ import { cn } from "@/lib/utils";
 export const ANNOTATION_COLORS = ["#fde047", "#86efac", "#93c5fd", "#fca5a5"] as const;
 export const DEFAULT_COLOR = ANNOTATION_COLORS[0];
 
-export function ColorSwatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+export function ColorSwatches({
+  value,
+  onChange,
+  colors = ANNOTATION_COLORS,
+}: {
+  value: string;
+  onChange: (c: string) => void;
+  colors?: readonly string[];
+}) {
   return (
     <div className="flex gap-1.5">
-      {ANNOTATION_COLORS.map((c) => (
+      {colors.map((c) => (
         <button
           key={c}
           type="button"
