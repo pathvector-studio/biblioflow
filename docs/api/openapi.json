@@ -582,6 +582,21 @@
         "title": "Body_preview_import_api_v1_imports_preview_post",
         "type": "object"
       },
+      "Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post",
+        "type": "object"
+      },
       "ChatMessageOut": {
         "properties": {
           "citations": {
@@ -1302,6 +1317,70 @@
           "created_at"
         ],
         "title": "DuplicatePaper",
+        "type": "object"
+      },
+      "EpubAttachment": {
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "size",
+          "sha256",
+          "uploaded_at"
+        ],
+        "title": "EpubAttachment",
         "type": "object"
       },
       "ExplainRegionRequest": {
@@ -6580,6 +6659,205 @@
           }
         },
         "summary": "Get Paper Chunks",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/epubs": {
+      "get": {
+        "description": "List EPUB files attached to a paper, newest first.",
+        "operationId": "list_paper_epubs_api_v1_papers__paper_id__epubs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EpubAttachment"
+                  },
+                  "title": "Response List Paper Epubs Api V1 Papers  Paper Id  Epubs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Paper Epubs",
+        "tags": [
+          "papers"
+        ]
+      },
+      "post": {
+        "description": "Upload and attach an EPUB file to a paper, extracting its Dublin Core metadata.",
+        "operationId": "upload_paper_epub_api_v1_papers__paper_id__epubs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpubAttachment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Paper Epub",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/epubs/{epub_id}": {
+      "delete": {
+        "description": "Delete an attached EPUB file.",
+        "operationId": "delete_paper_epub_api_v1_papers__paper_id__epubs__epub_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "epub_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Epub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Paper Epub",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/epubs/{epub_id}/download": {
+      "get": {
+        "description": "Download a saved EPUB attachment (always as an attachment, never rendered inline).",
+        "operationId": "download_paper_epub_api_v1_papers__paper_id__epubs__epub_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "epub_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Epub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Paper Epub",
         "tags": [
           "papers"
         ]

@@ -30,6 +30,7 @@ import { AnnotationExportDialog } from "@/components/paper/annotation-export-dia
 import { AiTab, type ExplainRequest } from "@/components/paper/ai-tab";
 import { AnnotationsTab } from "@/components/paper/annotations-tab";
 import { BibliographyTab } from "@/components/paper/bibliography-tab";
+import { EpubsTab } from "@/components/paper/epubs-tab";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
 import { RetractionBadge } from "@/components/paper/retraction-badge";
 import { SnapshotsTab } from "@/components/paper/snapshots-tab";
@@ -281,6 +282,7 @@ export function PaperView({ paperId }: { paperId: string }) {
             <TabsTrigger value="bibliography">{t.reader.tabBibliography}</TabsTrigger>
             <TabsTrigger value="annotations">{t.reader.tabAnnotations}</TabsTrigger>
             <TabsTrigger value="snapshots">{t.reader.tabSnapshots}</TabsTrigger>
+            <TabsTrigger value="epubs">{t.reader.tabEpubs}</TabsTrigger>
             <TabsTrigger value="ai">{t.reader.tabAi}</TabsTrigger>
           </TabsList>
           <TabsContent value="notes" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
@@ -305,6 +307,9 @@ export function PaperView({ paperId }: { paperId: string }) {
           </TabsContent>
           <TabsContent value="snapshots" className="mt-3 min-h-0 flex-1 overflow-auto">
             <SnapshotsTab key={p.id} paperId={p.id} canEdit={canEdit} />
+          </TabsContent>
+          <TabsContent value="epubs" className="mt-3 min-h-0 flex-1 overflow-auto">
+            <EpubsTab key={p.id} paperId={p.id} canEdit={canEdit} />
           </TabsContent>
           <TabsContent value="ai" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
             <AiTab key={p.id} paperId={p.id} active={tab === "ai"} onCite={onCite} explainRequest={explainRequest} />
