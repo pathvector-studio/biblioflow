@@ -182,6 +182,19 @@ export interface Collection {
   paper_count: number;
 }
 
+/** 保存した検索。条件の欄は GET /papers/light のクエリと同じ名前 */
+export interface SavedSearch {
+  id: string;
+  workspace_id: string;
+  name: string;
+  q: string | null;
+  tag: string | null;
+  collection_id: string | null;
+  year: number | null;
+  status: PaperStatus | null;
+  created_at: string;
+}
+
 export interface ApiToken {
   id: string;
   name: string;

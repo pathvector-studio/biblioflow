@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Collection, OpenAccessStatus, SearchStatus, Tag } from "@/lib/types";
+import type { Collection, OpenAccessStatus, SavedSearch, SearchStatus, Tag } from "@/lib/types";
 
 export function useOpenAccessStatus(enabled: boolean) {
   return useQuery({
@@ -23,6 +23,13 @@ export function useCollections(workspaceId: string) {
   return useQuery({
     queryKey: ["collections", workspaceId],
     queryFn: () => api.get<Collection[]>("/collections", { workspace_id: workspaceId }),
+  });
+}
+
+export function useSavedSearches(workspaceId: string) {
+  return useQuery({
+    queryKey: ["saved-searches", workspaceId],
+    queryFn: () => api.get<SavedSearch[]>(`/workspaces/${workspaceId}/saved-searches`),
   });
 }
 

@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CollectionsSidebar } from "@/components/library/collections-sidebar";
 import { DuplicatesView } from "@/components/library/duplicates-view";
+import { type LibraryFilters, SavedSearches } from "@/components/library/saved-searches";
 import { TrashView } from "@/components/library/trash-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
 
@@ -102,6 +103,20 @@ export function LibraryView() {
   // 管理者にだけ、意味検索が無効（EMBEDDING_PROVIDER=none）のときの案内を出す
   const showSemanticNotice = isAdmin && searchStatus.data?.model_state === "disabled" && !noticeDismissed;
   const onSelectCollection = useCallback((id: string | null) => setParams({ collection: id }), [setParams]);
+  const applySavedSearch = useCallback(
+    (f: LibraryFilters) => {
+      setQInput(f.q); // 入力欄の遅延反映が古い語句で URL を書き戻さないように先に揃える
+      setParams({
+        tab: null,
+        q: f.q || null,
+        status: f.status || null,
+        year: f.year || null,
+        tag: f.tag || null,
+        collection: f.collection,
+      });
+    },
+    [setParams],
+  );
 
   const papers = useQuery({
     queryKey: ["papers", current.id, { q, status, year, tag, collection, page }],
@@ -208,7 +223,14 @@ export function LibraryView() {
 
   return (
     <div className="flex flex-col gap-4 p-4 md:flex-row">
-      <CollectionsSidebar selectedId={collection} onSelect={onSelectCollection} />
+      <div className="w-full shrink-0 space-y-4 md:w-56">
+        <CollectionsSidebar selectedId={collection} onSelect={onSelectCollection} />
+        <SavedSearches
+          filters={{ q, status, year, tag, collection }}
+          canSave={!duplicatesTab && !trashTab}
+          onApply={applySavedSearch}
+        />
+      </div>
       <section className="min-w-0 flex-1 space-y-3">
         <div className="flex gap-1 border-b">
           {(["all", "wishlist", "duplicates", "trash"] as const).map((tab) => (

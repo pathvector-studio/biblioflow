@@ -6,12 +6,13 @@ from app.models.chunk import PaperChunk
 from app.models.collection import Collection, paper_collections
 from app.models.import_job import ImportJob
 from app.models.paper import IdentifierType, IndexStatus, Paper, PaperStatus
+from app.models.saved_search import SavedSearch
 from app.models.tag import Tag, paper_tags
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceInvitation, WorkspaceKind, WorkspaceMember, WorkspaceRole
 
 __all__ = [
     "Annotation", "AnnotationKind", "ApiKey", "AutoExport", "ChatConversation", "ChatMessage", "ChatMessageStatus", "ChatRole", "Collection", "IdentifierType", "ImportJob", "IndexStatus",
-    "Paper", "PaperChunk", "PaperStatus", "Tag", "User", "Workspace", "WorkspaceInvitation",
+    "Paper", "PaperChunk", "PaperStatus", "SavedSearch", "Tag", "User", "Workspace", "WorkspaceInvitation",
     "WorkspaceKind", "WorkspaceMember", "WorkspaceRole", "paper_collections", "paper_tags",
 ]
