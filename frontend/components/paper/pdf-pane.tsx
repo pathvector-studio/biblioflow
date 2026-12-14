@@ -14,11 +14,22 @@ import {
   type PdfScaleValue,
   type ScaledPosition,
 } from "react-pdf-highlighter-extended";
-import { BoxSelect, Highlighter, Languages, Sparkles, ChevronLeft, ChevronRight, Minus, Plus, Underline } from "lucide-react";
+import { BoxSelect, Highlighter, Languages, Pencil, Sparkles, ChevronLeft, ChevronRight, Minus, Plus, Underline } from "lucide-react";
 import { version as pdfjsVersion } from "pdfjs-dist";
 import { useI18n } from "@/lib/i18n";
 import { pdfBoxToScaled, unionScaled } from "@/lib/ai/geometry";
 import { captureRegion, type PageViewLike, type RegionCapture } from "@/lib/ai/crop";
+import {
+  buildInkPosition,
+  DEFAULT_INK_COLOR,
+  DEFAULT_INK_STROKE_WIDTH,
+  getInkPosition,
+  INK_COLORS,
+  INK_NORM_WIDTH,
+  INK_STROKE_WIDTHS,
+  pointsToSvgPath,
+  type InkPoint,
+} from "@/lib/ink";
 import type { Annotation, AnnotationDraft, PdfBox } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -120,9 +131,44 @@ function HighlightContainer({
     ),
   };
 
+  const inkPos = highlight.type === "area" ? getInkPosition(a.position) : null;
+  const vp = highlight.position.boundingRect;
+
   return (
     <MonitoredHighlightContainer highlightTip={tip}>
-      {highlight.type === "area" ? (
+      {inkPos ? (
+        <div
+          className="absolute cursor-pointer"
+          style={{
+            left: vp.left,
+            top: vp.top,
+            width: vp.width,
+            height: vp.height,
+            outline: isScrolledTo ? `2px solid ${color}` : undefined,
+            borderRadius: isScrolledTo ? 4 : undefined,
+          }}
+        >
+          <svg
+            width="100%"
+            height="100%"
+            viewBox={`${inkPos.boundingRect.x1} ${inkPos.boundingRect.y1} ${inkPos.boundingRect.x2 - inkPos.boundingRect.x1} ${inkPos.boundingRect.y2 - inkPos.boundingRect.y1}`}
+            preserveAspectRatio="none"
+            className="overflow-visible"
+          >
+            {inkPos.ink.paths.map((d, idx) => (
+              <path
+                key={idx}
+                d={d}
+                stroke={color}
+                strokeWidth={inkPos.ink.strokeWidth}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </svg>
+        </div>
+      ) : highlight.type === "area" ? (
         <AreaHighlight
           highlight={highlight}
           isScrolledTo={isScrolledTo}
@@ -356,6 +402,16 @@ export interface PdfPaneProps {
   onMove: (a: Annotation, p: ScaledPosition) => void;
 }
 
+interface ActiveStroke {
+  pointerId: number;
+  pageNumber: number;
+  pageRect: { left: number; top: number; width: number; height: number };
+  overlayRect: { left: number; top: number; width: number; height: number };
+  normWidth: number;
+  normHeight: number;
+  points: InkPoint[];
+}
+
 export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focusRequest, citationRequest, explainEnabled = false, onExplain, translateEnabled = false, aiSetupHint = false, onAddToNote, onCreate, onEdit, onDelete, onMove }: PdfPaneProps) {
   const { t } = useI18n();
   const utilsRef = useRef<PdfHighlighterUtils | null>(null);
@@ -364,11 +420,18 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
   const [pageCount, setPageCount] = useState(0);
   const [pageInput, setPageInput] = useState("1");
   const [areaMode, setAreaMode] = useState(false);
+  const [drawMode, setDrawMode] = useState(false);
+  const [inkColor, setInkColor] = useState<string>(DEFAULT_INK_COLOR);
+  const [inkStrokeWidth, setInkStrokeWidth] = useState<number>(DEFAULT_INK_STROKE_WIDTH);
+  const activeStrokeRef = useRef<ActiveStroke | null>(null);
+  const [liveStroke, setLiveStroke] = useState<ActiveStroke | null>(null);
   // ライブラリはマウスイベントの購読時に enableAreaSelection を閉じ込めて使い回すため、最新値は ref で読む
   const areaModeRef = useRef(areaMode);
+  const drawModeRef = useRef(drawMode);
   useLayoutEffect(() => {
     areaModeRef.current = areaMode;
-  }, [areaMode]);
+    drawModeRef.current = drawMode;
+  }, [areaMode, drawMode]);
   const [error, setError] = useState<string | null>(null);
   // 編集者は注釈か解説、閲覧者は解説だけのために範囲選択を使う
   const explainAvailable = explainEnabled && !!onExplain;
@@ -473,6 +536,99 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
     setScale(Math.min(4, Math.max(0.3, Math.round(base * factor * 100) / 100)));
   }
 
+  function toNormPoint(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }, normWidth: number, normHeight: number): InkPoint {
+    const x = Math.min(normWidth, Math.max(0, ((clientX - rect.left) / rect.width) * normWidth));
+    const y = Math.min(normHeight, Math.max(0, ((clientY - rect.top) / rect.height) * normHeight));
+    return { x, y };
+  }
+
+  function onDrawPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (!canEdit || !drawMode) return;
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const pageEl = (e.target as HTMLElement | null)?.closest<HTMLElement>(".page[data-page-number]");
+    if (!pageEl || !frame.current) return;
+    const pageNumber = Number(pageEl.dataset.pageNumber);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1) return;
+    const rect = pageEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const frameRect = frame.current.getBoundingClientRect();
+
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const normWidth = INK_NORM_WIDTH;
+    const normHeight = Math.round((rect.height / rect.width) * INK_NORM_WIDTH * 100) / 100;
+    const pageRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    const overlayRect = {
+      left: rect.left - frameRect.left,
+      top: rect.top - frameRect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    const stroke: ActiveStroke = {
+      pointerId: e.pointerId,
+      pageNumber,
+      pageRect,
+      overlayRect,
+      normWidth,
+      normHeight,
+      points: [toNormPoint(e.clientX, e.clientY, pageRect, normWidth, normHeight)],
+    };
+    activeStrokeRef.current = stroke;
+    setLiveStroke(stroke);
+  }
+
+  function onDrawPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const stroke = activeStrokeRef.current;
+    if (!stroke || stroke.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const pt = toNormPoint(e.clientX, e.clientY, stroke.pageRect, stroke.normWidth, stroke.normHeight);
+    const last = stroke.points[stroke.points.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) < 2) return;
+    const next: ActiveStroke = { ...stroke, points: [...stroke.points, pt] };
+    activeStrokeRef.current = next;
+    setLiveStroke(next);
+  }
+
+  function onDrawPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const stroke = activeStrokeRef.current;
+    if (!stroke || stroke.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const pt = toNormPoint(e.clientX, e.clientY, stroke.pageRect, stroke.normWidth, stroke.normHeight);
+    const last = stroke.points[stroke.points.length - 1];
+    const points = Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.5 ? [...stroke.points, pt] : stroke.points;
+    activeStrokeRef.current = null;
+    setLiveStroke(null);
+
+    const position = buildInkPosition(points, stroke.normWidth, stroke.normHeight, stroke.pageNumber, inkStrokeWidth);
+    if (!position) return;
+    onCreate({
+      kind: "area",
+      page_number: stroke.pageNumber,
+      position,
+      content_text: null,
+      comment: "",
+      color: inkColor,
+    });
+  }
+
+  function onDrawPointerCancel(e: React.PointerEvent<HTMLDivElement>) {
+    const stroke = activeStrokeRef.current;
+    if (!stroke || stroke.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    activeStrokeRef.current = null;
+    setLiveStroke(null);
+  }
+
+  const widthLabels = [t.reader.inkWidthThin, t.reader.inkWidthMedium, t.reader.inkWidthThick];
   const labels: TipLabels = { noComment: t.reader.noComment, edit: t.common.edit, delete: t.common.delete };
 
   return (
@@ -518,15 +674,77 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
               variant={areaMode ? "default" : "ghost"}
               aria-pressed={areaMode}
               title={canEdit ? t.reader.areaModeHint : t.reader.areaModeHintExplain}
-              onClick={() => setAreaMode((v) => !v)}
+              onClick={() => {
+                setAreaMode((v) => {
+                  const next = !v;
+                  if (next) setDrawMode(false);
+                  return next;
+                });
+              }}
             >
               <BoxSelect className="h-4 w-4" />
               {t.reader.areaMode}
             </Button>
           </>
         )}
+        {canEdit && (
+          <>
+            <Button
+              size="sm"
+              variant={drawMode ? "default" : "ghost"}
+              aria-pressed={drawMode}
+              title={t.reader.drawModeHint}
+              onClick={() => {
+                setDrawMode((v) => {
+                  const next = !v;
+                  if (next) setAreaMode(false);
+                  return next;
+                });
+              }}
+            >
+              <Pencil className="h-4 w-4" />
+              {t.reader.drawMode}
+            </Button>
+            {drawMode && (
+              <div className="ml-1 flex items-center gap-2 border-l pl-2">
+                <ColorSwatches value={inkColor} onChange={setInkColor} colors={INK_COLORS} />
+                <div className="flex items-center gap-0.5">
+                  {INK_STROKE_WIDTHS.map((w, idx) => (
+                    <Button
+                      key={w}
+                      type="button"
+                      size="icon"
+                      variant={inkStrokeWidth === w ? "default" : "ghost"}
+                      className="h-6 w-6"
+                      aria-label={widthLabels[idx]}
+                      aria-pressed={inkStrokeWidth === w}
+                      onClick={() => setInkStrokeWidth(w)}
+                    >
+                      <span
+                        aria-hidden
+                        className="rounded-full bg-current"
+                        style={{ width: Math.min(12, w + 3), height: Math.min(12, w + 3) }}
+                      />
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </div>
-      <div ref={frame} className={cn("relative min-h-0 flex-1", areaMode && "cursor-crosshair")}>
+      <div
+        ref={frame}
+        onPointerDownCapture={onDrawPointerDown}
+        onPointerMoveCapture={onDrawPointerMove}
+        onPointerUpCapture={onDrawPointerUp}
+        onPointerCancelCapture={onDrawPointerCancel}
+        className={cn(
+          "relative min-h-0 flex-1",
+          (areaMode || drawMode) && "cursor-crosshair",
+          drawMode && "touch-none select-none",
+        )}
+      >
         {error ? (
           <p role="alert" className="p-4 text-sm text-destructive">
             {error}
@@ -547,7 +765,7 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
                 utilsRef={(u) => {
                   utilsRef.current = u;
                 }}
-                enableAreaSelection={areaAvailable ? (e) => areaModeRef.current || e.altKey : undefined}
+                enableAreaSelection={areaAvailable ? (e) => !drawModeRef.current && (areaModeRef.current || e.altKey) : undefined}
                 mouseSelectionStyle={{ border: "2px dashed hsl(221 83% 53%)", background: "rgba(59,130,246,0.15)" }}
                 // 新しい要素を渡し続けることで、ライブラリ側のイベント購読が毎回張り直される（ズーム値の追従に必要）
                 selectionTip={
@@ -578,6 +796,29 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
               </PdfHighlighter>
             )}
           </PdfLoader>
+        )}
+        {liveStroke && liveStroke.points.length > 0 && (
+          <svg
+            aria-hidden
+            className="pointer-events-none absolute z-20 overflow-visible"
+            style={{
+              left: liveStroke.overlayRect.left,
+              top: liveStroke.overlayRect.top,
+              width: liveStroke.overlayRect.width,
+              height: liveStroke.overlayRect.height,
+            }}
+            viewBox={`0 0 ${liveStroke.normWidth} ${liveStroke.normHeight}`}
+            preserveAspectRatio="none"
+          >
+            <path
+              d={pointsToSvgPath(liveStroke.points)}
+              stroke={inkColor}
+              strokeWidth={inkStrokeWidth}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         )}
         {translateReq && translateEnabled && (
           <TranslatePanel

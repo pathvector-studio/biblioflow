@@ -2,6 +2,7 @@
 
 import { NotebookPen, Pencil, Trash2 } from "lucide-react";
 import { fmt, useI18n } from "@/lib/i18n";
+import { isInkAnnotation } from "@/lib/ink";
 import { useMe } from "@/lib/session";
 import type { Annotation, AnnotationKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export function AnnotationsTab({
         {sorted.map((a) => {
           const mine = canEdit && (a.user_id === me.data?.user.id || isOwner);
           const color = a.color ?? "#fde047";
+          const ink = isInkAnnotation(a);
           const kindLabel: Record<AnnotationKind, string> = {
             highlight: t.reader.textKind,
             underline: t.reader.underlineKind,
@@ -55,7 +57,9 @@ export function AnnotationsTab({
           };
           return (
             <li key={a.id} className="flex gap-2 rounded-md border p-2 text-sm">
-              {a.kind === "underline" ? (
+              {ink ? (
+                <Pencil aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" style={{ color }} />
+              ) : a.kind === "underline" ? (
                 <span
                   aria-hidden
                   className="mt-2.5 h-0.5 w-3 shrink-0 rounded-full"
@@ -70,7 +74,7 @@ export function AnnotationsTab({
               )}
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onFocus(a)}>
                 <span className="text-xs text-muted-foreground">
-                  {fmt(t.reader.pageLabel, { n: a.page_number })} · {kindLabel[a.kind]} ·{" "}
+                  {fmt(t.reader.pageLabel, { n: a.page_number })} · {ink ? t.reader.inkKind : kindLabel[a.kind]} ·{" "}
                   {a.user_display_name}
                 </span>
                 {a.content_text && (
