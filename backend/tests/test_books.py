@@ -264,3 +264,77 @@ async def test_book_exports(login, storage):
     (item,) = (await c.get(f"{API}/export", params={"format": "csljson"})).json()
     assert item["type"] == "book" and item["publisher"] == "MIT Press" and item["ISBN"] == ISBN13
     assert "container-title" not in item
+
+
+def test_record_to_book_author_cap_and_missing_fields():
+    rec = {
+        "title": "  Many Authors Book  ",
+        "authors": [{"name": f"Author {i}"} for i in range(150)] + ["not-a-dict", {"name": "   "}],
+        "publishers": [{"name": ""}, "bad"],
+        "publish_date": "unknown date",
+    }
+    book = books._record_to_book(ISBN13, rec)
+    assert book is not None
+    assert book.title == "Many Authors Book"
+    assert len(book.authors) == books.MAX_AUTHORS
+    assert book.publisher is None
+    assert book.year is None
+
+
+async def test_lookup_979_isbn_timeout_and_rate_limit(login, lookup_on, web, monkeypatch):
+    import asyncio
+
+    isbn979 = "9791090636071"
+    web.response = httpx.Response(200, json={f"ISBN:{isbn979}": ol_record(subtitle=None)})
+    _, c = await login("book-979@example.com")
+    r = await lookup(c, isbn979)
+    assert r.status_code == 200 and r.json()["outcome"] == "found"
+    # 979 ISBN has no ISBN-10, so bibkeys only queries ISBN-13
+    assert web.seen[0].url.params["bibkeys"] == f"ISBN:{isbn979}"
+
+    # Timeout returns outcome=failed, reason=timeout
+    async def slow_query(*a, **kw):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(books, "TOTAL_TIMEOUT", 0.05)
+    monkeypatch.setattr(books, "_query", slow_query)
+    r_to = await lookup(c, ISBN13)
+    assert r_to.status_code == 200 and r_to.json() == {
+        "outcome": "failed",
+        "reason": "timeout",
+        "isbn": ISBN13,
+        "book": None,
+    }
+
+    # Rate limit returns 429
+    monkeypatch.setattr(books_api, "USER_RATE_LIMIT", 1)
+    _, limited = await login("book-lim@example.com")
+    assert (await lookup(limited, ISBN13)).status_code == 200
+    assert (await lookup(limited, ISBN13)).status_code == 429
+
+
+async def test_book_editor_role_validation_item_type_lock_and_trash(login, storage):
+    _, owner = await login("book-owner@example.com")
+    _, editor = await login("book-editor@example.com")
+    _, outsider = await login("book-outsider@example.com")
+    shared = (await owner.post(f"{API}/workspaces", json={"name": "Book Lab"})).json()
+    await join_workspace(owner, editor, shared["id"], "book-editor@example.com", role="editor")
+
+    # Editor can register a book in shared workspace; outsider gets 404
+    assert (await add_book(outsider, workspace_id=shared["id"])).status_code == 404
+    r = await add_book(editor, workspace_id=shared["id"])
+    assert r.status_code == 201, r.text
+    book = r.json()
+
+    # Cannot change item_type of a book (422)
+    assert (await editor.patch(f"{API}/papers/{book['id']}", json={"item_type": "paper"})).status_code == 422
+
+    # Validation errors on year / status
+    assert (await add_book(editor, "9784003101018", year=0)).status_code == 422
+    assert (await add_book(editor, "9784003101018", year=10000)).status_code == 422
+    assert (await add_book(editor, "9784003101018", status="nope")).status_code == 422
+
+    # Trashed book is excluded from ISBN search and export
+    assert (await editor.delete(f"{API}/papers/{book['id']}")).status_code == 204
+    assert (await editor.get(f"{API}/papers/light", params={"q": ISBN13, "workspace_id": shared["id"]})).json() == []
+    assert (await editor.get(f"{API}/export", params={"format": "csljson", "workspace_id": shared["id"]})).json() == []

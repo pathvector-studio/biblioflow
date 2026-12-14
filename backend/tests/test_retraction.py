@@ -346,3 +346,80 @@ async def test_paper_trashed_during_crossref_lookup_returns_404(login, resolver,
     monkeypatch.setattr(retraction, "lookup_crossref", lookup_then_trash)
     r = await c.post(f"{API}/papers/{p['id']}/retraction-check")
     assert r.status_code == 404
+
+
+def test_parse_dates_unknown_types_non_doi_relation_and_stored_notices():
+    status, notices = retraction.parse_crossref_message(
+        {
+            "updated-by": [
+                "not-a-dict",
+                {"DOI": "10.1/ign", "type": "new_version", "label": "New version"},
+                {"DOI": "10.1/y", "type": "correction", "updated": {"date-parts": [[2025]]}},
+                {"DOI": "10.1/ym", "type": "erratum", "updated": {"date-parts": [[2025, 3]]}},
+                {"DOI": "10.1/dt", "type": "corrigendum", "updated": {"date-time": "2024-11-05T12:00:00Z"}},
+                {"DOI": "10.1/bad", "type": "correction", "updated": {"date-parts": [[999]]}},
+            ],
+            "relation": {"is-retracted-by": [{"id-type": "uri", "id": "https://example.org/notice"}]},
+        }
+    )
+    assert status == "retracted"
+    assert notices[0].kind == "retracted" and notices[0].doi is None
+    dates = {n.doi: n.date for n in notices if n.doi}
+    assert dates == {"10.1/y": "2025", "10.1/ym": "2025-03", "10.1/dt": "2024-11-05", "10.1/bad": None}
+
+    # parse_stored_notices tolerates malformed/None/corrupt entries
+    assert retraction.parse_stored_notices(None) == []
+    assert retraction.parse_stored_notices({"notices": "bad"}) == []
+    parsed = retraction.parse_stored_notices(
+        {"notices": ["bad", {"kind": "invalid"}, {"kind": "retracted", "doi": "10.1/ok"}]}
+    )
+    assert len(parsed) == 1 and parsed[0].doi == "10.1/ok"
+
+
+async def test_editor_permissions_trash_dismiss_none_redirect_and_rate_limit(
+    login, resolver, crossref, monkeypatch
+):
+    _, owner = await login("ret-owner@example.com")
+    _, editor = await login("ret-editor@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Ret Lab"})).json()
+    await join_workspace(owner, editor, ws["id"], "ret-editor@example.com", "editor")
+
+    resolver.add(make_meta(DOI))
+    paper = (
+        await owner.post(f"{API}/papers/metadata-only", json={"identifier": DOI, "workspace_id": ws["id"]})
+    ).json()
+    pid = paper["id"]
+
+    # Off-host redirect from Crossref is blocked and returns failed without following
+    crossref.routes[CROSSREF_URL] = httpx.Response(302, headers={"location": "https://evil.example.com/x"})
+    r_redir = await editor.post(f"{API}/papers/{pid}/retraction-check")
+    assert r_redir.status_code == 200
+    assert r_redir.json()["outcome"] == "failed" and r_redir.json()["reason"] == "lookup_failed"
+    assert [u.host for u in crossref.seen] == [retraction.CROSSREF_HOST]
+
+    # Editor can run check -> clean ("none"), dismiss on "none" still returns 409
+    crossref.routes[CROSSREF_URL] = work_response({"DOI": DOI, "title": ["Clean"]})
+    assert (await editor.post(f"{API}/papers/{pid}/retraction-check")).json()["status"] == "none"
+    assert (await editor.post(f"{API}/papers/{pid}/retraction-dismiss")).status_code == 409
+
+    # Editor can dismiss and restore when a warning exists
+    crossref.routes[CROSSREF_URL] = work_response(
+        {"DOI": DOI, "updated-by": [{"DOI": "10.1/ret", "type": "retraction", "label": "Retraction"}]}
+    )
+    assert (await editor.post(f"{API}/papers/{pid}/retraction-check")).json()["status"] == "retracted"
+    assert (await editor.post(f"{API}/papers/{pid}/retraction-dismiss")).json()["retraction_dismissed"] is True
+    assert (await editor.delete(f"{API}/papers/{pid}/retraction-dismiss")).json()["retraction_dismissed"] is False
+
+    # Trashed paper returns 404 on all retraction endpoints and does not contact Crossref
+    crossref.seen.clear()
+    assert (await owner.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await editor.post(f"{API}/papers/{pid}/retraction-check")).status_code == 404
+    assert (await editor.post(f"{API}/papers/{pid}/retraction-dismiss")).status_code == 404
+    assert (await editor.delete(f"{API}/papers/{pid}/retraction-dismiss")).status_code == 404
+    assert crossref.seen == []
+
+    # Rate limit returns 429
+    assert (await owner.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    monkeypatch.setattr(retraction_api, "USER_RATE_LIMIT", 1)
+    assert (await owner.post(f"{API}/papers/{pid}/retraction-check")).status_code == 200
+    assert (await owner.post(f"{API}/papers/{pid}/retraction-check")).status_code == 429

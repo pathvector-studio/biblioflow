@@ -189,3 +189,98 @@ async def test_get_bytes_transport_error_is_upstream() -> None:
 
 def test_module_exports() -> None:
     assert net.ALLOWED_PORTS == {80, 443}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://0.0.0.0/",
+        "http://0.1.2.3/",
+        "http://100.64.0.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://172.16.0.1/",
+        "http://192.168.0.1/",
+        "http://localhost/",
+        "http://LOCALHOST/",
+        "http://localhost./",
+        "http://sub.localhost/",
+        "http://mdns-host" + ".local/",
+        "http://mdns-host" + ".local./",
+        "http://[fc00::1]/",
+        "http://[fd00::1]/",
+        "http://[fe80::1]/",
+        "http://[64:ff9b::7f00:1]/",
+        "http://[2002:7f00:1::1]/",
+        "http://[::]/",
+        "http://user@example.com/",
+        "javascript:alert(1)",
+        "data:text/html,hi",
+        "gopher://127.0.0.1:6379/",
+        "",
+    ],
+)
+def test_validate_url_rejects_ssrf_bypass_variants(url: str) -> None:
+    with pytest.raises(BlockedDestination):
+        validate_url(url)
+
+
+def test_validate_url_allowlist_rejects_trailing_dot_and_subdomain() -> None:
+    with pytest.raises(BlockedDestination):
+        validate_url("https://api.crossref.org./works", {"api.crossref.org"})
+    with pytest.raises(BlockedDestination):
+        validate_url("https://sub.api.crossref.org/works", {"api.crossref.org"})
+    with pytest.raises(BlockedDestination):
+        validate_url("https://evilapi.crossref.org/works", {"api.crossref.org"})
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize(
+    "location",
+    [
+        "//127.0.0.1/secret",
+        "//localhost/secret",
+        "http://[::ffff:127.0.0.1]/secret",
+        "http://0.0.0.0/secret",
+    ],
+)
+async def test_stream_blocks_redirect_bypass_variants(status: int, location: str) -> None:
+    async with _mock_client(lambda req: httpx.Response(status, headers={"location": location})) as c:
+        with pytest.raises(BlockedDestination):
+            async with safe_stream(c, "https://example.com/start"):
+                pass
+
+
+async def test_stream_blocks_missing_location_and_second_hop_ssrf() -> None:
+    async with _mock_client(lambda req: httpx.Response(302)) as c:
+        with pytest.raises(BlockedDestination):
+            async with safe_stream(c, "https://example.com/no-loc"):
+                pass
+
+    def two_hop(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/hop1":
+            return httpx.Response(302, headers={"location": "/hop2"})
+        return httpx.Response(307, headers={"location": "http://169.254.169.254/latest/meta-data/"})
+
+    async with _mock_client(two_hop) as c:
+        with pytest.raises(BlockedDestination):
+            async with safe_stream(c, "https://example.com/hop1"):
+                pass
+
+
+@pytest.mark.parametrize("resolved", [["::ffff:127.0.0.1"], ["64:ff9b::10.0.0.1"], ["fe80::1%eth0"]])
+async def test_backend_blocks_special_ipv6_dns_results(monkeypatch, resolved: list[str]) -> None:
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(loop, "getaddrinfo", _fake_getaddrinfo({"rebind.test": resolved}))
+    backend = SafeNetworkBackend()
+    with pytest.raises(BlockedDestination):
+        await backend.connect_tcp("rebind.test", 443)
+
+
+async def test_backend_raises_connect_error_on_empty_dns(monkeypatch) -> None:
+    import httpcore
+
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(loop, "getaddrinfo", _fake_getaddrinfo({"empty.test": []}))
+    backend = SafeNetworkBackend()
+    with pytest.raises(httpcore.ConnectError):
+        await backend.connect_tcp("empty.test", 443)

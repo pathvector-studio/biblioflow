@@ -141,3 +141,46 @@ async def test_limit_and_cascade(login, storage, resolver, monkeypatch):
         await db.commit()
         left = (await db.execute(select(func.count()).select_from(SavedSearch))).scalar_one()
     assert left == 0
+
+
+async def test_editor_permissions_and_writer_pat_delete(login, pat_client, storage, resolver):
+    _, owner = await login("ss-owner@example.com")
+    _, editor = await login("ss-editor@example.com")
+    shared = (await owner.post(f"{API}/workspaces", json={"name": "Shared"})).json()
+    await join_workspace(owner, editor, shared["id"], "ss-editor@example.com", role="editor")
+
+    # Empty workspace returns empty list
+    assert (await editor.get(url(shared["id"]))).json() == []
+
+    # Editor can create and delete saved searches, including one created by owner
+    by_owner = (await owner.post(url(shared["id"]), json={"name": "owner-q", "q": "a"})).json()
+    by_editor = (await editor.post(url(shared["id"]), json={"name": "editor-q", "tag": "ml"})).json()
+    assert len((await editor.get(url(shared["id"]))).json()) == 2
+    assert (await editor.delete(url(shared["id"], by_owner["id"]))).status_code == 204
+
+    # Writer PAT can delete
+    writer = await pat_client(owner)
+    assert (await writer.delete(url(shared["id"], by_editor["id"]))).status_code == 204
+    assert (await owner.get(url(shared["id"]))).json() == []
+
+
+async def test_field_boundaries_and_whitespace_duplicate(login, storage, resolver):
+    _, c = await login("ss-bounds@example.com")
+    ws = await personal_ws(c)
+
+    # Exact max lengths and boundary years succeed
+    r = await c.post(
+        url(ws["id"]),
+        json={"name": "n" * 100, "q": "q" * 200, "tag": "t" * 100, "year": 9999, "status": "wishlist"},
+    )
+    assert r.status_code == 201, r.text
+    # Duplicate with surrounding whitespace is stripped and rejected with 409
+    assert (await c.post(url(ws["id"]), json={"name": "  " + "n" * 100 + "  ", "year": 2024})).status_code == 409
+    # Over max lengths / out-of-range year rejected with 422
+    for body in (
+        {"name": "ok", "q": "q" * 201},
+        {"name": "ok", "tag": "t" * 101},
+        {"name": "ok", "year": 10000},
+        {"name": "ok", "year": -1},
+    ):
+        assert (await c.post(url(ws["id"]), json=body)).status_code == 422, body
