@@ -1,5 +1,23 @@
 // 日本語辞書。型の定義元でもある（en.ts は同じ形でないと typecheck が通らない）。
 export const ja = {
+  book: {
+    badge: "本",
+    title: "本を追加（ISBN）",
+    isbn: "ISBN",
+    isbnPlaceholder: "978-4-...（ISBN-10 または ISBN-13）",
+    fetch: "Open Library から取得",
+    fetching: "取得中...",
+    disabledNote:
+      "ISBN からの書誌の取得は無効です（管理者が BOOK_LOOKUP_ENABLED で有効にできます）。手で入力して登録できます。",
+    notFound: "Open Library に見つかりませんでした。手で入力して登録できます。",
+    failed: "取得できませんでした。手で入力して登録できます。",
+    fetched: "書誌を取得しました。内容を確かめてから登録してください。",
+    publisher: "出版社",
+    add: "本を登録",
+    registered: "本を登録しました",
+    exists: "同じ ISBN の本がすでにあります",
+    openExisting: "既存の本を開く",
+  },
   common: {
     cancel: "キャンセル",
     close: "閉じる",
@@ -36,6 +54,7 @@ export const ja = {
   },
   itemTypes: {
     paper: "論文",
+    book: "本",
     chapter: "章（書籍）",
     phdthesis: "博士論文",
     mastersthesis: "修士論文",

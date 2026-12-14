@@ -4,9 +4,15 @@ from __future__ import annotations
 
 import re
 
-from app.schemas.metadata import ItemType
+from app.models.paper import ItemType
 
-ITEM_TYPES: tuple[ItemType, ...] = ("paper", "chapter", "phdthesis", "mastersthesis")
+ITEM_TYPES: tuple[ItemType, ...] = (
+    ItemType.paper,
+    ItemType.book,
+    ItemType.chapter,
+    ItemType.phdthesis,
+    ItemType.mastersthesis,
+)
 
 # Matches the first real BibTeX entry (@incollection{..., @phdthesis(..., etc.), skipping @string/@comment/@preamble.
 _BIBTEX_ENTRY_TYPE = re.compile(
@@ -56,25 +62,25 @@ def normalize_item_type(raw: str | None, *, hint: str | None = None) -> ItemType
     """Map BibTeX / RIS / CSL JSON / Zotero RDF / Crossref type names to a canonical ``ItemType``."""
     val = (raw or "").strip().lower()
     if not val:
-        return "paper"
+        return ItemType.paper
     if val in _CHAPTER_TYPES:
-        return "chapter"
+        return ItemType.chapter
     if val in _MASTERS_TYPES:
-        return "mastersthesis"
+        return ItemType.mastersthesis
     if val in _PHD_TYPES:
-        return "phdthesis"
+        return ItemType.phdthesis
     if val in _GENERIC_THESIS_TYPES:
-        return "mastersthesis" if _is_masters_hint(hint) else "phdthesis"
-    return "paper"
+        return ItemType.mastersthesis if _is_masters_hint(hint) else ItemType.phdthesis
+    return ItemType.paper
 
 
 def item_type_from_bibtex(bibtex: str | None) -> ItemType:
     """Infer the canonical ``ItemType`` from a stored BibTeX string (defaults to ``"paper"``)."""
     if not bibtex:
-        return "paper"
+        return ItemType.paper
     m = _BIBTEX_ENTRY_TYPE.search(bibtex)
     if not m:
-        return "paper"
+        return ItemType.paper
     entry_type = m.group(1).lower()
     if entry_type == "thesis":
         # BibLaTeX @thesis may specify type = {mathesis} or {Master's thesis}

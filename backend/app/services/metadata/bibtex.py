@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from app.models.paper import IdentifierType
+from app.models.paper import IdentifierType, ItemType
 from app.schemas.metadata import Author, PaperMetadata
 
 _STOPWORDS = frozenset({"a", "an", "the", "on", "of", "in", "for", "to", "and", "with", "towards"})
@@ -89,7 +89,18 @@ def make_bibtex(meta: PaperMetadata, citekey: str) -> str:
         fields.append(("author", " and ".join(authors)))
     if meta.year:
         fields.append(("year", str(meta.year)))
-    if meta.item_type == "chapter":
+    if meta.item_type == ItemType.book:
+        entry = "book"
+        if meta.publisher:
+            fields.append(("publisher", _esc(meta.publisher)))
+        if meta.venue:
+            fields.append(("series", _esc(meta.venue)))
+        if meta.identifier_type == IdentifierType.isbn:
+            fields.append(("isbn", _verbatim(meta.identifier)))
+        if meta.doi:
+            doi = _verbatim(meta.doi)
+            fields += [("doi", doi), ("url", f"https://doi.org/{doi}")]
+    elif meta.item_type == ItemType.chapter:
         entry = "incollection"
         if meta.venue:
             fields.append(("booktitle", _esc(meta.venue)))
@@ -99,8 +110,8 @@ def make_bibtex(meta: PaperMetadata, citekey: str) -> str:
         elif is_arxiv:
             aid = _verbatim(meta.arxiv_id or meta.identifier)
             fields += [("eprint", aid), ("archivePrefix", "arXiv"), ("url", f"https://arxiv.org/abs/{aid}")]
-    elif meta.item_type in ("phdthesis", "mastersthesis"):
-        entry = meta.item_type
+    elif meta.item_type in (ItemType.phdthesis, ItemType.mastersthesis):
+        entry = meta.item_type.value
         if meta.venue:
             fields.append(("school", _esc(meta.venue)))
         if meta.doi:

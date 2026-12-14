@@ -7,10 +7,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from app.models.paper import IdentifierType
+from app.models.paper import IdentifierType, ItemType
 from app.schemas.metadata import Author, PaperMetadata
 from app.services.metadata.bibtex import citekey_base, make_bibtex
-from app.services.metadata.item_types import ItemType, item_type_from_bibtex
+from app.services.metadata.item_types import item_type_from_bibtex
 
 FORMATS = {
     "bibtex": ("application/x-bibtex", "bib"),
@@ -35,11 +35,16 @@ class ExportRecord:
     venue: str | None = None
     abstract: str | None = None
     bibtex: str | None = None
-    item_type: ItemType | None = None
+    item_type: ItemType | str | None = None
+    publisher: str | None = None
+
+    @property
+    def isbn(self) -> str | None:
+        return self.identifier if self.identifier_type == IdentifierType.isbn else None
 
 
 def _item_type(r: ExportRecord) -> ItemType:
-    return r.item_type if r.item_type is not None else item_type_from_bibtex(r.bibtex)
+    return ItemType(r.item_type) if r.item_type is not None else item_type_from_bibtex(r.bibtex)
 
 
 def record_from_paper(p) -> ExportRecord:
@@ -55,7 +60,12 @@ def record_from_paper(p) -> ExportRecord:
         venue=p.venue,
         abstract=p.abstract,
         bibtex=p.bibtex,
-        item_type=item_type_from_bibtex(p.bibtex),
+        item_type=(
+            p.item_type
+            if p.item_type is not None and p.item_type != ItemType.paper
+            else item_type_from_bibtex(p.bibtex)
+        ),
+        publisher=p.publisher,
     )
 
 
@@ -63,7 +73,7 @@ def _meta(r: ExportRecord) -> PaperMetadata:
     return PaperMetadata(
         identifier=r.identifier, identifier_type=r.identifier_type, doi=r.doi, arxiv_id=r.arxiv_id,
         title=r.title, authors=r.authors, year=r.year, venue=r.venue, abstract=r.abstract,
-        item_type=_item_type(r), source="manual",
+        item_type=_item_type(r), publisher=r.publisher, source="manual",
     )
 
 
@@ -115,9 +125,12 @@ def to_ris(records: Sequence[ExportRecord]) -> str:
     for r, key in zip(records, unique_keys(records)):
         itype = _item_type(r)
         is_arxiv = r.identifier_type == IdentifierType.arxiv
-        if itype == "chapter":
+        is_book = itype == ItemType.book
+        if is_book:
+            ty, venue_tag = "BOOK", "T3"
+        elif itype == ItemType.chapter:
             ty, venue_tag = "CHAP", "T2"
-        elif itype in ("phdthesis", "mastersthesis"):
+        elif itype in (ItemType.phdthesis, ItemType.mastersthesis):
             ty, venue_tag = "THES", "PB"
         else:
             ty, venue_tag = ("JOUR" if r.venue and not is_arxiv else "GEN"), "JO"
@@ -130,6 +143,10 @@ def to_ris(records: Sequence[ExportRecord]) -> str:
             out.append(_ris_line("PY", str(r.year)))
         if r.venue:
             out.append(_ris_line(venue_tag, r.venue))
+        if is_book and r.publisher:
+            out.append(_ris_line("PB", r.publisher))
+        if r.isbn:
+            out.append(_ris_line("SN", r.isbn))
         if r.doi:
             out.append(_ris_line("DO", r.doi))
         aid = _arxiv_id(r)
@@ -149,9 +166,12 @@ def to_csl_items(records: Sequence[ExportRecord]) -> list[dict]:
     for r, key in zip(records, unique_keys(records)):
         itype = _item_type(r)
         is_arxiv = r.identifier_type == IdentifierType.arxiv
-        if itype == "chapter":
+        is_book = itype == ItemType.book
+        if is_book:
+            csl_type = "book"
+        elif itype == ItemType.chapter:
             csl_type = "chapter"
-        elif itype in ("phdthesis", "mastersthesis"):
+        elif itype in (ItemType.phdthesis, ItemType.mastersthesis):
             csl_type = "thesis"
         else:
             csl_type = "article-journal" if r.venue and not is_arxiv else "article"
@@ -168,10 +188,16 @@ def to_csl_items(records: Sequence[ExportRecord]) -> list[dict]:
         if r.year:
             item["issued"] = {"date-parts": [[r.year]]}
         if r.venue:
-            if csl_type == "thesis":
+            if is_book:
+                item["collection-title"] = r.venue
+            elif csl_type == "thesis":
                 item["publisher"] = r.venue
             else:
                 item["container-title"] = r.venue
+        if is_book and r.publisher:
+            item["publisher"] = r.publisher
+        if r.isbn:
+            item["ISBN"] = r.isbn
         if r.doi:
             item["DOI"] = r.doi
         aid = _arxiv_id(r)

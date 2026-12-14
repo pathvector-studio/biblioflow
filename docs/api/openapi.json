@@ -597,6 +597,230 @@
         "title": "Body_upload_paper_epub_api_v1_papers__paper_id__epubs_post",
         "type": "object"
       },
+      "BookIn": {
+        "description": "Register a book from values the user has checked. Never contacts anyone (lookup is a separate call).",
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "maxItems": 500,
+            "title": "Authors",
+            "type": "array"
+          },
+          "isbn": {
+            "description": "ISBN-10 or ISBN-13 (hyphens allowed)",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Isbn",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperStatus",
+            "default": "unread"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "isbn",
+          "title"
+        ],
+        "title": "BookIn",
+        "type": "object"
+      },
+      "BookLookupIn": {
+        "properties": {
+          "isbn": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Isbn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isbn"
+        ],
+        "title": "BookLookupIn",
+        "type": "object"
+      },
+      "BookLookupResult": {
+        "properties": {
+          "book": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isbn": {
+            "description": "The requested ISBN normalized to ISBN-13",
+            "title": "Isbn",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "found",
+              "not_found",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lookup_failed",
+                  "blocked",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "outcome",
+          "isbn"
+        ],
+        "title": "BookLookupResult",
+        "type": "object"
+      },
+      "BookLookupStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "enabled",
+          "problem"
+        ],
+        "title": "BookLookupStatus",
+        "type": "object"
+      },
+      "BookMetadata": {
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "isbn": {
+            "description": "ISBN-13, digits only",
+            "title": "Isbn",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "source": {
+            "const": "openlibrary",
+            "default": "openlibrary",
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "isbn",
+          "title"
+        ],
+        "title": "BookMetadata",
+        "type": "object"
+      },
       "ChatMessageOut": {
         "properties": {
           "citations": {
@@ -1450,7 +1674,8 @@
         "enum": [
           "arxiv",
           "doi",
-          "internal"
+          "internal",
+          "isbn"
         ],
         "title": "IdentifierType",
         "type": "string"
@@ -1907,6 +2132,17 @@
         "title": "InvitationCreated",
         "type": "object"
       },
+      "ItemType": {
+        "enum": [
+          "paper",
+          "book",
+          "chapter",
+          "phdthesis",
+          "mastersthesis"
+        ],
+        "title": "ItemType",
+        "type": "string"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1982,15 +2218,19 @@
             "$ref": "#/components/schemas/IdentifierType"
           },
           "item_type": {
-            "default": "paper",
-            "enum": [
-              "paper",
-              "chapter",
-              "phdthesis",
-              "mastersthesis"
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Item Type",
-            "type": "string"
+            "title": "Publisher"
           },
           "source": {
             "enum": [
@@ -2653,15 +2893,9 @@
             "$ref": "#/components/schemas/IndexStatus"
           },
           "item_type": {
+            "$ref": "#/components/schemas/ItemType",
             "default": "paper",
-            "enum": [
-              "paper",
-              "chapter",
-              "phdthesis",
-              "mastersthesis"
-            ],
-            "title": "Item Type",
-            "type": "string"
+            "description": "Bibliographic item type"
           },
           "notes_md": {
             "title": "Notes Md",
@@ -2677,6 +2911,17 @@
               }
             ],
             "title": "Page Count"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
           },
           "relative_file_path": {
             "anyOf": [
@@ -2852,15 +3097,9 @@
             "type": "string"
           },
           "item_type": {
+            "$ref": "#/components/schemas/ItemType",
             "default": "paper",
-            "enum": [
-              "paper",
-              "chapter",
-              "phdthesis",
-              "mastersthesis"
-            ],
-            "title": "Item Type",
-            "type": "string"
+            "description": "Bibliographic item type"
           },
           "relative_file_path": {
             "anyOf": [
@@ -3035,6 +3274,18 @@
               }
             ],
             "title": "Notes Md"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
           },
           "status": {
             "anyOf": [
@@ -4027,15 +4278,9 @@
             "type": "string"
           },
           "item_type": {
+            "$ref": "#/components/schemas/ItemType",
             "default": "paper",
-            "enum": [
-              "paper",
-              "chapter",
-              "phdthesis",
-              "mastersthesis"
-            ],
-            "title": "Item Type",
-            "type": "string"
+            "description": "Bibliographic item type"
           },
           "relative_file_path": {
             "anyOf": [
@@ -4935,6 +5180,112 @@
         "summary": "List Styles",
         "tags": [
           "bibliography"
+        ]
+      }
+    },
+    "/api/v1/books": {
+      "post": {
+        "description": "Register a book from the given values (no network). 409 if the workspace already has this ISBN.",
+        "operationId": "create_book_api_v1_books_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Book",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/lookup": {
+      "post": {
+        "description": "Look an ISBN up in Open Library without saving anything. 404 when the feature is off, 422 for an invalid\nISBN; otherwise 200 with ``outcome`` = ``found`` | ``not_found`` | ``failed`` (and a ``reason``).",
+        "operationId": "lookup_book_api_v1_books_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookLookupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookLookupResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Book",
+        "tags": [
+          "books"
+        ]
+      }
+    },
+    "/api/v1/books/lookup/status": {
+      "get": {
+        "description": "Is the ISBN lookup on? Never contacts anyone. ``problem`` names settings only.",
+        "operationId": "book_lookup_status_api_v1_books_lookup_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookLookupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Book Lookup Status",
+        "tags": [
+          "books"
         ]
       }
     },

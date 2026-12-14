@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # Unpaywall asks for a contact address with every request (sent to api.unpaywall.org only).
     oa_pdf_fetch_enabled: bool = False
     unpaywall_email: str | None = None
+    # ISBN -> book metadata via Open Library (specs/book-isbn.md). Off by default; even when on, only the ISBN a user
+    # asks about is sent (to openlibrary.org), when they press the button.
+    book_lookup_enabled: bool = False
     update_check: bool = False  # opt-in: once a day, ask GitHub for the latest release (admin sees it in Settings)
 
     # Chat / vision (Phase 3d). Off by default (`none`): chat and explain-region answer 503 `llm_disabled`.
@@ -132,6 +135,11 @@ class Settings(BaseSettings):
         if self.llm_provider in ("anthropic", "openai", "gemini") and not key:
             return f"LLM_API_KEY is required when LLM_PROVIDER={self.llm_provider}"
         return None
+
+    @property
+    def book_lookup_problem(self) -> str | None:
+        """Why the ISBN lookup is off (setting names only), or None when it is on."""
+        return None if self.book_lookup_enabled else "BOOK_LOOKUP_ENABLED is false"
 
     @property
     def oa_fetch_problem(self) -> str | None:

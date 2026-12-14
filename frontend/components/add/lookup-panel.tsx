@@ -8,7 +8,7 @@ import { api, describeError } from "@/lib/api";
 import { formatAuthors, textToAuthors } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useWorkspace } from "@/lib/session";
-import { ITEM_TYPES, type ItemType, type LookupItem, type LookupResult, type PaperDetail } from "@/lib/types";
+import { ITEM_TYPES, type LookupItem, type LookupResult, type PaperDetail, type PaperItemType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ export function LookupPanel() {
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
   const [year, setYear] = useState("");
-  const [itemType, setItemType] = useState<ItemType>("paper");
+  const [itemType, setItemType] = useState<PaperItemType>("paper");
   const [venue, setVenue] = useState("");
 
   const lookup = useMutation({
@@ -168,7 +168,7 @@ export function LookupPanel() {
                 id="m-item-type"
                 className="w-full"
                 value={itemType}
-                onChange={(e) => setItemType(e.target.value as ItemType)}
+                onChange={(e) => setItemType(e.target.value as PaperItemType)}
               >
                 {ITEM_TYPES.map((it) => (
                   <option key={it} value={it}>

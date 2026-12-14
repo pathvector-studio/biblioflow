@@ -14,8 +14,8 @@ import { useWorkspaceRole } from "@/lib/session";
 import {
   ITEM_TYPES,
   PAPER_STATUSES,
-  type ItemType,
   type PaperDetail,
+  type PaperItemType,
   type PaperPatch,
   type PaperStatus,
 } from "@/lib/types";
@@ -49,9 +49,13 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
   const [authors, setAuthors] = useState(authorsToText(paper.authors));
   const [year, setYear] = useState(paper.year?.toString() ?? "");
   const [venue, setVenue] = useState(paper.venue ?? "");
+  const isBook = paper.item_type === "book";
+  const [publisher, setPublisher] = useState(paper.publisher ?? "");
   const [abstract, setAbstract] = useState(paper.abstract ?? "");
   const [status, setStatus] = useState<PaperStatus>(paper.status);
-  const [itemType, setItemType] = useState<ItemType>(paper.item_type ?? "paper");
+  const [itemType, setItemType] = useState<PaperItemType>(
+    paper.item_type === "book" ? "paper" : (paper.item_type ?? "paper"),
+  );
   const [citekey, setCitekey] = useState(paper.citekey ?? "");
   const [tagText, setTagText] = useState(paper.tags.join(", "));
   const [collectionIds, setCollectionIds] = useState<string[]>(paper.collection_ids);
@@ -81,10 +85,11 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
       venue: venue.trim() || null,
       abstract: abstract.trim() || null,
       status,
-      item_type: itemType,
       tags: [...new Set(tagText.split(",").map((s) => s.trim()).filter(Boolean))],
       collection_ids: collectionIds,
     };
+    if (isBook) patch.publisher = publisher.trim() || null;
+    else patch.item_type = itemType;
     if (citekey.trim()) patch.citekey = citekey.trim();
     save.mutate(patch);
   }
@@ -118,20 +123,36 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
               </Select>
             </Field>
           </div>
-          <Field label={t.paper.itemType} htmlFor="b-item-type">
-            <Select id="b-item-type" className="w-full" value={itemType} onChange={(e) => setItemType(e.target.value as ItemType)}>
-              {ITEM_TYPES.map((it) => (
-                <option key={it} value={it}>
-                  {t.itemTypes[it]}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {isBook ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t.book.isbn} htmlFor="b-isbn">
+                <Input id="b-isbn" readOnly value={paper.identifier} />
+              </Field>
+              <Field label={t.book.publisher} htmlFor="b-publisher">
+                <Input id="b-publisher" maxLength={500} value={publisher} onChange={(e) => setPublisher(e.target.value)} />
+              </Field>
+            </div>
+          ) : (
+            <Field label={t.paper.itemType} htmlFor="b-item-type">
+              <Select
+                id="b-item-type"
+                className="w-full"
+                value={itemType}
+                onChange={(e) => setItemType(e.target.value as PaperItemType)}
+              >
+                {ITEM_TYPES.map((it) => (
+                  <option key={it} value={it}>
+                    {t.itemTypes[it]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field
             label={
-              itemType === "chapter"
+              !isBook && itemType === "chapter"
                 ? t.paper.venueBook
-                : itemType === "phdthesis" || itemType === "mastersthesis"
+                : !isBook && (itemType === "phdthesis" || itemType === "mastersthesis")
                   ? t.paper.venueSchool
                   : t.paper.venue
             }

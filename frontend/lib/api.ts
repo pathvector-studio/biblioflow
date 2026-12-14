@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string | null,
+    /** 409 のとき、すでにある論文の id */
+    public paperId: string | null = null,
   ) {
     super(detail ?? `HTTP ${status}`);
   }
@@ -22,6 +24,14 @@ function detailOf(body: unknown): string | null {
   if (body && typeof body === "object" && "detail" in body) {
     const d = (body as { detail: unknown }).detail;
     return typeof d === "string" ? d : null;
+  }
+  return null;
+}
+
+function paperIdOf(body: unknown): string | null {
+  if (body && typeof body === "object" && "paper_id" in body) {
+    const id = (body as { paper_id: unknown }).paper_id;
+    return typeof id === "string" ? id : null;
   }
   return null;
 }
@@ -53,7 +63,7 @@ async function send(path: string, opts: RequestOptions = {}): Promise<Response> 
   if (!res.ok) {
     if (res.status === 401 && !opts.noAuthRedirect) redirectToLogin();
     const body: unknown = await res.json().catch(() => null);
-    throw new ApiError(res.status, detailOf(body));
+    throw new ApiError(res.status, detailOf(body), paperIdOf(body));
   }
   return res;
 }

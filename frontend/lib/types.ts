@@ -1,8 +1,9 @@
 export type PaperStatus = "unread" | "reading" | "read" | "wishlist";
 export const PAPER_STATUSES: PaperStatus[] = ["unread", "reading", "read", "wishlist"];
 
-export type ItemType = "paper" | "chapter" | "phdthesis" | "mastersthesis";
-export const ITEM_TYPES: ItemType[] = ["paper", "chapter", "phdthesis", "mastersthesis"];
+export type PaperItemType = "paper" | "chapter" | "phdthesis" | "mastersthesis";
+export type ItemType = PaperItemType | "book";
+export const ITEM_TYPES: PaperItemType[] = ["paper", "chapter", "phdthesis", "mastersthesis"];
 
 export type Role = "viewer" | "editor" | "owner";
 
@@ -165,7 +166,7 @@ export interface PaperLight {
   status: PaperStatus;
   has_pdf: boolean;
   relative_file_path: string | null;
-  item_type?: ItemType;
+  item_type: ItemType;
   retraction_status: RetractionStatus | null;
   retraction_dismissed: boolean;
 }
@@ -178,6 +179,8 @@ export interface TrashedPaper extends PaperLight {
 
 export interface PaperDetail extends PaperLight {
   workspace_id: string;
+  identifier_type: "arxiv" | "doi" | "internal" | "isbn";
+  publisher: string | null;
   doi: string | null;
   arxiv_id: string | null;
   abstract: string | null;
@@ -196,9 +199,10 @@ export interface PaperPatch {
   authors?: Author[];
   year?: number | null;
   venue?: string | null;
+  publisher?: string | null;
   abstract?: string | null;
   status?: PaperStatus;
-  item_type?: ItemType;
+  item_type?: PaperItemType;
   citekey?: string;
   notes_md?: string;
   tags?: string[];
@@ -220,6 +224,25 @@ export interface LookupResult {
   query: string;
   kind: "arxiv" | "doi" | "title";
   results: LookupItem[];
+}
+
+export interface BookLookupStatus {
+  enabled: boolean;
+  problem: string | null;
+}
+
+export interface BookLookupResult {
+  outcome: "found" | "not_found" | "failed";
+  reason: "lookup_failed" | "blocked" | "timeout" | null;
+  isbn: string;
+  book: {
+    isbn: string;
+    title: string;
+    authors: Author[];
+    year: number | null;
+    publisher: string | null;
+    source: "openlibrary";
+  } | null;
 }
 
 export interface Tag {
