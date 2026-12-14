@@ -692,6 +692,7 @@ async def restore_paper(
 async def _purge(db: AsyncSession, papers: list[Paper]) -> None:
     """Delete rows for good (annotations, tag/collection links and chunks go via ON DELETE CASCADE), commit, then
     remove each PDF no other paper (trashed ones included) still refers to."""
+    paper_ids = [p.id for p in papers]
     paths = {p.relative_file_path for p in papers if p.relative_file_path}
     for p in papers:
         await db.delete(p)
@@ -708,6 +709,10 @@ async def _purge(db: AsyncSession, papers: list[Paper]) -> None:
             resolve_in_library(rel, root).unlink(missing_ok=True)
         except (PathTraversalError, OSError):
             pass  # the DB rows are already gone; a stray file is harmless
+    from app.services import snapshots as snapshots_svc
+
+    for pid in paper_ids:
+        snapshots_svc.purge_for_paper(pid, root)
 
 
 @router.delete("/{paper_id}/permanent", status_code=204)

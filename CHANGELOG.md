@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Web page snapshots: editors can explicitly fetch a web page's HTML by URL (with SSRF checks on private IPs, localhost and redirects, HTML-only content-type check, 5 MiB size cap and 30 s timeout) and attach it to any item to read later in a sandboxed viewer (`GET`/`POST /api/v1/papers/{id}/snapshots`, `GET .../snapshots/{snapshot_id}/content`, `DELETE .../snapshots/{snapshot_id}`). Nothing is fetched automatically or periodically.
 - Retraction & correction warnings: editors can explicitly check a paper with a DOI against Crossref (`updated-by`, including Retraction Watch records, and `relation.is-retracted-by`) to record retractions, expressions of concern, or corrections and display warning badges in the library list and paper header; false positives can be manually dismissed and restored. Nothing is queried automatically. The API is `POST /api/v1/papers/{id}/retraction-check`, `POST /api/v1/papers/{id}/retraction-dismiss`, and `DELETE /api/v1/papers/{id}/retraction-dismiss` (`write:papers`).
 - The HTTP API is published as an OpenAPI file, `docs/api/openapi.json`, attached to each release from this one on. CI checks every change against the previous release and stops changes that would break existing scripts, MCP setups or the browser extension unless they are announced under Breaking here.
 - Duplicate papers: the library's new Duplicates tab lists papers in a workspace that share a DOI, arXiv ID or PDF, or have the same title and year. Editors choose the paper to keep and merge the other into it after a confirmation: its PDF, annotations, tags, collections, notes, reading status, missing bibliographic fields and AI conversations move over, and it is deleted. Nothing is merged automatically. The API is `GET /api/v1/papers/duplicates` and `POST /api/v1/papers/merge` (`write:papers`).
@@ -18,6 +19,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - New : community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
 ### Changed
+- Phones (about 375px wide): the header shows icon-only navigation, the library folds collections and saved searches behind a button and shows year, PDF and reading status under each title, and a paper shows either the PDF or the notes/AI panel with a switch in its header. Wider screens look the same as before.
 - The backend now uses pypdf 7 and bibtexparser 2 (both MIT). The BibTeX import reads the same files as before (`@string`, `#` concatenation, month abbreviations, LaTeX accents).
 - Prepared `biblioflow-mcp` (PyPI metadata, bundled `LICENSE`, standalone `README.md`, CI wheel/sdist build & smoke check, manual-only OIDC publish workflow) and the browser extension (16/48/96/128 icons, `homepage_url`, Firefox `data_collection_permissions`, store listing/privacy/reviewer drafts, and `-rc.N` zip version handling) for store and PyPI distribution.
 
