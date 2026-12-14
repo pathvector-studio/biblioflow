@@ -14,7 +14,7 @@ import {
   type PdfScaleValue,
   type ScaledPosition,
 } from "react-pdf-highlighter-extended";
-import { BoxSelect, Languages, Sparkles, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { BoxSelect, Highlighter, Languages, Sparkles, ChevronLeft, ChevronRight, Minus, Plus, Underline } from "lucide-react";
 import { version as pdfjsVersion } from "pdfjs-dist";
 import { useI18n } from "@/lib/i18n";
 import { pdfBoxToScaled, unionScaled } from "@/lib/ai/geometry";
@@ -137,7 +137,13 @@ function HighlightContainer({
         <TextHighlight
           highlight={highlight}
           isScrolledTo={isScrolledTo}
-          style={isScrolledTo ? undefined : { background: `${color}99` }}
+          style={
+            isScrolledTo
+              ? undefined
+              : a.kind === "underline"
+                ? { background: "transparent", boxShadow: `inset 0 -2.5px 0 0 ${color}`, borderRadius: 0 }
+                : { background: `${color}99` }
+          }
         />
       )}
     </MonitoredHighlightContainer>
@@ -170,6 +176,7 @@ function SelectionTip({
 }) {
   const { t } = useI18n();
   const utils = usePdfHighlighterContext();
+  const [textKind, setTextKind] = useState<"highlight" | "underline">("highlight");
   const [color, setColor] = useState<string>(DEFAULT_COLOR);
   const [comment, setComment] = useState("");
   const [question, setQuestion] = useState("");
@@ -202,7 +209,7 @@ function SelectionTip({
     utils.removeGhostHighlight();
     utils.setTip(null);
     onCreate({
-      kind: ghost.type === "area" ? "area" : "highlight",
+      kind: ghost.type === "area" ? "area" : textKind,
       page_number: ghost.position.boundingRect.pageNumber,
       position: ghost.position,
       content_text: ghost.content.text ?? null,
@@ -236,6 +243,32 @@ function SelectionTip({
     <div ref={tipRef} className="w-60 space-y-2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md">
       {canEdit && (
         <>
+          {!isArea && (
+            <div role="group" aria-label={t.reader.annotationKind} className="grid grid-cols-2 gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={textKind === "highlight" ? "default" : "outline"}
+                aria-pressed={textKind === "highlight"}
+                className="h-7 px-2 text-xs"
+                onClick={() => setTextKind("highlight")}
+              >
+                <Highlighter className="h-3.5 w-3.5" />
+                {t.reader.textKind}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={textKind === "underline" ? "default" : "outline"}
+                aria-pressed={textKind === "underline"}
+                className="h-7 px-2 text-xs"
+                onClick={() => setTextKind("underline")}
+              >
+                <Underline className="h-3.5 w-3.5" />
+                {t.reader.underlineKind}
+              </Button>
+            </div>
+          )}
           <ColorSwatches value={color} onChange={setColor} />
           <Textarea
             className="min-h-[56px] text-xs"

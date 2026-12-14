@@ -141,7 +141,8 @@
         "enum": [
           "highlight",
           "area",
-          "note"
+          "note",
+          "underline"
         ],
         "title": "AnnotationKind",
         "type": "string"

@@ -309,7 +309,10 @@ export const en: Dict = {
     noAnnotations: "No annotations yet. Select text in the PDF or drag out an area.",
     pageLabel: "p.{n}",
     textKind: "Highlight",
+    underlineKind: "Underline",
     areaKind: "Area",
+    noteKind: "Note",
+    annotationKind: "Annotation type",
     exportToNotes: "Export to note",
     exportTitle: "Export annotations to the note",
     exportDescription:

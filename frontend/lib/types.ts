@@ -210,7 +210,7 @@ export interface CreatedApiToken extends ApiToken {
   token: string;
 }
 
-export type AnnotationKind = "highlight" | "area" | "note";
+export type AnnotationKind = "highlight" | "area" | "note" | "underline";
 
 export interface Annotation {
   id: string;

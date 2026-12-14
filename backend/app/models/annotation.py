@@ -13,6 +13,7 @@ class AnnotationKind(str, enum.Enum):
     highlight = "highlight"
     area = "area"
     note = "note"
+    underline = "underline"
 
 
 class Annotation(UUIDPKMixin, TimestampMixin, Base):

@@ -66,6 +66,27 @@ def test_single_author_has_no_name_and_ja_labels():
 def test_empty():
     assert format_annotations([]) == ("", 0)
     assert format_annotations([item(text="")]) == ("", 0)
+    assert format_annotations([item(kind="underline", text="   ")]) == ("", 0)
+
+
+def test_underline_formatting():
+    items = [
+        item(kind="highlight", position=pos(1, 100), text="highlighted"),
+        item(kind="underline", position=pos(1, 200), text="underlined *a_b*", comment="important"),
+        item(kind="underline", position=pos(1, 300), text="   ", comment="comment only"),
+    ]
+    md_en, n_en = format_annotations(items, "en")
+    assert n_en == 3
+    assert md_en == (
+        "## Annotations\n\n### p. 1\n\n> highlighted\n\n"
+        "> *[Underline]* underlined \\*a\\_b\\*\n\nimportant\n\ncomment only"
+    )
+    md_ja, n_ja = format_annotations(items, "ja")
+    assert n_ja == 3
+    assert md_ja == (
+        "## 注釈\n\n### 1 ページ\n\n> highlighted\n\n"
+        "> *[下線]* underlined \\*a\\_b\\*\n\nimportant\n\ncomment only"
+    )
 
 
 # ---------------------------------------------------------------- API
@@ -183,3 +204,19 @@ async def test_trashed_paper_is_404_and_notes_kept(login, resolver):
     assert (await a.get(url)).json()["count"] == 1
     assert (await a.post(f"{url}-to-notes", json={})).json()["appended"] is True
     assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"].startswith("kept\n\n## Annotations")
+
+
+async def test_underline_export_api(login, resolver):
+    _, a = await login("a@example.com")
+    pid = await add_paper(a)
+    await annotate(a, pid, 1, 10, kind="highlight", content_text="hi")
+    await annotate(a, pid, 1, 20, kind="underline", content_text="ul", comment="key point")
+    url = f"{API}/papers/{pid}/annotations/export"
+
+    en = (await a.get(url)).json()
+    assert en["count"] == 2
+    assert en["markdown"] == "## Annotations\n\n### p. 1\n\n> hi\n\n> *[Underline]* ul\n\nkey point"
+    ja = (await a.get(url, params={"lang": "ja"})).json()
+    assert ja["markdown"] == "## 注釈\n\n### 1 ページ\n\n> hi\n\n> *[下線]* ul\n\nkey point"
+    assert (await a.post(f"{url}-to-notes", json={})).json()["appended"] is True
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == en["markdown"]
