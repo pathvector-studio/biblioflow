@@ -222,9 +222,15 @@ async def test_size_limit(login):
     entry = b"@article{k1, title={Big}, abstract={" + b"a" * (4 * 1024 * 1024) + b"}}\n"
     r = await post(c, "/preview", entry)
     assert r.status_code == 413
-    just_under = b"@article{k1, title={Fits}, abstract={" + b"a" * (4 * 1024 * 1024 - 200) + b"}}\n"
+    # A 4 MiB file passes the body limit (5 MiB with the envelope). It is a library of 32 KiB records, not one 4 MiB
+    # field: the LaTeX decoder (pylatexenc) is quadratic in the length of a run of plain text, so a single 4 MiB
+    # abstract takes minutes and is stopped by the parser's time limit (a 422, see test_import_isolation.py).
+    records = [b"@article{k%d, title={Fits %d}, abstract={%s}}\n" % (n, n, b"a" * (32 * 1024)) for n in range(127)]
+    just_under = b"".join(records)
+    just_under += b"@article{last, title={Last}, abstract={" + b"a" * (4 * 1024 * 1024 - 200 - len(just_under)) + b"}}\n"
+    assert 4 * 1024 * 1024 - 200 < len(just_under) <= 4 * 1024 * 1024
     r = await post(c, "/preview", just_under)
-    assert r.status_code == 200 and r.json()["new"] == 1  # a 4 MiB file passes the body limit (5 MiB with the envelope)
+    assert r.status_code == 200 and r.json()["new"] == 128
     huge = b"x" * (6 * 1024 * 1024)
     assert (await post(c, "/preview", huge)).status_code == 413  # rejected by the body-size middleware
 

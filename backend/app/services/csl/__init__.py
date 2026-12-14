@@ -99,7 +99,13 @@ def format_entries(items: list[dict[str, Any]], style: str, fmt: Format = "text"
     from citeproc.formatter import plain as plain_formatter  # noqa: PLC0415
     from citeproc.source.json import CiteProcJSON  # noqa: PLC0415
 
+    for i in items:
+        # citeproc-py 0.13 formats an item without a type as "(n.d.)." instead of failing; the items must say what they are.
+        if not isinstance(i, dict) or not isinstance(i.get("id"), str) or not isinstance(i.get("type"), str) or not i["type"]:
+            raise BibliographyError("The bibliography could not be formatted (an item has no id or type)")
+
     _patch_citeproc()
+    _STYLE_LOOKUPS.clear()  # one style per call; the memoized lookups below must not outlive it
     frontend.LOCALES_PATH = str(LOCALES_DIR)  # our pinned locale files, not the ones inside the package
     prepared = [_prepare(i, fmt == "html") for i in items]
     try:
@@ -142,20 +148,27 @@ def _tidy(entry: str, kind: str, locale: str, fmt: str) -> str:
 
 
 _patched = False
+# Memoized style lookups of the current ``format_entries`` call (cleared at its start). Keys are the root's tag and
+# a name / tree path, not lxml proxies: lxml may create a new proxy object for the same node at any time.
+_STYLE_LOOKUPS: dict[tuple[str, str, str], Any] = {}
 
 
 def _patch_citeproc() -> None:
-    """Honor ``initialize="false"`` on ``<name>``, which citeproc-py 0.12 ignores.
+    """Two changes to citeproc-py, applied once per process.
 
-    Chicago (author-date) prints full given names (``Smith, John A.``) by setting ``initialize="false"`` on its
-    names while the style root has ``initialize-with=". "``. Without this, citeproc-py reduces every given name to
-    initials. The change is limited to that one option lookup, and ``tests/test_csl_reference.py`` fails if the
-    behavior of the pinned version changes.
+    - Honor ``initialize="false"`` on ``<name>``, which citeproc-py ignores. Chicago (author-date) prints full given
+      names (``Smith, John A.``) by setting ``initialize="false"`` on its names while the style root has
+      ``initialize-with=". "``. Without this, citeproc-py reduces every given name to initials.
+    - Memoize ``get_macro`` and ``has_explicit_year_suffix_element``. Both run an XPath search over the style for
+      every rendered date and macro call (0.13 added the second one), which made 1,000 APA entries take 15 s on a
+      CI runner; the style does not change while it is formatting, so the answers do not either.
+
+    ``tests/test_csl_reference.py`` fails if the output of the pinned version changes.
     """
     global _patched
     if _patched:
         return
-    from citeproc.model import Name  # noqa: PLC0415
+    from citeproc.model import CitationStylesElement, Name, Style  # noqa: PLC0415
 
     original = Name.get_option
 
@@ -165,4 +178,24 @@ def _patch_citeproc() -> None:
         return original(self, name, context, sort_options)
 
     Name.get_option = get_option  # type: ignore[method-assign]
+
+    original_get_macro = CitationStylesElement.get_macro
+
+    def get_macro(self, name):  # type: ignore[no-untyped-def]
+        key = ("macro", self.get_root().tag, name)
+        if key not in _STYLE_LOOKUPS:
+            _STYLE_LOOKUPS[key] = original_get_macro(self, name)  # IndexError (no such macro) is not cached
+        return _STYLE_LOOKUPS[key]
+
+    CitationStylesElement.get_macro = get_macro  # type: ignore[method-assign]
+
+    original_year_suffix = Style.has_explicit_year_suffix_element
+
+    def has_explicit_year_suffix_element(self, layout):  # type: ignore[no-untyped-def]
+        key = ("year-suffix", self.tag, layout.getroottree().getpath(layout))
+        if key not in _STYLE_LOOKUPS:
+            _STYLE_LOOKUPS[key] = original_year_suffix(self, layout)
+        return _STYLE_LOOKUPS[key]
+
+    Style.has_explicit_year_suffix_element = has_explicit_year_suffix_element  # type: ignore[method-assign]
     _patched = True
