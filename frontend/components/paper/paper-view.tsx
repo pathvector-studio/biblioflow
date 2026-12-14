@@ -30,6 +30,7 @@ import { AiTab, type ExplainRequest } from "@/components/paper/ai-tab";
 import { AnnotationsTab } from "@/components/paper/annotations-tab";
 import { BibliographyTab } from "@/components/paper/bibliography-tab";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
+import { RetractionBadge } from "@/components/paper/retraction-badge";
 import { UploadBox } from "@/components/paper/upload-box";
 import type { CitationRequest } from "@/components/paper/pdf-pane";
 
@@ -187,7 +188,10 @@ export function PaperView({ paperId }: { paperId: string }) {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold">{p.title}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-sm font-semibold">{p.title}</h1>
+            <RetractionBadge status={p.retraction_status} dismissed={p.retraction_dismissed} className="shrink-0" />
+          </div>
           <p className="truncate text-xs text-muted-foreground">
             {[formatAuthors(p.authors), p.year, p.venue].filter(Boolean).join(" · ")}
           </p>

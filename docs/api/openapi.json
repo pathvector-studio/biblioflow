@@ -2571,6 +2571,59 @@
             ],
             "title": "Relative File Path"
           },
+          "retraction_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Checked At"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Dismissed At"
+          },
+          "retraction_notices": {
+            "items": {
+              "$ref": "#/components/schemas/RetractionNotice"
+            },
+            "title": "Retraction Notices",
+            "type": "array"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
+          },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
           },
@@ -2690,6 +2743,28 @@
               }
             ],
             "title": "Relative File Path"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
           },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
@@ -2984,6 +3059,159 @@
           "password"
         ],
         "title": "RegisterRequest",
+        "type": "object"
+      },
+      "RetractionCheckResult": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/RetractionNotice"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "checked",
+              "not_found",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaperDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown_doi",
+                  "lookup_failed",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "RetractionCheckResult",
+        "type": "object"
+      },
+      "RetractionNotice": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doi"
+          },
+          "kind": {
+            "enum": [
+              "retracted",
+              "concern",
+              "corrected"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "RetractionNotice",
         "type": "object"
       },
       "SavedSearchCreate": {
@@ -3662,6 +3890,28 @@
               }
             ],
             "title": "Relative File Path"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
           },
           "status": {
             "$ref": "#/components/schemas/PaperStatus"
@@ -6531,6 +6781,136 @@
           }
         },
         "summary": "Restore Paper",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/retraction-check": {
+      "post": {
+        "description": "Explicitly query Crossref for retraction / expression-of-concern / correction notices for the paper's DOI.\n\nLookup results come back as 200 with ``outcome`` = ``checked`` | ``not_found`` | ``failed``.\nRequest errors: 404 when the paper is not editable by the caller, 422 when it has no DOI, 429 on rate limit.",
+        "operationId": "check_paper_retraction_api_v1_papers__paper_id__retraction_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetractionCheckResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Paper Retraction",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/retraction-dismiss": {
+      "delete": {
+        "description": "Restore a previously dismissed retraction / concern / correction warning badge.",
+        "operationId": "restore_retraction_warning_api_v1_papers__paper_id__retraction_dismiss_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Retraction Warning",
+        "tags": [
+          "papers"
+        ]
+      },
+      "post": {
+        "description": "Hide a retraction / concern / correction warning badge for this paper (e.g. false positive).",
+        "operationId": "dismiss_retraction_warning_api_v1_papers__paper_id__retraction_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Retraction Warning",
         "tags": [
           "papers"
         ]
