@@ -165,3 +165,21 @@ async def test_shared_workspace_authors_and_permissions(login, resolver):
     r = await b.post(f"{url}-to-notes", json={"author": "me"})
     assert r.status_code == 200 and r.json()["count"] == 1
     assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == mine["markdown"]
+
+
+async def test_trashed_paper_is_404_and_notes_kept(login, resolver):
+    _, a = await login("a@example.com")
+    pid = await add_paper(a)
+    await annotate(a, pid, 1, 10, content_text="hello")
+    await a.patch(f"{API}/papers/{pid}", json={"notes_md": "kept"})
+    url = f"{API}/papers/{pid}/annotations/export"
+
+    assert (await a.delete(f"{API}/papers/{pid}")).status_code == 204  # moves it to the trash
+    assert (await a.get(url)).status_code == 404
+    assert (await a.post(f"{url}-to-notes", json={})).status_code == 404
+
+    assert (await a.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == "kept"
+    assert (await a.get(url)).json()["count"] == 1
+    assert (await a.post(f"{url}-to-notes", json={})).json()["appended"] is True
+    assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"].startswith("kept\n\n## Annotations")

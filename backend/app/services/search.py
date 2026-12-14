@@ -64,7 +64,7 @@ async def run_search(
     workspace_id: uuid.UUID | None = None,
 ) -> SearchOutcome:
     """``q`` must already be whitespace-normalised. ``paper_id`` / ``workspace_id`` are access-checked by the caller."""
-    allowed = [Paper.workspace_id.in_(accessible_workspace_ids(user_id))]
+    allowed = [Paper.workspace_id.in_(accessible_workspace_ids(user_id)), Paper.deleted_at.is_(None)]
     if paper_id is not None:
         allowed.append(Paper.id == paper_id)
     if workspace_id is not None:

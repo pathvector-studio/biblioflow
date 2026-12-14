@@ -191,7 +191,11 @@ async def backfill_embeddings_core(*, sessionmaker: async_sessionmaker[AsyncSess
         ids = (
             await db.execute(
                 select(Paper.id)
-                .where(Paper.has_pdf, select(PaperChunk.id).where(PaperChunk.paper_id == Paper.id, stale).exists())
+                .where(
+                    Paper.has_pdf,
+                    Paper.deleted_at.is_(None),  # restored papers are picked up on a later run
+                    select(PaperChunk.id).where(PaperChunk.paper_id == Paper.id, stale).exists(),
+                )
                 .order_by(Paper.created_at, Paper.id)
                 .limit(BACKFILL_BATCH)
             )

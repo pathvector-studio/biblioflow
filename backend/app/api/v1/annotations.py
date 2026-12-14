@@ -47,7 +47,11 @@ async def _owned_annotation(db: AsyncSession, annotation_id: uuid.UUID, principa
             .join(Paper, Paper.id == Annotation.paper_id)
             .join(WorkspaceMember, WorkspaceMember.workspace_id == Paper.workspace_id)
             .join(User, User.id == Annotation.user_id)
-            .where(Annotation.id == annotation_id, WorkspaceMember.user_id == principal.user.id)
+            .where(
+                Annotation.id == annotation_id,
+                WorkspaceMember.user_id == principal.user.id,
+                Paper.deleted_at.is_(None),
+            )
         )
     ).first()
     if row is None:
@@ -135,6 +139,7 @@ async def export_annotations_to_notes(
             update(Paper)
             .where(
                 Paper.id == paper.id,
+                Paper.deleted_at.is_(None),
                 func.strpos(Paper.notes_md, markdown) == 0,
                 func.length(Paper.notes_md) + len(markdown) + 2 <= MAX_NOTES_CHARS,
             )
@@ -143,8 +148,12 @@ async def export_annotations_to_notes(
         )
     ).scalar_one_or_none()
     if length is None:
-        current = (await db.execute(select(Paper.notes_md).where(Paper.id == paper.id))).scalar_one()
+        current, deleted_at = (
+            await db.execute(select(Paper.notes_md, Paper.deleted_at).where(Paper.id == paper.id))
+        ).one()
         await db.rollback()
+        if deleted_at is not None:  # moved to the trash meanwhile
+            raise not_found()
         if markdown in current:
             return AnnotationExportResult(appended=False, count=count, notes_length=len(current))
         raise HTTPException(status_code=422, detail="Notes would exceed the size limit")

@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CollectionsSidebar } from "@/components/library/collections-sidebar";
 import { DuplicatesView } from "@/components/library/duplicates-view";
+import { TrashView } from "@/components/library/trash-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
 
 const PAGE_SIZE = 50;
@@ -44,7 +45,8 @@ export function LibraryView() {
 
   const wishlistTab = params.get("tab") === "wishlist";
   const duplicatesTab = params.get("tab") === "duplicates";
-  const activeTab = wishlistTab ? "wishlist" : duplicatesTab ? "duplicates" : "all";
+  const trashTab = params.get("tab") === "trash";
+  const activeTab = wishlistTab ? "wishlist" : duplicatesTab ? "duplicates" : trashTab ? "trash" : "all";
   const status = wishlistTab ? "wishlist" : (params.get("status") ?? "");
   const year = params.get("year") ?? "";
   const tag = params.get("tag") ?? "";
@@ -126,13 +128,26 @@ export function LibraryView() {
     onError: (e) => toast.error(describeError(t, e)),
   });
 
+  const refreshAfterTrash = useCallback(() => {
+    for (const key of ["papers", "trash", "tags", "collections", "duplicates"]) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  }, [queryClient]);
+
+  const restore = useMutation({
+    mutationFn: (p: PaperLight) => api.post(`/papers/${p.id}/restore`),
+    onSuccess: () => {
+      refreshAfterTrash();
+      toast.success(t.trash.restored);
+    },
+    onError: (e) => toast.error(describeError(t, e)),
+  });
+
   const remove = useMutation({
     mutationFn: (p: PaperLight) => api.del(`/papers/${p.id}`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["papers"] });
-      void queryClient.invalidateQueries({ queryKey: ["tags"] });
-      void queryClient.invalidateQueries({ queryKey: ["collections"] });
-      toast.success(t.library.deleted);
+    onSuccess: (_, p) => {
+      refreshAfterTrash();
+      toast.success(t.library.deleted, { action: { label: t.library.undo, onClick: () => restore.mutate(p) } });
     },
     onError: (e) => toast.error(describeError(t, e)),
   });
@@ -196,7 +211,7 @@ export function LibraryView() {
       <CollectionsSidebar selectedId={collection} onSelect={onSelectCollection} />
       <section className="min-w-0 flex-1 space-y-3">
         <div className="flex gap-1 border-b">
-          {(["all", "wishlist", "duplicates"] as const).map((tab) => (
+          {(["all", "wishlist", "duplicates", "trash"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -206,13 +221,22 @@ export function LibraryView() {
                 tab === activeTab ? "border-primary font-medium" : "border-transparent text-muted-foreground",
               )}
             >
-              {tab === "all" ? t.library.tabAll : tab === "wishlist" ? t.library.tabWishlist : t.library.tabDuplicates}
+              {
+                {
+                  all: t.library.tabAll,
+                  wishlist: t.library.tabWishlist,
+                  duplicates: t.library.tabDuplicates,
+                  trash: t.library.tabTrash,
+                }[tab]
+              }
             </button>
           ))}
         </div>
 
         {duplicatesTab ? (
           <DuplicatesView />
+        ) : trashTab ? (
+          <TrashView />
         ) : (
           <>
 

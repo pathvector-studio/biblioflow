@@ -26,6 +26,15 @@ class PaperLight(BaseModel):
     relative_file_path: str | None
 
 
+class TrashedPaper(PaperLight):
+    deleted_at: datetime
+    deleted_by_name: str | None = Field(description="Display name of who moved it to the trash (null if that user is gone)")
+
+
+class TrashEmptied(BaseModel):
+    deleted: int
+
+
 class PaperDetail(PaperLight):
     workspace_id: uuid.UUID
     identifier_type: IdentifierType

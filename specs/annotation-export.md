@@ -6,6 +6,7 @@
 ## 要件
 - [x] R1: `GET /api/v1/papers/{id}/annotations/export?author=all|me&lang=en|ja` で、書き出す Markdown をプレビューとして返す（`read:papers`、viewer 以上、権限がなければ 404）。応答は `markdown`・`count`（含めた注釈の数）・`length`（文字数）・`already_in_notes`（同じ Markdown がノートにすでに含まれているか）。注釈がなければ `markdown` は空、`count` は 0。
 - [x] R2: `POST /api/v1/papers/{id}/annotations/export-to-notes {author?, lang?}` で、R1 と同じ Markdown を `notes_md` の末尾に足す（`write:papers`、editor 以上。viewer・見えない論文は 404）。足すのは SQL の 1 文（`notes/append` と同じく、ノートが空ならそのまま、あれば空行を挟む）なので、同時に UI で編集した内容を消さない。上限（50 万文字）を超えるなら 422。注釈がない（400 にはしない）・すでに同じ Markdown が含まれているときは何もせず `appended: false`。応答は `appended`・`count`・`notes_length`。
+- [x] R2a: ゴミ箱の中の論文（`specs/trash-restore.md`）は R1・R2 とも 404（`get_paper_for_user` の既定）。追記の UPDATE も `deleted_at IS NULL` を条件にし、確認の後でゴミ箱に移された場合も 404 で何も書かない。復元すれば元どおり書き出せる。
 - [x] R3: 整形（`app/services/annotation_export.py`、純粋関数）。
   - 見出し `## Annotations`（`lang=ja` は `## 注釈`）。ページごとに `### p. N`（ja は `### N ページ`）。
   - 並び: ページ番号 → ページ内の上から（`position.boundingRect.y1 / height`、なければ末尾）→ 左から → 作成日時。
