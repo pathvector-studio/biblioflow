@@ -47,6 +47,10 @@ class TrashedPaper(PaperLight):
     deleted_by_name: str | None = Field(description="Display name of who moved it to the trash (null if that user is gone)")
 
 
+class RelatedPaper(PaperLight):
+    related_at: datetime = Field(description="When the link was created (links have no direction)")
+
+
 class TrashEmptied(BaseModel):
     deleted: int
 

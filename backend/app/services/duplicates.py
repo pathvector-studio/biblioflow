@@ -18,6 +18,7 @@ from app.models.chat import ChatConversation, ChatMessage
 from app.models.chunk import PaperChunk
 from app.models.collection import paper_collections
 from app.models.paper import IdentifierType, Paper, PaperStatus
+from app.models.paper_relation import PaperRelation
 from app.models.tag import Tag, paper_tags
 from app.services import ingest
 from app.services.ingest import IngestError
@@ -240,6 +241,28 @@ async def merge_papers(
         await db.execute(
             pg_insert(paper_collections)
             .values([{"paper_id": primary.id, "collection_id": c} for c in coll_rows])
+            .on_conflict_do_nothing()
+        )
+
+    # --- related-paper links (union; the primary-duplicate link would point at itself, so it is dropped)
+    links = (
+        await db.execute(
+            select(PaperRelation.paper_a_id, PaperRelation.paper_b_id, PaperRelation.created_by).where(
+                (PaperRelation.paper_a_id == dup.id) | (PaperRelation.paper_b_id == dup.id)
+            )
+        )
+    ).all()
+    others = {(b if a == dup.id else a): by for a, b, by in links}
+    others.pop(primary.id, None)
+    if others:
+        await db.execute(
+            pg_insert(PaperRelation)
+            .values(
+                [
+                    {"paper_a_id": min(primary.id, o), "paper_b_id": max(primary.id, o), "created_by": by}
+                    for o, by in others.items()
+                ]
+            )
             .on_conflict_do_nothing()
         )
 

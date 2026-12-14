@@ -3458,6 +3458,137 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "RelatedPaper": {
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "citekey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citekey"
+          },
+          "has_pdf": {
+            "title": "Has Pdf",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "default": "paper",
+            "description": "Bibliographic item type"
+          },
+          "related_at": {
+            "description": "When the link was created (links have no direction)",
+            "format": "date-time",
+            "title": "Related At",
+            "type": "string"
+          },
+          "relative_file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative File Path"
+          },
+          "retraction_dismissed": {
+            "default": false,
+            "title": "Retraction Dismissed",
+            "type": "boolean"
+          },
+          "retraction_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "retracted",
+                  "concern",
+                  "corrected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraction Status"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperStatus"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "identifier",
+          "citekey",
+          "title",
+          "authors",
+          "year",
+          "venue",
+          "tags",
+          "status",
+          "has_pdf",
+          "relative_file_path",
+          "related_at"
+        ],
+        "title": "RelatedPaper",
+        "type": "object"
+      },
       "RetractionCheckResult": {
         "properties": {
           "checked_at": {
@@ -7517,6 +7648,153 @@
         "summary": "Delete Paper Permanently",
         "tags": [
           "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/related": {
+      "get": {
+        "description": "Papers linked to this one, by title. Links have no direction: a link made from either paper shows on both.\nPapers in the trash are left out (their links come back when they are restored).",
+        "operationId": "list_related_api_v1_papers__paper_id__related_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RelatedPaper"
+                  },
+                  "title": "Response List Related Api V1 Papers  Paper Id  Related Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Related",
+        "tags": [
+          "related"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/related/{other_id}": {
+      "delete": {
+        "description": "Remove a link (from either side). 404 if there is no link or the other paper is not visible / in the trash.",
+        "operationId": "unlink_related_api_v1_papers__paper_id__related__other_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unlink Related",
+        "tags": [
+          "related"
+        ]
+      },
+      "put": {
+        "description": "Link two papers of the same workspace (idempotent). 404 if the other paper is not visible or is in the trash;\n422 for the paper itself or a paper of another workspace.",
+        "operationId": "link_related_api_v1_papers__paper_id__related__other_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedPaper"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Related",
+        "tags": [
+          "related"
         ]
       }
     },

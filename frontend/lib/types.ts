@@ -177,6 +177,11 @@ export interface TrashedPaper extends PaperLight {
   deleted_by_name: string | null;
 }
 
+/** 関連文献（`GET /papers/{id}/related`。リンクに向きはない） */
+export interface RelatedPaper extends PaperLight {
+  related_at: string;
+}
+
 export interface PaperDetail extends PaperLight {
   workspace_id: string;
   identifier_type: "arxiv" | "doi" | "internal" | "isbn";
