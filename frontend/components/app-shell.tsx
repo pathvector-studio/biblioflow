@@ -47,22 +47,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={href}
               href={href}
+              aria-label={label}
+              title={label}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm hover:bg-accent",
                 pathname.startsWith(href) && "bg-accent font-medium",
               )}
             >
-              <Icon className="h-4 w-4" />
-              {label}
+              <Icon className="h-4 w-4" aria-hidden />
+              {/* 狭い画面ではアイコンだけにする（名前は aria-label と title に残す） */}
+              <span className="max-sm:hidden">{label}</span>
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-nowrap">
           <Select
             aria-label={t.nav.workspace}
             value={current.id}
             onChange={(e) => setCurrentId(e.target.value)}
-            className="max-w-48"
+            className="max-w-48 max-sm:min-w-0 max-sm:max-w-none max-sm:flex-1"
           >
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
@@ -80,9 +83,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <option value="en">English</option>
           </Select>
           <span className="hidden text-xs text-muted-foreground lg:inline">{me.data?.user.email}</span>
-          <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>
-            <LogOut className="h-4 w-4" />
-            {t.nav.logout}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t.nav.logout}
+            title={t.nav.logout}
+            onClick={() => logout.mutate()}
+            disabled={logout.isPending}
+          >
+            <LogOut className="h-4 w-4" aria-hidden />
+            <span className="max-sm:hidden">{t.nav.logout}</span>
           </Button>
         </div>
       </header>
