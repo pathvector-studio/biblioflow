@@ -24,6 +24,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Prepared `biblioflow-mcp` (PyPI metadata, bundled `LICENSE`, standalone `README.md`, CI wheel/sdist build & smoke check, manual-only OIDC publish workflow) and the browser extension (16/48/96/128 icons, `homepage_url`, Firefox `data_collection_permissions`, store listing/privacy/reviewer drafts, and `-rc.N` zip version handling) for store and PyPI distribution.
 
 ### Fixed
+- `scripts/deploy.sh` now compares the database migration revision before and after deploy and instructs operators to restore the pre-deploy backup (`scripts/restore.sh --yes`) when a migration ran (also documented in `RELEASING.md`); open-access PDF fetch and retraction checks now release the database connection before external network requests; duplicate merge now rejects papers moved to the trash concurrently; and migration `0012` downgrade converts `underline` annotations to `highlight` before narrowing the enum.
 - Formatted bibliographies are about four times faster (1,000 papers in APA: about 2 s instead of 8 s), and a record without a type is reported as an error again instead of printing "(n.d.).". An import file that hits the parser's time limit now gets the "took too long" error instead of a server error (500).
 
 ### Security

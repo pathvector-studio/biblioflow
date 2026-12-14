@@ -17,6 +17,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("UPDATE annotations SET kind = 'highlight' WHERE kind = 'underline'")
     op.execute("CREATE TYPE annotation_kind_old AS ENUM ('highlight', 'area', 'note')")
     op.execute(
         "ALTER TABLE annotations ALTER COLUMN kind TYPE annotation_kind_old USING kind::text::annotation_kind_old"
