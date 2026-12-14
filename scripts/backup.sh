@@ -57,7 +57,7 @@ umask 077
 tmp="$(mktemp -d "$BACKUP_DIR/.${stamp}.partial.XXXXXX")"
 lock=""
 cleanup() {
-  [ -n "$lock" ] && rmdir "$lock" 2>/dev/null || true
+  [ -n "$lock" ] && rm -f "$lock" 2>/dev/null || true
   [ -n "$tmp" ] && rm -rf "$tmp" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -91,23 +91,26 @@ counts="$(docker compose exec -T biblioflow-db sh -c \
 } > "$tmp/MANIFEST"
 
 # Atomically claim a unique snapshot name (YYYYMMDDTHHMMSSZ, or YYYYMMDDTHHMMSSZ-NN on same-second collision).
-lock_dir="$BACKUP_DIR/.snapshot.lock"
+# Use bash noclobber (`set -C`, kernel open(O_CREAT|O_EXCL)) instead of external `mkdir` because
+# some coreutils implementations (e.g. uutils on Ubuntu 26.04) are not strictly atomic under
+# concurrent `mkdir`, allowing two processes to enter the critical section simultaneously.
+lock_file="$BACKUP_DIR/.snapshot.lock"
 tries=0
-while ! mkdir "$lock_dir" 2>/dev/null; do
+while ! ( set -C; printf '%s\n' "$$" > "$lock_file" ) 2>/dev/null; do
   tries=$((tries + 1))
-  [ "$tries" -lt 100 ] || die "could not acquire snapshot lock $lock_dir"
+  [ "$tries" -lt 100 ] || die "could not acquire snapshot lock $lock_file"
   sleep 0.05
 done
-lock="$lock_dir"
+lock="$lock_file"
 dest="$BACKUP_DIR/$stamp"
 seq=1
 while [ -e "$dest" ]; do
-  dest="$(printf '%s/%s-%02d' "$BACKUP_DIR" "$stamp" "$seq")"
+  printf -v dest '%s/%s-%02d' "$BACKUP_DIR" "$stamp" "$seq"
   seq=$((seq + 1))
 done
 mv "$tmp" "$dest"
 tmp=""
-rmdir "$lock"
+rm "$lock"
 lock=""
 trap - EXIT
 ok "snapshot $dest"
