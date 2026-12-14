@@ -102,6 +102,8 @@ export const ja = {
     exportBibtex: "BibTeX (.bib)",
     exportRis: "RIS (.ris)",
     exportCsl: "CSL JSON (.json)",
+    feed: "RSS",
+    feedHint: "このワークスペースの Atom フィードを開く（外部リーダーでは PAT を Authorization ヘッダーで渡す）",
     nothingToCopy: "コピーできる内容がありません。",
     count: "{from}–{to} / {total} 件",
     prev: "前のページ",
