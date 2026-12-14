@@ -111,6 +111,8 @@ export const en: Dict = {
     exportBibtex: "BibTeX (.bib)",
     exportRis: "RIS (.ris)",
     exportCsl: "CSL JSON (.json)",
+    feed: "RSS",
+    feedHint: "Open this workspace's Atom feed (external readers authenticate with a PAT in the Authorization header)",
     nothingToCopy: "Nothing to copy.",
     count: "{from}–{to} of {total}",
     prev: "Previous page",

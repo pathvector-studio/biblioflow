@@ -7887,6 +7887,84 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/feed": {
+      "get": {
+        "description": "Return an Atom 1.0 or RSS 2.0 feed of recently added papers in ``workspace_id``.",
+        "operationId": "workspace_feed_api_v1_workspaces__workspace_id__feed_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "atom",
+              "enum": [
+                "atom",
+                "rss"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/atom+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {}
+              },
+              "application/rss+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Atom 1.0 or RSS 2.0 XML feed of recently added papers in the workspace."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workspace Feed",
+        "tags": [
+          "feed"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/import-folder": {
       "get": {
         "description": "Bibliography files found in ``data/import/<workspace-slug>/`` on the server (editors and owners).",

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardCopy, FileText, FolderTree, Info, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardCopy, FileText, FolderTree, Info, Rss, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, describeError } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
@@ -379,6 +379,17 @@ export function LibraryView() {
               <option value="csljson">{t.library.exportCsl}</option>
               <option value="bibliography">{t.bibliography.menu}</option>
             </Select>
+            <Button asChild size="sm" variant="outline">
+              <a
+                href={`/api/v1/workspaces/${current.id}/feed`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t.library.feedHint}
+              >
+                <Rss className="h-3.5 w-3.5" aria-hidden />
+                {t.library.feed}
+              </a>
+            </Button>
             {selected.size > 0 && (
               <>
                 <span className="text-xs text-muted-foreground">{fmt(t.library.selected, { n: selected.size })}</span>
