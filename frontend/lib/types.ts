@@ -119,6 +119,17 @@ export interface RetractionNotice {
   source: string | null;
 }
 
+export interface WebSnapshot {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string | null;
+  content_type: string;
+  size: number;
+  sha256: string;
+  captured_at: string;
+}
+
 export interface RetractionCheckResult {
   outcome: "checked" | "not_found" | "failed";
   status: RetractionStatus | null;

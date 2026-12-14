@@ -107,6 +107,9 @@ def validate_url(url: str | httpx.URL, allowed_hosts: set[str] | None = None) ->
     ip = _parse_ip_literal(host)
     if ip is not None:
         check_ip(ip)
+    host_lower = host.rstrip(".").lower()
+    if host_lower == "localhost" or host_lower.endswith((".localhost", ".local")):
+        raise BlockedDestination(f"host {host!r} is not allowed")
     if allowed_hosts is not None and host.lower() not in allowed_hosts:
         raise BlockedDestination(f"host {host!r} is not in the allowlist")
     return u
