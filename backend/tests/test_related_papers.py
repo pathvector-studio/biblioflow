@@ -180,3 +180,35 @@ async def test_link_concurrent_integrity_error_returns_404(login, resolver, monk
     monkeypatch.setattr(related_api, "pg_insert", failing_insert)
     r = await c.put(url(p, q))
     assert r.status_code == 404, r.text
+
+
+async def test_editor_role_empty_list_cross_workspace_unlink_and_trash_limit(login, resolver, monkeypatch):
+    _, owner = await login("rel-owner@example.com")
+    _, editor = await login("rel-editor@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Rel Lab"})).json()["id"]
+    await join_workspace(owner, editor, ws, "rel-editor@example.com", "editor")
+
+    p1 = await add(owner, "Shared P1", workspace_id=ws)
+    p2 = await add(owner, "Shared P2", workspace_id=ws)
+    p3 = await add(owner, "Shared P3", workspace_id=ws)
+    personal_p = await add(owner, "Personal P")
+
+    # Empty list on unlinked paper
+    assert await related_ids(editor, p1) == []
+
+    # Editor can link and unlink in shared workspace
+    assert (await editor.put(url(p1, p2))).status_code == 200
+    assert await related_ids(editor, p1) == [p2]
+    assert (await editor.delete(url(p1, p2))).status_code == 204
+    assert await related_ids(editor, p1) == []
+
+    # Self-unlink and cross-workspace unlink both return 404
+    assert (await owner.delete(url(p1, p1))).status_code == 404
+    assert (await owner.delete(url(p1, personal_p))).status_code == 404
+
+    # Trashed left-hand paper returns 404 on unlink, and trashed neighbor still counts toward MAX_PER_PAPER
+    monkeypatch.setattr(related_api, "MAX_PER_PAPER", 1)
+    assert (await editor.put(url(p1, p2))).status_code == 200
+    assert (await owner.delete(f"{API}/papers/{p2}")).status_code == 204
+    assert (await editor.delete(url(p2, p1))).status_code == 404
+    assert (await editor.put(url(p1, p3))).status_code == 409

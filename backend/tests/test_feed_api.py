@@ -138,3 +138,37 @@ async def test_feed_xml_escaping_end_to_end(login, resolver):
             item = channel.find("item")
             assert item is not None and item.findtext("title") == tricky_title
             assert item.findtext("category") == "a&b<c>"
+
+
+async def test_feed_empty_limits_restore_editor_and_rate_limit(login, resolver, monkeypatch):
+    from app.api.v1 import feed as feed_api
+
+    _, owner = await login("feed-owner@example.com")
+    _, editor = await login("feed-editor@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Empty Lab"})).json()["id"]
+    await join_workspace(owner, editor, ws, "feed-editor@example.com", role="editor")
+
+    # Empty workspace returns valid empty Atom & RSS feeds with X-Total-Count: 0
+    for fmt in ("atom", "rss"):
+        r = await editor.get(f"{API}/workspaces/{ws}/feed", params={"format": fmt, "limit": 100})
+        assert r.status_code == 200, r.text
+        assert r.headers["x-total-count"] == "0"
+        DET.fromstring(r.content)
+
+    # Boundary limit=1 and restore brings a trashed paper back into the feed
+    p = await add(owner, "Restorable Feed Paper", workspace_id=ws)
+    assert (await owner.delete(f"{API}/papers/{p['id']}")).status_code == 204
+    r_trashed = await editor.get(f"{API}/workspaces/{ws}/feed", params={"limit": 1})
+    assert r_trashed.status_code == 200 and r_trashed.headers["x-total-count"] == "0"
+    assert (await owner.post(f"{API}/papers/{p['id']}/restore")).status_code == 200
+    r_restored = await editor.get(f"{API}/workspaces/{ws}/feed", params={"limit": 1})
+    assert r_restored.status_code == 200 and r_restored.headers["x-total-count"] == "1"
+    assert "Restorable Feed Paper" in r_restored.text
+
+    # Rate limit returns 429
+    monkeypatch.setattr(feed_api, "FEED_RATE_LIMIT", 2)
+    _, limited = await login("feed-limited@example.com")
+    ws_lim = await personal_ws(limited)
+    assert (await limited.get(f"{API}/workspaces/{ws_lim}/feed")).status_code == 200
+    assert (await limited.get(f"{API}/workspaces/{ws_lim}/feed")).status_code == 200
+    assert (await limited.get(f"{API}/workspaces/{ws_lim}/feed")).status_code == 429

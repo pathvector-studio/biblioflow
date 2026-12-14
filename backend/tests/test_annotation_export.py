@@ -220,3 +220,70 @@ async def test_underline_export_api(login, resolver):
     assert ja["markdown"] == "## 注釈\n\n### 1 ページ\n\n> hi\n\n> *[下線]* ul\n\nkey point"
     assert (await a.post(f"{url}-to-notes", json={})).json()["appended"] is True
     assert (await a.get(f"{API}/papers/{pid}")).json()["notes_md"] == en["markdown"]
+
+
+async def test_underline_permissions_pat_and_trash(login, pat_client, resolver):
+    _, owner = await login("ul-owner@example.com")
+    ed1_user, ed1 = await login("ul-ed1@example.com")
+    ed2_user, ed2 = await login("ul-ed2@example.com")
+    viewer_user, viewer = await login("ul-viewer@example.com")
+    _, outsider = await login("ul-outsider@example.com")
+
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "UL Lab"})).json()["id"]
+    await join_workspace(owner, ed1, ws, ed1_user.email, "editor")
+    await join_workspace(owner, ed2, ws, ed2_user.email, "editor")
+    await join_workspace(owner, viewer, ws, viewer_user.email, "viewer")
+    pid = await add_paper(owner, ws)
+
+    body = {"kind": "underline", "page_number": 1, "position": pos(1, 50), "content_text": "claim", "color": "#93c5fd"}
+    assert (await viewer.post(f"{API}/papers/{pid}/annotations", json=body)).status_code == 404
+    assert (await outsider.post(f"{API}/papers/{pid}/annotations", json=body)).status_code == 404
+
+    ro = await pat_client(ed1, scopes=("read:papers",))
+    assert (await ro.post(f"{API}/papers/{pid}/annotations", json=body)).status_code == 403
+
+    created = await ed1.post(f"{API}/papers/{pid}/annotations", json=body)
+    assert created.status_code == 201
+    aid = created.json()["id"]
+
+    # Other editor and viewer cannot modify/delete (403); outsider gets 404
+    assert (await ed2.patch(f"{API}/annotations/{aid}", json={"comment": "no"})).status_code == 403
+    assert (await ed2.delete(f"{API}/annotations/{aid}")).status_code == 403
+    assert (await viewer.patch(f"{API}/annotations/{aid}", json={"comment": "no"})).status_code == 403
+    assert (await viewer.delete(f"{API}/annotations/{aid}")).status_code == 403
+    assert (await outsider.patch(f"{API}/annotations/{aid}", json={"comment": "no"})).status_code == 404
+    assert (await ro.patch(f"{API}/annotations/{aid}", json={"comment": "no"})).status_code == 403
+    assert (await ro.delete(f"{API}/annotations/{aid}")).status_code == 403
+
+    # Trashed paper returns 404 for underline annotation endpoints; restore restores access
+    assert (await owner.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await ed1.patch(f"{API}/annotations/{aid}", json={"comment": "x"})).status_code == 404
+    assert (await owner.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    assert (await owner.delete(f"{API}/annotations/{aid}")).status_code == 204
+
+
+async def test_export_author_me_empty_invalid_params_and_exact_size_cap(login, resolver):
+    _, owner = await login("exp-owner@example.com")
+    ed_user, ed = await login("exp-ed@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Exp Lab"})).json()["id"]
+    await join_workspace(owner, ed, ws, ed_user.email, "editor")
+    pid = await add_paper(owner, ws)
+    await annotate(owner, pid, 1, 10, content_text="owner note")
+
+    url = f"{API}/papers/{pid}/annotations/export"
+    # Editor has no annotations of their own: author=me yields empty and does not append
+    prev_me = (await ed.get(url, params={"author": "me"})).json()
+    assert prev_me == {"markdown": "", "count": 0, "length": 0, "already_in_notes": False}
+    r_me = await ed.post(f"{url}-to-notes", json={"author": "me"})
+    assert r_me.status_code == 200 and r_me.json() == {"appended": False, "count": 0, "notes_length": 0}
+
+    # Invalid author param -> 422
+    assert (await ed.get(url, params={"author": "someone"})).status_code == 422
+    assert (await ed.post(f"{url}-to-notes", json={"author": "someone"})).status_code == 422
+
+    # Exact size cap: len(existing) + 2 ("\n\n") + len(markdown) == 500_000 succeeds
+    md = (await owner.get(url)).json()["markdown"]
+    exact_existing = "x" * (500_000 - len(md) - 2)
+    assert (await owner.patch(f"{API}/papers/{pid}", json={"notes_md": exact_existing})).status_code == 200
+    r_ok = await owner.post(f"{url}-to-notes", json={})
+    assert r_ok.status_code == 200 and r_ok.json() == {"appended": True, "count": 1, "notes_length": 500_000}

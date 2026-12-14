@@ -187,3 +187,46 @@ def test_format_authors_and_sanitize_xml_text():
         "WHO",
     )
     assert sanitize_xml_text("a\x00b\tc\nd\re\x1ff") == "ab\tc\nd\ref"
+
+
+def test_render_minimal_item_and_naive_datetimes():
+    ws_id = uuid.uuid4()
+    naive_created = datetime(2026, 6, 1, 9, 0, 0)  # no tzinfo
+    naive_updated = datetime(2026, 6, 2, 10, 0, 0)
+    item = FeedItem(
+        id=uuid.uuid4(),
+        title="Minimal Title",
+        authors=(),
+        year=None,
+        venue=None,
+        identifier="",
+        abstract=None,
+        tags=(),
+        created_at=naive_created,
+        updated_at=naive_updated,
+    )
+    for fmt in ("atom", "rss"):
+        raw = render_feed(
+            fmt,
+            workspace_id=ws_id,
+            workspace_name="Minimal",
+            workspace_updated_at=naive_created,
+            items=[item],
+            base_url="https://papers.example.com",
+            self_url=f"https://papers.example.com/api/v1/workspaces/{ws_id}/feed?format={fmt}",
+        )
+        root = DET.fromstring(raw)
+        if fmt == "atom":
+            entry = root.find("atom:entry", NS)
+            assert entry is not None
+            assert entry.findtext("atom:title", namespaces=NS) == "Minimal Title"
+            assert entry.findall("atom:author", NS) == []
+            assert entry.findall("atom:category", NS) == []
+            assert entry.find("atom:summary", NS) is None
+            assert entry.findtext("atom:updated", namespaces=NS) == "2026-06-02T10:00:00Z"
+        else:
+            el = root.find("channel/item")
+            assert el is not None
+            assert el.findtext("title") == "Minimal Title"
+            assert el.findall("category") == []
+            assert el.findtext("pubDate") == "Mon, 01 Jun 2026 09:00:00 GMT"

@@ -398,3 +398,114 @@ async def test_api_rbac_scopes_and_permanent_delete_purge(login, pat_client, res
     assert (await c_owner.get(f"{API}/papers/{pid}/snapshots")).status_code == 404  # trashed
     assert (await c_owner.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
     assert not (storage.library / "snapshots" / pid).exists()
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "http://0.0.0.0/",
+        "http://0.1.2.3/",
+        "http://100.64.0.1/",
+        "http://[fc00::1]/",
+        "http://[fd12:3456::1]/",
+        "http://[fe80::1]/",
+        "http://[64:ff9b::7f00:1]/",
+        "http://[2002:7f00:1::1]/",
+        "http://mdns-host" + ".local/",
+        "http://mdns-host" + ".local./",
+        "http://LOCALHOST/",
+        "http://[::]/",
+        "javascript:alert(1)",
+        "",
+    ],
+)
+async def test_service_ssrf_blocks_extended_bypass_urls(tmp_path: Path, bad_url: str) -> None:
+    paper_id = uuid.uuid4()
+    factory, seen = _make_web({})
+    with pytest.raises(SnapshotError) as exc:
+        await snapshots.capture_snapshot(factory, paper_id=paper_id, url=bad_url, root=tmp_path)
+    assert exc.value.status_code == 400
+    assert seen == []
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+@pytest.mark.parametrize("status", [301, 303, 307, 308])
+@pytest.mark.parametrize("target", ["//127.0.0.1/secret", "//localhost/secret", "http://[::ffff:127.0.0.1]/x"])
+async def test_service_ssrf_blocks_redirect_status_and_protocol_relative(
+    tmp_path: Path, status: int, target: str
+) -> None:
+    paper_id = uuid.uuid4()
+    start = "https://example.org/start"
+    factory, seen = _make_web({start: httpx.Response(status, headers={"location": target})})
+    with pytest.raises(SnapshotError) as exc:
+        await snapshots.capture_snapshot(factory, paper_id=paper_id, url=start, root=tmp_path)
+    assert exc.value.status_code == 400
+    assert len(seen) == 1
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+async def test_service_charset_fallback_and_title_edge_cases(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    long_title = "T" * 600
+    u_long = "https://example.org/long-title"
+    u_empty = "https://example.org/empty-title"
+    factory, _ = _make_web(
+        {
+            u_long: httpx.Response(
+                200,
+                content=f"<html><head><title>{long_title}</title></head><body>ok</body></html>".encode(),
+                headers={"content-type": "TEXT/HTML; CHARSET=bogus-nonexistent-charset"},
+            ),
+            u_empty: httpx.Response(
+                200,
+                content=b"<html><head><title>   </title></head><body>no title</body></html>",
+                headers={"content-type": "text/html"},
+            ),
+        }
+    )
+    snap_long = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=u_long, root=tmp_path)
+    assert snap_long.title == "T" * snapshots.MAX_TITLE_LEN
+    _, media_type, _ = snapshots.get_snapshot_content(paper_id, snap_long.id, tmp_path)
+    assert media_type == "text/html; charset=utf-8"
+
+    snap_empty = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=u_empty, root=tmp_path)
+    assert snap_empty.title is None
+
+
+async def test_api_editor_cross_paper_idor_trash_restore_and_rate_limit(
+    login, resolver, storage, web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    routes, _ = web
+    url = "https://example.org/ed-page"
+    routes[url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
+
+    _, owner = await login("snap-ed-owner@example.com")
+    _, editor = await login("snap-ed@example.com")
+    ws_id = (await owner.post(f"{API}/workspaces", json={"name": "Snap Lab"})).json()["id"]
+    await join_workspace(owner, editor, ws_id, "snap-ed@example.com", "editor")
+
+    p1 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Paper 1", "workspace_id": ws_id})).json()
+    p2 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Paper 2", "workspace_id": ws_id})).json()
+
+    # Editor can capture snapshot
+    r = await editor.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+
+    # Cross-paper IDOR: snapshot of p1 is not reachable via p2
+    assert (await editor.get(f"{API}/papers/{p2['id']}/snapshots/{sid}/content")).status_code == 404
+    assert (await editor.delete(f"{API}/papers/{p2['id']}/snapshots/{sid}")).status_code == 404
+
+    # Trashed paper blocks all snapshot endpoints; restore brings snapshot back
+    assert (await owner.delete(f"{API}/papers/{p1['id']}")).status_code == 204
+    assert (await editor.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})).status_code == 404
+    assert (await editor.get(f"{API}/papers/{p1['id']}/snapshots/{sid}/content")).status_code == 404
+    assert (await editor.delete(f"{API}/papers/{p1['id']}/snapshots/{sid}")).status_code == 404
+    assert (await owner.post(f"{API}/papers/{p1['id']}/restore")).status_code == 200
+    assert (await editor.get(f"{API}/papers/{p1['id']}/snapshots/{sid}/content")).status_code == 200
+    assert (await editor.delete(f"{API}/papers/{p1['id']}/snapshots/{sid}")).status_code == 204
+
+    # Rate limit returns 429
+    monkeypatch.setattr(snapshots_api, "USER_RATE_LIMIT", 1)
+    assert (await owner.post(f"{API}/papers/{p2['id']}/snapshots", json={"url": url})).status_code == 201
+    assert (await owner.post(f"{API}/papers/{p2['id']}/snapshots", json={"url": url})).status_code == 429
