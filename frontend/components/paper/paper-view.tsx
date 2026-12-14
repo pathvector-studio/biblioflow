@@ -30,6 +30,7 @@ import { AiTab, type ExplainRequest } from "@/components/paper/ai-tab";
 import { AnnotationsTab } from "@/components/paper/annotations-tab";
 import { BibliographyTab } from "@/components/paper/bibliography-tab";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
+import { RelatedTab } from "@/components/paper/related-tab";
 import { UploadBox } from "@/components/paper/upload-box";
 import type { CitationRequest } from "@/components/paper/pdf-pane";
 
@@ -244,6 +245,7 @@ export function PaperView({ paperId }: { paperId: string }) {
             <TabsTrigger value="notes">{t.reader.tabNotes}</TabsTrigger>
             <TabsTrigger value="bibliography">{t.reader.tabBibliography}</TabsTrigger>
             <TabsTrigger value="annotations">{t.reader.tabAnnotations}</TabsTrigger>
+            <TabsTrigger value="related">{t.reader.tabRelated}</TabsTrigger>
             <TabsTrigger value="ai">{t.reader.tabAi}</TabsTrigger>
           </TabsList>
           <TabsContent value="notes" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
@@ -262,6 +264,9 @@ export function PaperView({ paperId }: { paperId: string }) {
               onDelete={onDelete}
               onExport={() => setExporting(true)}
             />
+          </TabsContent>
+          <TabsContent value="related" className="mt-3 min-h-0 flex-1 overflow-auto">
+            <RelatedTab key={p.id} paper={p} />
           </TabsContent>
           <TabsContent value="ai" forceMount className="mt-3 min-h-0 flex-1 data-[state=inactive]:hidden">
             <AiTab key={p.id} paperId={p.id} active={tab === "ai"} onCite={onCite} explainRequest={explainRequest} />

@@ -68,6 +68,7 @@ export const api = {
   post: <T>(path: string, body?: unknown, opts?: Pick<RequestOptions, "noAuthRedirect">) =>
     json<T>(path, { method: "POST", body: body ?? {}, ...opts }),
   patch: <T>(path: string, body: unknown) => json<T>(path, { method: "PATCH", body }),
+  put: <T>(path: string, body?: unknown) => json<T>(path, { method: "PUT", body }),
   del: (path: string) => json<void>(path, { method: "DELETE" }),
   /** 応答本文のある DELETE（ゴミ箱を空にする等） */
   delJson: <T>(path: string, query?: RequestOptions["query"]) => json<T>(path, { method: "DELETE", query }),
