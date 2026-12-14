@@ -10,9 +10,11 @@ stdin, a minimal environment (no secrets), CPU / memory limits, and is killed wh
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
+import signal
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -56,7 +58,8 @@ async def parse_file_isolated(
     """``parse_file`` in a child process. Raises ``ImportFormatError`` on a bad file, a timeout or a crash."""
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": str(_PROJECT_ROOT), "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "app.services.importers.isolated", str(int(timeout)), _name_hint(filename),
+        # CPU limit one second past the wall clock, so that a slow file normally ends on the wall-clock timeout.
+        sys.executable, "-m", "app.services.importers.isolated", str(int(timeout) + 1), _name_hint(filename),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
@@ -66,16 +69,21 @@ async def parse_file_isolated(
     try:
         out, _ = await asyncio.wait_for(proc.communicate(data), timeout)
     except TimeoutError:
-        proc.kill()
+        # The child may have just exited on its own (e.g. at its CPU limit).
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
         await proc.wait()
         raise ImportFormatError("The file took too long to read") from None
     except BaseException:
         if proc.returncode is None:
-            proc.kill()
+            with contextlib.suppress(ProcessLookupError):  # it may exit on its own meanwhile
+                proc.kill()
             await proc.wait()
         raise
+    if proc.returncode == -signal.SIGXCPU:
+        raise ImportFormatError("The file took too long to read")
     if proc.returncode != 0 or len(out) > max(_MIN_RESULT_BYTES, 8 * len(data)):
-        # A non-zero exit is the CPU limit (SIGXCPU), the memory limit or a parser crash.
+        # Any other non-zero exit is the memory limit or a parser crash.
         raise ImportFormatError("The file could not be read (too large or too complex)")
     try:
         payload = json.loads(out)
