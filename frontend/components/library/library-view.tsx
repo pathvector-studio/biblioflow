@@ -32,6 +32,7 @@ import { DuplicatesView } from "@/components/library/duplicates-view";
 import { type LibraryFilters, SavedSearches } from "@/components/library/saved-searches";
 import { TrashView } from "@/components/library/trash-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
+import { RetractionBadge } from "@/components/paper/retraction-badge";
 
 const PAGE_SIZE = 50;
 const SEMANTIC_NOTICE_KEY = "bf_semantic_notice_dismissed";
@@ -432,6 +433,11 @@ export function LibraryView() {
                     <Link href={`/papers/${p.id}`} className="font-medium hover:underline max-sm:[overflow-wrap:anywhere]">
                       {p.title}
                     </Link>
+                    <RetractionBadge
+                      status={p.retraction_status}
+                      dismissed={p.retraction_dismissed}
+                      className="ml-1.5 align-middle"
+                    />
                     <div className="text-xs text-muted-foreground">{formatAuthors(p.authors)}</div>
                     {p.tags.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
