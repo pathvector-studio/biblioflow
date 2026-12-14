@@ -26,6 +26,7 @@ from app.schemas.metadata import Author, MetadataResolver, PaperMetadata, Upstre
 from app.schemas.paper import MAX_TAG_LEN, MAX_TAGS
 from app.services.metadata import identifiers
 from app.services.metadata.bibtex import citekey_base, make_bibtex
+from app.services.metadata.item_types import ItemType, item_type_from_bibtex
 from app.services.pdf import InvalidPdf, PdfInfo, has_pdf_magic, inspect_pdf_isolated
 from app.services.storage.files import PlacementError, StagedFile, discard, place_file
 from app.services.storage.paths import (
@@ -61,7 +62,7 @@ class IngestError(Exception):
 
 
 # ------------------------------------------------------------------ helpers
-def meta_from_paper(paper: Paper) -> PaperMetadata:
+def meta_from_paper(paper: Paper, *, item_type: ItemType | None = None) -> PaperMetadata:
     return PaperMetadata(
         identifier=paper.identifier,
         identifier_type=paper.identifier_type,
@@ -72,12 +73,13 @@ def meta_from_paper(paper: Paper) -> PaperMetadata:
         year=paper.year,
         venue=paper.venue,
         abstract=paper.abstract,
+        item_type=item_type if item_type is not None else item_type_from_bibtex(paper.bibtex),
         source="manual",
     )
 
 
-def regenerate_bibtex(paper: Paper) -> None:
-    paper.bibtex = make_bibtex(meta_from_paper(paper), paper.citekey or "paper")
+def regenerate_bibtex(paper: Paper, *, item_type: ItemType | None = None) -> None:
+    paper.bibtex = make_bibtex(meta_from_paper(paper, item_type=item_type), paper.citekey or "paper")
 
 
 async def unique_citekey(

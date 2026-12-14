@@ -32,6 +32,7 @@ import { DuplicatesView } from "@/components/library/duplicates-view";
 import { type LibraryFilters, SavedSearches } from "@/components/library/saved-searches";
 import { TrashView } from "@/components/library/trash-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
+import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { RetractionBadge } from "@/components/paper/retraction-badge";
 
 const PAGE_SIZE = 50;
@@ -384,6 +385,7 @@ export function LibraryView() {
                     <Link href={`/papers/${p.id}`} className="font-medium hover:underline">
                       {p.title}
                     </Link>
+                    <ItemTypeBadge type={p.item_type} className="ml-1.5 align-middle" />
                     <RetractionBadge
                       status={p.retraction_status}
                       dismissed={p.retraction_dismissed}

@@ -51,6 +51,7 @@ from app.schemas.paper import (
 from app.services import ingest, remote_pdf, retraction as retraction_service
 from app.services.ingest import IngestError
 from app.services.metadata import get_resolver, identifiers
+from app.services.metadata.item_types import item_type_from_bibtex
 from app.services.storage.files import TooLarge, receive_stream
 from app.services.storage.paths import PathTraversalError, generate_internal_identifier, resolve_in_library
 
@@ -130,6 +131,7 @@ async def _detail(db: AsyncSession, paper: Paper) -> PaperDetail:
         status=paper.status,
         has_pdf=paper.has_pdf,
         relative_file_path=paper.relative_file_path,
+        item_type=item_type_from_bibtex(paper.bibtex),
         file_size=paper.file_size,
         file_sha256=paper.file_sha256 if paper.has_pdf else None,
         page_count=paper.page_count,
@@ -256,7 +258,7 @@ async def list_papers_light(
         await db.execute(
             select(
                 Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
-                Paper.status, Paper.has_pdf, Paper.relative_file_path,
+                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.bibtex,
                 Paper.retraction_status, Paper.retraction_dismissed_at,
             )
             .where(where)
@@ -272,6 +274,7 @@ async def list_papers_light(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
             relative_file_path=r.relative_file_path,
+            item_type=item_type_from_bibtex(r.bibtex),
             retraction_status=r.retraction_status,  # type: ignore[arg-type]
             retraction_dismissed=r.retraction_dismissed_at is not None,
         )
@@ -315,6 +318,8 @@ async def create_metadata_only(
         if not result.results:
             raise HTTPException(status_code=404, detail="No metadata found")
         meta = PaperMetadata.model_validate(result.results[0].model_dump(exclude={"bibtex"}))
+        if body.item_type is not None:
+            meta = meta.model_copy(update={"item_type": body.item_type})
     else:
         assert body.title is not None
         meta = PaperMetadata(
@@ -324,6 +329,7 @@ async def create_metadata_only(
             authors=body.authors,
             year=body.year,
             venue=body.venue,
+            item_type=body.item_type or "paper",
             source="manual",
         )
     paper = await ingest.create_metadata_only(db, workspace=ws, user_id=principal.user.id, meta=meta, tags=body.tags)
@@ -479,7 +485,7 @@ async def list_trash(
         await db.execute(
             select(
                 Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
-                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.deleted_at, User.display_name,
+                Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.bibtex, Paper.deleted_at, User.display_name,
             )
             .outerjoin(User, User.id == Paper.deleted_by)
             .where(where)
@@ -494,7 +500,8 @@ async def list_trash(
         TrashedPaper(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
-            relative_file_path=r.relative_file_path, deleted_at=r.deleted_at, deleted_by_name=r.display_name,
+            relative_file_path=r.relative_file_path, item_type=item_type_from_bibtex(r.bibtex),
+            deleted_at=r.deleted_at, deleted_by_name=r.display_name,
         )
         for r in rows
     ]
@@ -593,7 +600,7 @@ async def append_note(
     return NoteAppendOut(paper_id=paper.id, notes_length=length)
 
 
-_BIB_FIELDS = {"title", "authors", "year", "venue", "citekey"}
+_BIB_FIELDS = {"title", "authors", "year", "venue", "citekey", "item_type"}
 
 
 @router.patch("/{paper_id}", response_model=PaperDetail)
@@ -637,7 +644,7 @@ async def patch_paper(
                     value = [a.model_dump() for a in value]
                 setattr(paper, name, value)
         if fields & _BIB_FIELDS:
-            ingest.regenerate_bibtex(paper)
+            ingest.regenerate_bibtex(paper, item_type=body.item_type if "item_type" in fields else None)
         if "tags" in fields and body.tags is not None:
             await ingest.set_paper_tags(db, paper, body.tags)
         if "collection_ids" in fields and body.collection_ids is not None:

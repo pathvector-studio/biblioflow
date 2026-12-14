@@ -11,7 +11,14 @@ import { authorsToText, textToAuthors } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useCollections, useTags } from "@/lib/queries";
 import { useWorkspaceRole } from "@/lib/session";
-import { PAPER_STATUSES, type PaperDetail, type PaperPatch, type PaperStatus } from "@/lib/types";
+import {
+  ITEM_TYPES,
+  PAPER_STATUSES,
+  type ItemType,
+  type PaperDetail,
+  type PaperPatch,
+  type PaperStatus,
+} from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,6 +51,7 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
   const [venue, setVenue] = useState(paper.venue ?? "");
   const [abstract, setAbstract] = useState(paper.abstract ?? "");
   const [status, setStatus] = useState<PaperStatus>(paper.status);
+  const [itemType, setItemType] = useState<ItemType>(paper.item_type ?? "paper");
   const [citekey, setCitekey] = useState(paper.citekey ?? "");
   const [tagText, setTagText] = useState(paper.tags.join(", "));
   const [collectionIds, setCollectionIds] = useState<string[]>(paper.collection_ids);
@@ -73,6 +81,7 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
       venue: venue.trim() || null,
       abstract: abstract.trim() || null,
       status,
+      item_type: itemType,
       tags: [...new Set(tagText.split(",").map((s) => s.trim()).filter(Boolean))],
       collection_ids: collectionIds,
     };
@@ -109,7 +118,25 @@ export function BibliographyTab({ paper }: { paper: PaperDetail }) {
               </Select>
             </Field>
           </div>
-          <Field label={t.paper.venue} htmlFor="b-venue">
+          <Field label={t.paper.itemType} htmlFor="b-item-type">
+            <Select id="b-item-type" className="w-full" value={itemType} onChange={(e) => setItemType(e.target.value as ItemType)}>
+              {ITEM_TYPES.map((it) => (
+                <option key={it} value={it}>
+                  {t.itemTypes[it]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={
+              itemType === "chapter"
+                ? t.paper.venueBook
+                : itemType === "phdthesis" || itemType === "mastersthesis"
+                  ? t.paper.venueSchool
+                  : t.paper.venue
+            }
+            htmlFor="b-venue"
+          >
             <Input id="b-venue" maxLength={500} value={venue} onChange={(e) => setVenue(e.target.value)} />
           </Field>
           <Field label={t.paper.citekey} htmlFor="b-citekey">

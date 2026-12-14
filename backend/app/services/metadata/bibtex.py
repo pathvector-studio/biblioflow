@@ -89,7 +89,27 @@ def make_bibtex(meta: PaperMetadata, citekey: str) -> str:
         fields.append(("author", " and ".join(authors)))
     if meta.year:
         fields.append(("year", str(meta.year)))
-    if is_arxiv:
+    if meta.item_type == "chapter":
+        entry = "incollection"
+        if meta.venue:
+            fields.append(("booktitle", _esc(meta.venue)))
+        if meta.doi:
+            doi = _verbatim(meta.doi)
+            fields += [("doi", doi), ("url", f"https://doi.org/{doi}")]
+        elif is_arxiv:
+            aid = _verbatim(meta.arxiv_id or meta.identifier)
+            fields += [("eprint", aid), ("archivePrefix", "arXiv"), ("url", f"https://arxiv.org/abs/{aid}")]
+    elif meta.item_type in ("phdthesis", "mastersthesis"):
+        entry = meta.item_type
+        if meta.venue:
+            fields.append(("school", _esc(meta.venue)))
+        if meta.doi:
+            doi = _verbatim(meta.doi)
+            fields += [("doi", doi), ("url", f"https://doi.org/{doi}")]
+        elif is_arxiv:
+            aid = _verbatim(meta.arxiv_id or meta.identifier)
+            fields += [("eprint", aid), ("archivePrefix", "arXiv"), ("url", f"https://arxiv.org/abs/{aid}")]
+    elif is_arxiv:
         entry = "misc"
         aid = _verbatim(meta.arxiv_id or meta.identifier)
         fields += [("eprint", aid), ("archivePrefix", "arXiv"), ("url", f"https://arxiv.org/abs/{aid}")]
