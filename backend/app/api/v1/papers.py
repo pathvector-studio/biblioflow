@@ -727,10 +727,12 @@ async def _purge(db: AsyncSession, papers: list[Paper]) -> None:
             resolve_in_library(rel, root).unlink(missing_ok=True)
         except (PathTraversalError, OSError):
             pass  # the DB rows are already gone; a stray file is harmless
+    from app.services import epubs as epubs_svc
     from app.services import snapshots as snapshots_svc
 
     for pid in paper_ids:
         snapshots_svc.purge_for_paper(pid, root)
+        epubs_svc.purge_for_paper(pid, root)
 
 
 @router.delete("/{paper_id}/permanent", status_code=204)

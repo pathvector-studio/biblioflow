@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -12,12 +13,27 @@ class _BodyTooLarge(Exception):
 
 
 class BodySizeLimitMiddleware:
-    """Rejects bodies over ``max_bytes``; ``path_limits`` gives exact paths (e.g. the PDF upload) their own limit."""
+    """Rejects bodies over ``max_bytes``; ``path_limits`` / ``pattern_limits`` give upload paths their own limit."""
 
-    def __init__(self, app: ASGIApp, max_bytes: int, path_limits: dict[str, int] | None = None) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        max_bytes: int,
+        path_limits: dict[str, int] | None = None,
+        pattern_limits: list[tuple[re.Pattern[str], int]] | None = None,
+    ) -> None:
         self.app = app
         self.max_bytes = max_bytes
         self.path_limits = path_limits or {}
+        self.pattern_limits = pattern_limits or []
+
+    def _limit_for(self, path: str) -> int:
+        if path in self.path_limits:
+            return self.path_limits[path]
+        for pattern, limit in self.pattern_limits:
+            if pattern.fullmatch(path):
+                return limit
+        return self.max_bytes
 
     async def _reject(self, send: Send) -> None:
         body = json.dumps({"detail": "Request body too large"}).encode()
@@ -39,7 +55,7 @@ class BodySizeLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        max_bytes = self.path_limits.get(scope.get("path", ""), self.max_bytes)
+        max_bytes = self._limit_for(scope.get("path", ""))
         for name, value in scope.get("headers", []):
             if name == b"content-length":
                 try:

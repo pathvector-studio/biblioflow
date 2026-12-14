@@ -326,7 +326,7 @@ Run the backup daily and verify the latest snapshot weekly. With cron (`crontab 
 # daily 03:00: snapshot
 0 3 * * *  cd /path/to/biblioflow && PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin BACKUP_DIR=/mnt/nas/biblioflow scripts/backup.sh >> /mnt/nas/biblioflow.log 2>&1
 # Sunday 03:30: restore the newest snapshot into a throwaway database and compare
-30 3 * * 0 cd /path/to/biblioflow && PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin scripts/restore.sh --check "$(ls -1d /mnt/nas/biblioflow/2*Z | tail -n 1)" >> /mnt/nas/biblioflow.log 2>&1
+30 3 * * 0 cd /path/to/biblioflow && PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin scripts/restore.sh --check "$(ls -1d /mnt/nas/biblioflow/2*Z* | LC_ALL=C sort | tail -n 1)" >> /mnt/nas/biblioflow.log 2>&1
 ```
 
 - cron runs with a minimal `PATH`; it must include the directory of the `docker` CLI (`/usr/local/bin` for Docker Desktop and OrbStack on macOS, `/usr/bin` on most Linux distributions).

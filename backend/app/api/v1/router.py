@@ -9,7 +9,9 @@ from app.api.v1 import (
     chat,
     collections,
     duplicates,
+    epubs,
     export,
+    feed,
     health,
     import_jobs,
     imports,
@@ -35,9 +37,11 @@ api_router.include_router(duplicates.router)  # before papers: /papers/duplicate
 api_router.include_router(open_access.router)  # before papers, like duplicates
 api_router.include_router(retraction.router)
 api_router.include_router(snapshots.router)
+api_router.include_router(epubs.router)
 api_router.include_router(papers.router)
 api_router.include_router(books.router)
 api_router.include_router(export.router)
+api_router.include_router(feed.router)
 api_router.include_router(bibliography.router)
 api_router.include_router(imports.router)
 api_router.include_router(import_jobs.router)
