@@ -246,3 +246,95 @@ async def test_duplicates_ignore_the_trash(login, resolver):
     assert (await c.delete(f"{API}/papers/{p1}")).status_code == 204
     groups = (await c.get(f"{API}/papers/duplicates", params={"workspace_id": ws})).json()["groups"]
     assert groups == []
+
+
+async def test_editor_can_manage_trash_in_shared_workspace(login, resolver):
+    _, owner = await login("o@example.com")
+    _, editor = await login("e@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
+    await join_workspace(owner, editor, ws, "e@example.com", "editor")
+
+    p1 = await add(owner, "Editor trashed paper", workspace_id=ws)
+    p2 = await add(owner, "Editor emptied paper", workspace_id=ws)
+
+    # Editor can soft-delete, restore, re-trash, permanently delete, and empty trash
+    assert (await editor.delete(f"{API}/papers/{p1}")).status_code == 204
+    assert (await editor.post(f"{API}/papers/{p1}/restore")).status_code == 200
+    assert (await editor.delete(f"{API}/papers/{p1}")).status_code == 204
+    assert (await editor.delete(f"{API}/papers/{p1}/permanent")).status_code == 204
+
+    assert (await editor.delete(f"{API}/papers/{p2}")).status_code == 204
+    r = await editor.delete(f"{API}/papers/trash", params={"workspace_id": ws})
+    assert r.status_code == 200 and r.json() == {"deleted": 1}
+    # Emptying an already-empty trash returns deleted: 0
+    r2 = await editor.delete(f"{API}/papers/trash", params={"workspace_id": ws})
+    assert r2.status_code == 200 and r2.json() == {"deleted": 0}
+
+
+async def test_trash_pagination_validation_and_cross_workspace_isolation(login, resolver):
+    _, a = await login("a@example.com")
+    _, b = await login("b@example.com")
+    ws_personal = await personal_ws(a)
+    ws_shared = (await a.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
+
+    p1 = await add(a, "P1", workspace_id=ws_personal)
+    p2 = await add(a, "P2", workspace_id=ws_personal)
+    s1 = await add(a, "S1", workspace_id=ws_shared)
+    for pid in (p1, p2, s1):
+        assert (await a.delete(f"{API}/papers/{pid}")).status_code == 204
+
+    # Pagination
+    r = await trash(a, workspace_id=ws_personal, limit=1, offset=1)
+    assert r.headers["X-Total-Count"] == "2"
+    assert len(r.json()) == 1
+    assert (await a.get(f"{API}/papers/trash", params={"limit": 0})).status_code == 422
+    assert (await a.get(f"{API}/papers/trash", params={"limit": 201})).status_code == 422
+    assert (await a.get(f"{API}/papers/trash", params={"offset": -1})).status_code == 422
+
+    # Emptying shared workspace trash leaves personal trash intact
+    r = await a.delete(f"{API}/papers/trash", params={"workspace_id": ws_shared})
+    assert r.status_code == 200 and r.json() == {"deleted": 1}
+    assert len((await trash(a, workspace_id=ws_personal)).json()) == 2
+
+    # Outsider cannot empty another user's workspace trash
+    assert (await b.delete(f"{API}/papers/trash", params={"workspace_id": ws_personal})).status_code == 404
+
+
+async def test_trashed_paper_excluded_from_bibliography_notes_and_reserves_citekey(login, resolver):
+    _, c = await login("a@example.com")
+    p1 = (await c.post(f"{API}/papers/metadata-only", json={"title": "Trashed citekey paper", "year": 2024})).json()
+    p2 = (await c.post(f"{API}/papers/metadata-only", json={"title": "Active paper", "year": 2024})).json()
+    assert (await c.delete(f"{API}/papers/{p1['id']}")).status_code == 204
+
+    # Trashed paper is excluded from formatted bibliography even when explicitly requested by id
+    bib = await c.get(f"{API}/bibliography", params={"ids": f"{p1['id']},{p2['id']}"})
+    assert bib.status_code == 200, bib.text
+    assert "Trashed citekey paper" not in bib.text
+    assert "Active paper" in bib.text
+
+    # Appending notes to a trashed paper is 404
+    assert (await c.post(f"{API}/papers/{p1['id']}/notes/append", json={"text": "nope"})).status_code == 404
+
+    # Citekey remains reserved while in trash
+    r = await c.patch(f"{API}/papers/{p2['id']}", json={"citekey": p1["citekey"]})
+    assert r.status_code == 409
+
+
+async def test_empty_trash_purges_snapshots_and_epubs(login, resolver, storage):
+    _, c = await login("a@example.com")
+    pid = await add(c, "Paper with attachments")
+    # Simulate stored snapshot and epub files under the paper's directories
+    for folder in ("snapshots", "epubs"):
+        d = storage.library / folder / pid
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "dummy.dat").write_bytes(b"data")
+
+    assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
+    # Soft delete keeps attachment directories
+    assert (storage.library / "snapshots" / pid).exists()
+    assert (storage.library / "epubs" / pid).exists()
+
+    r = await c.delete(f"{API}/papers/trash")
+    assert r.status_code == 200 and r.json() == {"deleted": 1}
+    assert not (storage.library / "snapshots" / pid).exists()
+    assert not (storage.library / "epubs" / pid).exists()

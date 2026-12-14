@@ -30,4 +30,4 @@ BiblioFlow にすでにあるもの: Web だけで完結、ファイル名の規
 | 中 | オープンアクセスの PDF の自動取得（Unpaywall）（実装済み #137、既定オフ、`specs/oa-pdf-fetch.md`） | D |
 | 中 | ゴミ箱と復元、保存した検索、関連文献のリンク（すべて実装済み: ゴミ箱 #139 `specs/trash-restore.md`、保存した検索 #141 `specs/saved-searches.md`、関連文献 #145 `specs/related-papers.md`） | D |
 | 中 | 注釈の種類（手書き・下線。下線は実装済み #142 `specs/annotation-underline.md`、手書きも実装済み #154 `specs/handwriting-annotation.md`）、注釈をノートへ書き出す（実装済み #138、`specs/annotation-export.md`） | D |
-| 低 | モバイル対応、RSS フィード、撤回論文の警告、プラグインの仕組み（モバイル #146 `specs/mobile-responsive.md`、RSS #147 `specs/rss-feed.md`、撤回の警告 #143 `specs/retraction-warning.md` は実装済み。プラグインの仕組みは未着手で spec もない） | D |
+| 低 | モバイル対応、RSS フィード、撤回論文の警告、プラグインの仕組み（モバイル #146 `specs/mobile-responsive.md`、RSS #147 `specs/rss-feed.md`、撤回の警告 #143 `specs/retraction-warning.md` は実装済み。プラグインの仕組みは設計 spec のみ（#156 `specs/plugin-system.md`）で実装は未着手） | D |

@@ -255,3 +255,77 @@ async def test_handwriting_crud_validation_and_authorization(login, pat_client, 
     assert (await owner.delete(aurl)).status_code == 204
     remaining = (await owner.get(url)).json()
     assert [x["id"] for x in remaining] == [hl["id"]]
+
+
+def test_ink_exact_boundaries_and_multi_subpath():
+    # Exact boundary values pass: strokeWidth=32.0, 200 paths, 5000 points, multi-M subpath
+    pos_max_paths = ink_position(paths=["M 0 0 L 1 1" for _ in range(200)], stroke_width=32.0)
+    assert len(AnnotationCreate(kind="area", page_number=1, position=pos_max_paths).position["ink"]["paths"]) == 200
+
+    pos_multi_m = ink_position(paths=["M 0 0 L 10 10 M 20 20 Q 30 30 40 40"])
+    AnnotationCreate(kind="area", page_number=1, position=pos_multi_m)
+
+    # 201 paths exceeds MAX_INK_PATHS
+    with pytest.raises(ValidationError):
+        AnnotationCreate(
+            kind="area", page_number=1, position=ink_position(paths=["M 0 0 L 1 1" for _ in range(201)])
+        )
+
+    # Single path exceeding MAX_INK_PATH_CHARS (16 KiB)
+    long_path = "M 0 0 " + " ".join("L 1 1" for _ in range(3000))
+    assert len(long_path) > 16 * 1024
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="area", page_number=1, position=ink_position(paths=[long_path]))
+
+    # Non-string path entry, Q control point out of bounds, invalid boundingRect/rects/NaN
+    for bad in (
+        ink_position(paths=[123]),  # type: ignore[list-item]
+        ink_position(paths=["M 10 10 Q 1001 10 20 20"]),
+        ink_position(stroke_width=float("nan")),
+        ink_position(stroke_width=float("inf")),
+        {**ink_position(), "rects": "not-a-list"},
+        ink_position(bounding_rect={"x1": 0, "y1": 0, "x2": 10, "y2": 10, "width": 0, "height": 100, "pageNumber": 1}),
+        ink_position(bounding_rect={"x1": 0, "y1": 20, "x2": 10, "y2": 10, "width": 100, "height": 100, "pageNumber": 1}),
+        ink_position(bounding_rect={"x1": -1, "y1": 0, "x2": 10, "y2": 10, "width": 100, "height": 100, "pageNumber": 1}),
+        ink_position(bounding_rect={"x1": 0, "y1": 0, "x2": 10, "y2": 10, "width": 100, "height": 100, "pageNumber": 0}),
+        ink_position(bounding_rect={"x1": 0, "y1": 0, "x2": 10, "y2": 10, "width": 100, "height": 100, "pageNumber": True}),
+    ):
+        with pytest.raises(ValidationError):
+            AnnotationCreate(kind="area", page_number=1, position=bad)
+
+
+async def test_handwriting_trash_demotion_and_export_api(login, resolver):
+    _, owner = await login("ink2-owner@example.com")
+    ed_user, ed = await login("ink2-ed@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Ink Lab 2"})).json()
+    await join_workspace(owner, ed, ws["id"], ed_user.email, "editor")
+    pid = (
+        await owner.post(f"{API}/papers/metadata-only", json={"title": "Ink Export Paper", "workspace_id": ws["id"]})
+    ).json()["id"]
+
+    created = await ed.post(
+        f"{API}/papers/{pid}/annotations",
+        json={"kind": "area", "page_number": 1, "position": ink_position(page=1), "comment": "sketch"},
+    )
+    assert created.status_code == 201
+    aid = created.json()["id"]
+
+    # Export API formats handwriting in both en and ja
+    en = (await owner.get(f"{API}/papers/{pid}/annotations/export", params={"lang": "en"})).json()
+    assert "*[Handwriting]*" in en["markdown"] and "sketch" in en["markdown"]
+    ja = (await owner.get(f"{API}/papers/{pid}/annotations/export", params={"lang": "ja"})).json()
+    assert "*[手書き]*" in ja["markdown"]
+
+    # Demoted author loses permission to PATCH or DELETE their own handwriting annotation (403)
+    r_demote = await owner.patch(f"{API}/workspaces/{ws['id']}/members/{ed_user.id}", json={"role": "viewer"})
+    assert r_demote.status_code == 200, r_demote.text
+    assert (await ed.patch(f"{API}/annotations/{aid}", json={"comment": "edit"})).status_code == 403
+    assert (await ed.delete(f"{API}/annotations/{aid}")).status_code == 403
+
+    # Trashed paper hides handwriting creation/modification/deletion (404)
+    assert (await owner.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (
+        await owner.post(f"{API}/papers/{pid}/annotations", json={"kind": "area", "page_number": 1, "position": ink_position(page=1)})
+    ).status_code == 404
+    assert (await owner.patch(f"{API}/annotations/{aid}", json={"comment": "x"})).status_code == 404
+    assert (await owner.delete(f"{API}/annotations/{aid}")).status_code == 404

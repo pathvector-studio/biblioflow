@@ -368,3 +368,57 @@ async def test_paper_trashed_during_download_returns_404(login, resolver, storag
     r = await fetch(c, p["id"])
     assert r.status_code == 404
     assert no_leftovers(storage) and enqueued.jobs == []
+
+
+def test_candidates_strict_bool_url_cap_and_best_dedup():
+    long_url = "https://repo.example.org/" + "a" * open_access.MAX_URL_LEN
+    best = loc("https://best.example.org/p.pdf")
+    rec = record(
+        best,
+        loc(long_url),
+        loc("https://second.example.org/p.pdf"),
+        best=best,
+    )
+    urls = [x.url for x in open_access.candidates(rec)]
+    assert urls == ["https://best.example.org/p.pdf", "https://second.example.org/p.pdf"]
+    # Non-boolean truthy is_oa must not be treated as open access
+    assert open_access.candidates({"is_oa": 1, "best_oa_location": best, "oa_locations": [best]}) == []
+    assert open_access.candidates({"is_oa": "true", "best_oa_location": best, "oa_locations": [best]}) == []
+
+
+async def test_trashed_paper_returns_404_without_network(login, resolver, storage, enqueued, oa_on, web):
+    _, c = await login("oa-trash@example.com")
+    p = await wishlist(c, resolver)
+    assert (await c.delete(f"{API}/papers/{p['id']}")).status_code == 204
+    assert (await fetch(c, p["id"])).status_code == 404
+    assert web.seen == []
+
+
+async def test_ssrf_bypass_in_locations_and_landing_page(login, resolver, storage, enqueued, oa_on, web):
+    # Direct bypass URLs in Unpaywall locations
+    web.routes[UNPAYWALL] = httpx.Response(
+        200,
+        json=record(
+            loc("http://[::ffff:127.0.0.1]/a.pdf"),
+            loc("http://0.0.0.0/b.pdf"),
+            loc("http://localhost./c.pdf"),
+        ),
+    )
+    _, c = await login("oa-ssrf@example.com")
+    p = await wishlist(c, resolver)
+    body = (await fetch(c, p["id"])).json()
+    assert (body["outcome"], body["reason"], body["attempts"]) == ("failed", "blocked", 3)
+    assert [u.host for u in web.seen] == ["api.unpaywall.org"]
+
+    # Landing page citation_pdf_url pointing to metadata IP is blocked
+    web.seen.clear()
+    web.routes[UNPAYWALL] = httpx.Response(200, json=record(loc(None, url="https://repo.example.org/landing")))
+    web.routes["https://repo.example.org/landing"] = httpx.Response(
+        200,
+        text='<meta name="citation_pdf_url" content="http://169.254.169.254/latest/meta-data">',
+        headers={"content-type": "text/html"},
+    )
+    body2 = (await fetch(c, p["id"])).json()
+    assert (body2["outcome"], body2["reason"], body2["attempts"]) == ("failed", "blocked", 1)
+    assert [u.host for u in web.seen] == ["api.unpaywall.org", "repo.example.org"]
+    assert no_leftovers(storage) and enqueued.jobs == []

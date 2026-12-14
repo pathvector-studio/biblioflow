@@ -379,3 +379,105 @@ async def test_api_rbac_scopes_and_permanent_delete_purge(login, pat_client, res
     assert (await c_owner.get(f"{API}/papers/{pid}/epubs")).status_code == 404  # trashed
     assert (await c_owner.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
     assert not (storage.library / "epubs" / pid).exists()
+
+
+async def test_service_xml_dtd_in_container_null_entry_and_limits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paper_id = uuid.uuid4()
+    dtd_container = (
+        b'<?xml version="1.0"?>'
+        b'<!DOCTYPE c [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+        b'<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        b'<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>'
+    )
+    for bad in (
+        _build_epub(container_xml=dtd_container),
+        _build_epub(mimetype=b"application/epub+zip" + b" " * 100),  # > MAX_MIMETYPE_BYTES
+    ):
+        with pytest.raises(EpubError) as exc:
+            await epubs.save_epub(_chunks(bad), paper_id=paper_id, filename="bad.epub", root=tmp_path, max_bytes=1024 * 1024)
+        assert exc.value.status_code == 422
+        assert _no_leftovers(tmp_path, paper_id)
+
+    # Null byte in member name is rejected directly (Python's ZipInfo strips NUL on write)
+    with pytest.raises(EpubError) as exc_nul:
+        epubs._validate_zip_member_name("OEBPS/bad\x00name.txt")
+    assert exc_nul.value.status_code == 422
+
+    # Too many ZIP entries
+    monkeypatch.setattr(epubs, "MAX_ZIP_ENTRIES", 4)
+    many = _build_epub(extra_entries={f"OEBPS/f{i}.xhtml": b"<html/>" for i in range(5)})
+    with pytest.raises(EpubError) as exc_many:
+        await epubs.save_epub(_chunks(many), paper_id=paper_id, filename="many.epub", root=tmp_path, max_bytes=1024 * 1024)
+    assert exc_many.value.status_code == 422
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+async def test_service_filename_sanitization_and_author_cap(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    creators = "".join(f"<dc:creator>Author {i}</dc:creator>" for i in range(60))
+    opf = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">'
+        f"<dc:title>Book</dc:title>{creators}"
+        "<dc:identifier>9780262033849</dc:identifier>"  # invalid checksum
+        "<dc:identifier>9780262033848</dc:identifier>"  # fallback valid ISBN
+        '<dc:identifier opf:scheme="ISBN">978-0-13-110362-7</dc:identifier>'  # explicit preferred
+        "</metadata></package>"
+    )
+    raw = _build_epub(opf_xml=opf)
+    saved = await epubs.save_epub(_chunks(raw), paper_id=paper_id, filename="...", root=tmp_path, max_bytes=1024 * 1024)
+    assert saved.filename.endswith(".epub") and saved.filename != ".epub"
+    assert len(saved.authors) == epubs.MAX_AUTHORS
+    assert saved.isbn == "9780131103627"
+
+    long_name = "a" * 250 + ".epub"
+    saved_long = await epubs.save_epub(_chunks(raw), paper_id=paper_id, filename=long_name, root=tmp_path, max_bytes=1024 * 1024)
+    assert len(saved_long.filename) <= epubs.MAX_FILENAME_LEN
+    assert saved_long.filename.endswith(".epub")
+
+
+async def test_api_editor_cross_paper_idor_trash_restore_and_rate_limit(
+    login, resolver, storage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.api.v1 import epubs as epubs_api
+
+    _, owner = await login("epub-ed-owner@example.com")
+    _, editor = await login("epub-ed@example.com")
+    ws_id = (await owner.post(f"{API}/workspaces", json={"name": "EPUB Shared"})).json()["id"]
+    await join_workspace(owner, editor, ws_id, "epub-ed@example.com", "editor")
+
+    p1 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Book 1", "workspace_id": ws_id})).json()
+    p2 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Book 2", "workspace_id": ws_id})).json()
+    raw = _build_epub()
+
+    # Editor can upload
+    r = await editor.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("b1.epub", raw, EPUB_MEDIA_TYPE)})
+    assert r.status_code == 201, r.text
+    eid = r.json()["id"]
+
+    # Cross-paper IDOR: epub of p1 is not reachable via p2
+    assert (await editor.get(f"{API}/papers/{p2['id']}/epubs/{eid}/download")).status_code == 404
+    assert (await editor.delete(f"{API}/papers/{p2['id']}/epubs/{eid}")).status_code == 404
+
+    # Trashed paper blocks all epub endpoints; restore brings epub back
+    assert (await owner.delete(f"{API}/papers/{p1['id']}")).status_code == 204
+    assert (
+        await editor.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("b.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 404
+    assert (await editor.get(f"{API}/papers/{p1['id']}/epubs/{eid}/download")).status_code == 404
+    assert (await editor.delete(f"{API}/papers/{p1['id']}/epubs/{eid}")).status_code == 404
+    assert (await owner.post(f"{API}/papers/{p1['id']}/restore")).status_code == 200
+    assert (await editor.get(f"{API}/papers/{p1['id']}/epubs/{eid}/download")).status_code == 200
+    assert (await editor.delete(f"{API}/papers/{p1['id']}/epubs/{eid}")).status_code == 204
+
+    # Rate limit returns 429
+    monkeypatch.setattr(epubs_api, "USER_RATE_LIMIT", 1)
+    assert (
+        await owner.post(f"{API}/papers/{p2['id']}/epubs", files={"file": ("ok.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 201
+    assert (
+        await owner.post(f"{API}/papers/{p2['id']}/epubs", files={"file": ("lim.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 429
