@@ -354,17 +354,17 @@ async def test_api_ssrf_and_content_type_errors(login, resolver, storage, web) -
     assert all(u.host == "example.org" for u in seen)
 
 
-async def test_api_rbac_scopes_and_permanent_delete_purge(login, resolver, storage, web) -> None:
+async def test_api_rbac_scopes_and_permanent_delete_purge(login, pat_client, resolver, storage, web) -> None:
     routes, _ = web
     url = "https://example.org/paper-page"
     routes[url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
 
-    owner, c_owner = await login("owner@example.com")
-    viewer, c_viewer = await login("viewer@example.com")
+    _, c_owner = await login("owner@example.com")
+    _, c_viewer = await login("viewer@example.com")
     _, c_outsider = await login("outsider@example.com")
 
     ws_id = (await c_owner.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
-    await join_workspace(c_owner, c_viewer, ws_id, viewer["email"], "viewer")
+    await join_workspace(c_owner, c_viewer, ws_id, "viewer@example.com", "viewer")
 
     resolver.add(make_meta("10.1145/9999999"))
     paper = (
@@ -388,16 +388,13 @@ async def test_api_rbac_scopes_and_permanent_delete_purge(login, resolver, stora
     assert (await c_outsider.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).status_code == 404
 
     # Read-only PAT gets 403 on write endpoints
-    pat = (await c_owner.post(f"{API}/tokens", json={"name": "ro", "scopes": ["read:papers"]})).json()["token"]
-    headers = {"Authorization": f"Bearer {pat}"}
-    c_owner.cookies.clear()
-    assert (await c_owner.get(f"{API}/papers/{pid}/snapshots", headers=headers)).status_code == 200
-    assert (await c_owner.post(f"{API}/papers/{pid}/snapshots", json={"url": url}, headers=headers)).status_code == 403
-    assert (await c_owner.delete(f"{API}/papers/{pid}/snapshots/{sid}", headers=headers)).status_code == 403
+    c_ro = await pat_client(c_owner, scopes=("read:papers",))
+    assert (await c_ro.get(f"{API}/papers/{pid}/snapshots")).status_code == 200
+    assert (await c_ro.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).status_code == 403
+    assert (await c_ro.delete(f"{API}/papers/{pid}/snapshots/{sid}")).status_code == 403
 
-    # Re-login owner, trash + permanent delete -> snapshot directory purged
-    _, c_owner2 = await login("owner@example.com")
-    assert (await c_owner2.delete(f"{API}/papers/{pid}")).status_code == 204
-    assert (await c_owner2.get(f"{API}/papers/{pid}/snapshots")).status_code == 404  # trashed
-    assert (await c_owner2.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
+    # Owner trash + permanent delete -> snapshot directory purged
+    assert (await c_owner.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await c_owner.get(f"{API}/papers/{pid}/snapshots")).status_code == 404  # trashed
+    assert (await c_owner.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
     assert not (storage.library / "snapshots" / pid).exists()
