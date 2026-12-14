@@ -177,6 +177,12 @@ async def _find_by_identifier(db: AsyncSession, workspace_id: uuid.UUID, identif
     ).scalar_one_or_none()
 
 
+def _reject_trashed(paper: Paper | None) -> None:
+    """The identifier is still held by a paper in the trash: never revive it (or add a second row) silently."""
+    if paper is not None and paper.deleted_at is not None:
+        raise IngestError(409, "paper_in_trash", paper_id=paper.id)
+
+
 def _new_paper_fields(meta: PaperMetadata) -> dict[str, Any]:
     return {
         "identifier": meta.identifier,
@@ -343,11 +349,12 @@ async def ingest_pdf(
             paper = (
                 await db.execute(select(Paper).where(Paper.id == paper_id, Paper.workspace_id == workspace.id))
             ).scalar_one_or_none()
-            if paper is None:
+            if paper is None or paper.deleted_at is not None:
                 raise IngestError(404, "Not found")
         else:
             meta = await _resolve_metadata(resolver, info, original_filename, identifier_hint, identifier_hint_strict)
             paper = await _find_by_identifier(db, workspace.id, meta.identifier)
+            _reject_trashed(paper)
         if paper is not None and paper.has_pdf:
             raise IngestError(409, "Paper already has a PDF", paper_id=paper.id)
 
@@ -436,6 +443,7 @@ async def create_metadata_only(
     """Persist a wishlist paper without a PDF. 409 if the identifier already exists in the workspace."""
     tags = normalize_tags(tags)
     existing = await _find_by_identifier(db, workspace.id, meta.identifier)
+    _reject_trashed(existing)
     if existing is not None:
         raise IngestError(409, "Paper already exists", paper_id=existing.id)
     workspace_id = workspace.id

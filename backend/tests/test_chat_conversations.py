@@ -289,6 +289,8 @@ async def test_deleting_a_paper_removes_its_conversations(login):
     p1, p2 = await add_paper(c, "Paper one", ws), await add_paper(c, "Paper two", ws)
     on_p1, on_p2, library = await make_conv(me, ws, p1), await make_conv(me, ws, p2), await make_conv(me, ws, None)
     assert (await c.delete(f"{API}/papers/{p1}")).status_code == 204
+    assert await _ids() == {on_p1, on_p2, library}  # the trash keeps them
+    assert (await c.delete(f"{API}/papers/{p1}/permanent")).status_code == 204
     assert await _ids() == {on_p2, library}
     assert (await c.get(f"{URL}/{on_p1}")).status_code == 404
     async with get_sessionmaker()() as db:

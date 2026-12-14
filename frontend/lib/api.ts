@@ -69,6 +69,8 @@ export const api = {
     json<T>(path, { method: "POST", body: body ?? {}, ...opts }),
   patch: <T>(path: string, body: unknown) => json<T>(path, { method: "PATCH", body }),
   del: (path: string) => json<void>(path, { method: "DELETE" }),
+  /** 応答本文のある DELETE（ゴミ箱を空にする等） */
+  delJson: <T>(path: string, query?: RequestOptions["query"]) => json<T>(path, { method: "DELETE", query }),
   /** ファイルとして取得してブラウザのダウンロードを起こす（エラーは ApiError） */
   async download(path: string, query: RequestOptions["query"], fallbackName: string): Promise<void> {
     const res = await send(path, { query });
@@ -159,7 +161,7 @@ export function describeError(t: Dict, e: unknown, overrides: Partial<Record<num
     case 404:
       return t.errors.e404;
     case 409:
-      return t.errors.e409;
+      return e.detail === "paper_in_trash" ? t.errors.inTrash : t.errors.e409;
     case 413:
       return t.errors.e413;
     case 415:

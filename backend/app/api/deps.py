@@ -165,12 +165,17 @@ async def get_paper_for_user(
     paper_id: uuid.UUID,
     principal: Principal,
     min_role: WorkspaceRole = WorkspaceRole.viewer,
+    *,
+    trashed: bool = False,
 ) -> Paper:
+    """404 unless the caller has ``min_role`` in the paper's workspace. A paper in the trash counts as missing;
+    the trash endpoints pass ``trashed=True`` to get *only* trashed papers instead."""
+    in_trash = Paper.deleted_at.is_not(None) if trashed else Paper.deleted_at.is_(None)
     row = (
         await db.execute(
             select(Paper, WorkspaceMember.role)
             .join(WorkspaceMember, WorkspaceMember.workspace_id == Paper.workspace_id)
-            .where(Paper.id == paper_id, WorkspaceMember.user_id == principal.user.id)
+            .where(Paper.id == paper_id, WorkspaceMember.user_id == principal.user.id, in_trash)
         )
     ).first()
     if row is None or not row[1].at_least(min_role):

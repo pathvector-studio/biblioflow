@@ -54,7 +54,7 @@ async def search_status(
     await enforce_rate_limit(get_redis(), "search-status", (str(principal.user.id),), SEARCH_RATE_LIMIT)
     embedder = embedding.get_embedder()
     state = await embedding.model_state(embedder)
-    mine = Paper.workspace_id.in_(accessible_workspace_ids(principal.user.id))
+    mine = Paper.workspace_id.in_(accessible_workspace_ids(principal.user.id)) & Paper.deleted_at.is_(None)
     embedded = (
         PaperChunk.embedding.is_not(None) & (PaperChunk.embedding_model == embedder.model_id)
         if embedder is not None

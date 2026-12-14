@@ -100,11 +100,14 @@ def _chunks(values: list[str]):
         yield values[i : i + _QUERY_CHUNK]
 
 
-async def _existing_by_key(db: AsyncSession, workspace_id: uuid.UUID, metas: list[PaperMetadata]) -> dict[str, uuid.UUID]:
-    """Lower-cased DOI / arXiv id / identifier -> id of the oldest paper in the workspace that has it."""
+async def _existing_by_key(
+    db: AsyncSession, workspace_id: uuid.UUID, metas: list[PaperMetadata]
+) -> tuple[dict[str, uuid.UUID], set[uuid.UUID]]:
+    """Lower-cased DOI / arXiv id / identifier -> id of the oldest paper in the workspace that has it, and the
+    ids among those that are in the trash (such records are left alone)."""
     keys = sorted({k for m in metas for k in _keys(m)})
     idents = sorted({m.identifier for m in metas} | set(keys))
-    cols = (Paper.id, Paper.doi, Paper.arxiv_id, Paper.identifier, Paper.created_at)
+    cols = (Paper.id, Paper.doi, Paper.arxiv_id, Paper.identifier, Paper.created_at, Paper.deleted_at)
     rows: dict[uuid.UUID, tuple] = {}
     for chunk in _chunks(keys):
         q = select(*cols).where(Paper.workspace_id == workspace_id, Paper.doi.in_(chunk) | Paper.arxiv_id.in_(chunk))
@@ -113,11 +116,11 @@ async def _existing_by_key(db: AsyncSession, workspace_id: uuid.UUID, metas: lis
         q = select(*cols).where(Paper.workspace_id == workspace_id, Paper.identifier.in_(chunk))
         rows.update({r[0]: tuple(r) for r in (await db.execute(q)).all()})
     by_key: dict[str, uuid.UUID] = {}
-    for pid, doi, arxiv, ident, _created in sorted(rows.values(), key=lambda r: r[4]):
+    for pid, doi, arxiv, ident, _created, _deleted in sorted(rows.values(), key=lambda r: r[4]):
         for k in (arxiv, doi, ident):
             if k:
                 by_key.setdefault(k.lower(), pid)
-    return by_key
+    return by_key, {r[0] for r in rows.values() if r[5] is not None}
 
 
 class _Context:
@@ -276,7 +279,8 @@ async def run_import(
         out.results.append(ItemResult(ref=p.ref, title=p.ref, status="unreadable", reason=p.reason))
     metas = [to_metadata(i) for i in parsed.items]
     # key -> paper id; None = created earlier in this file during a dry run (nothing exists to point at)
-    known: dict[str, uuid.UUID | None] = dict(await _existing_by_key(db, workspace.id, metas))
+    existing_keys, trashed = await _existing_by_key(db, workspace.id, metas)
+    known: dict[str, uuid.UUID | None] = dict(existing_keys)
     in_file: set[str] = set()
     ctx = None if dry_run else await _load_context(db, workspace.id, user_id)
 
@@ -288,6 +292,10 @@ async def run_import(
         keys = _keys(meta)
         hit = next((k for k in keys if k in known), None)
         existing = known[hit] if hit is not None else None
+        if existing is not None and existing in trashed:
+            # Restore it from the trash first; adding tags or notes to a paper nobody can see would be lost work.
+            out.results.append(ItemResult(ref=item.ref, title=item.title, status="unreadable", reason="in trash"))
+            continue
         result = ItemResult(
             ref=item.ref, title=item.title, status="matched" if hit else "new", identifier=meta.identifier,
             matched_by=("file" if hit in in_file else "existing") if hit else None, attachments=item.attachments,

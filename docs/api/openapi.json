@@ -3347,6 +3347,135 @@
         "title": "TranslateRequest",
         "type": "object"
       },
+      "TrashEmptied": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "TrashEmptied",
+        "type": "object"
+      },
+      "TrashedPaper": {
+        "properties": {
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/Author"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "citekey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citekey"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "deleted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display name of who moved it to the trash (null if that user is gone)",
+            "title": "Deleted By Name"
+          },
+          "has_pdf": {
+            "title": "Has Pdf",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "relative_file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative File Path"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaperStatus"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "identifier",
+          "citekey",
+          "title",
+          "authors",
+          "year",
+          "venue",
+          "tags",
+          "status",
+          "has_pdf",
+          "relative_file_path",
+          "deleted_at",
+          "deleted_by_name"
+        ],
+        "title": "TrashedPaper",
+        "type": "object"
+      },
       "UpdateStatus": {
         "properties": {
           "checked_at": {
@@ -5245,6 +5374,133 @@
         ]
       }
     },
+    "/api/v1/papers/trash": {
+      "delete": {
+        "description": "Delete every paper in the workspace's trash for good (irreversible), in one transaction.",
+        "operationId": "empty_trash_api_v1_papers_trash_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashEmptied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Empty Trash",
+        "tags": [
+          "papers"
+        ]
+      },
+      "get": {
+        "description": "Papers in the trash of one workspace (personal if omitted), most recently deleted first.",
+        "operationId": "list_trash_api_v1_papers_trash_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrashedPaper"
+                  },
+                  "title": "Response List Trash Api V1 Papers Trash Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Trash",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
     "/api/v1/papers/upload": {
       "post": {
         "description": "Upload a PDF (multipart/form-data). Auth and the rate limit run before the body is parsed.",
@@ -5343,6 +5599,7 @@
     },
     "/api/v1/papers/{paper_id}": {
       "delete": {
+        "description": "Move the paper to the trash. Nothing is removed (annotations, PDF, chunks and links all stay) until it is\ndeleted permanently from the trash; ``POST /papers/{id}/restore`` brings it back.",
         "operationId": "delete_paper_api_v1_papers__paper_id__delete",
         "parameters": [
           {
@@ -5825,6 +6082,87 @@
           }
         },
         "summary": "Fetch Open Access Pdf",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/permanent": {
+      "delete": {
+        "description": "Delete a paper in the trash for good (irreversible). Papers not in the trash are 404: trash them first.",
+        "operationId": "delete_paper_permanently_api_v1_papers__paper_id__permanent_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Paper Permanently",
+        "tags": [
+          "papers"
+        ]
+      }
+    },
+    "/api/v1/papers/{paper_id}/restore": {
+      "post": {
+        "description": "Take a paper out of the trash (404 if it is not in the trash). Its identifier and citekey stayed reserved\nwhile it was there, so restoring never conflicts.",
+        "operationId": "restore_paper_api_v1_papers__paper_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Paper",
         "tags": [
           "papers"
         ]

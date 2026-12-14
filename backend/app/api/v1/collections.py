@@ -12,6 +12,7 @@ from app.core.errors import not_found
 from app.core.security import SCOPE_READ_PAPERS, SCOPE_WRITE_PAPERS
 from app.db.session import get_db
 from app.models.collection import Collection, paper_collections
+from app.models.paper import Paper
 from app.models.tag import Tag, paper_tags
 from app.models.workspace import WorkspaceMember, WorkspaceRole
 from app.schemas.collection import CollectionCreate, CollectionOut, CollectionPatch, TagOut
@@ -29,7 +30,10 @@ def _out(c: Collection, paper_count: int) -> CollectionOut:
 async def _paper_count(db: AsyncSession, collection_id: uuid.UUID) -> int:
     return (
         await db.execute(
-            select(func.count()).select_from(paper_collections).where(paper_collections.c.collection_id == collection_id)
+            select(func.count())
+            .select_from(paper_collections)
+            .join(Paper, Paper.id == paper_collections.c.paper_id)
+            .where(paper_collections.c.collection_id == collection_id, Paper.deleted_at.is_(None))
         )
     ).scalar_one()
 
@@ -71,8 +75,9 @@ async def list_tags(
     await get_workspace_for_user(db, workspace_id, principal, WorkspaceRole.viewer)
     rows = (
         await db.execute(
-            select(Tag, func.count(paper_tags.c.paper_id))
+            select(Tag, func.count(Paper.id))  # papers in the trash are not counted
             .outerjoin(paper_tags, paper_tags.c.tag_id == Tag.id)
+            .outerjoin(Paper, (Paper.id == paper_tags.c.paper_id) & Paper.deleted_at.is_(None))
             .where(Tag.workspace_id == workspace_id)
             .group_by(Tag.id)
             .order_by(func.lower(Tag.name), Tag.name)
@@ -90,8 +95,9 @@ async def list_collections(
     await get_workspace_for_user(db, workspace_id, principal, WorkspaceRole.viewer)
     rows = (
         await db.execute(
-            select(Collection, func.count(paper_collections.c.paper_id))
+            select(Collection, func.count(Paper.id))  # papers in the trash are not counted
             .outerjoin(paper_collections, paper_collections.c.collection_id == Collection.id)
+            .outerjoin(Paper, (Paper.id == paper_collections.c.paper_id) & Paper.deleted_at.is_(None))
             .where(Collection.workspace_id == workspace_id)
             .group_by(Collection.id)
             .order_by(func.lower(Collection.name), Collection.name)

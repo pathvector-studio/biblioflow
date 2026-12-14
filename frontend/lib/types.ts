@@ -120,6 +120,12 @@ export interface PaperLight {
   relative_file_path: string | null;
 }
 
+/** ゴミ箱の論文（`GET /papers/trash`） */
+export interface TrashedPaper extends PaperLight {
+  deleted_at: string;
+  deleted_by_name: string | null;
+}
+
 export interface PaperDetail extends PaperLight {
   workspace_id: string;
   doi: string | null;

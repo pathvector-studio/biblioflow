@@ -1,8 +1,9 @@
 import enum
 import uuid
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Computed, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, Computed, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,6 +68,12 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
         pg_enum(IndexStatus, "index_status"), nullable=False, server_default=text("'pending'")
     )
     notes_md: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    # Trash (soft delete): NULL = not in the trash. Everything except the trash endpoints treats a trashed paper
+    # as missing (``get_paper_for_user`` and the list filters); its identifier and citekey stay reserved.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     search_tsv: Mapped[Any] = mapped_column(TSVECTOR, Computed(PAPER_SEARCH_TSV_EXPR, persisted=True))
 
     __table_args__ = (
@@ -76,4 +83,10 @@ class Paper(UUIDPKMixin, TimestampMixin, Base):
         Index("ix_papers_search_tsv", "search_tsv", postgresql_using="gin"),
         Index("ix_papers_workspace_status", "workspace_id", "status"),
         Index("ix_papers_workspace_year", "workspace_id", "year"),
+        Index(
+            "ix_papers_workspace_deleted_at",
+            "workspace_id",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
+        ),
     )
