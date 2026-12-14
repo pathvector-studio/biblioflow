@@ -48,14 +48,20 @@ async def check_paper_retraction(
     Request errors: 404 when the paper is not editable by the caller, 422 when it has no DOI, 429 on rate limit.
     """
     paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.editor)
-    if not (paper.doi or "").strip():
+    doi = (paper.doi or "").strip()
+    if not doi:
         raise HTTPException(status_code=422, detail="Paper has no DOI")
+    workspace_id = paper.workspace_id
     await _rate_limit(principal, "papers_retraction_check", USER_RATE_LIMIT)
     await enforce_rate_limit(get_redis(), "crossref_retraction", ("instance",), INSTANCE_RATE_LIMIT)
+    # Release the read transaction and DB connection before the Crossref network request.
+    await db.rollback()
 
     result, updated = await retraction.check_for_paper(
         db,
-        paper=paper,
+        paper_id=paper_id,
+        workspace_id=workspace_id,
+        doi=doi,
         settings=get_settings(),
         client_factory=_lookup_client_factory,
     )

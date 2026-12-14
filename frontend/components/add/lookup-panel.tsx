@@ -8,11 +8,13 @@ import { api, describeError } from "@/lib/api";
 import { formatAuthors, textToAuthors } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useWorkspace } from "@/lib/session";
-import type { LookupItem, LookupResult, PaperDetail } from "@/lib/types";
+import { ITEM_TYPES, type ItemType, type LookupItem, type LookupResult, type PaperDetail } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 
 export function LookupPanel() {
   const { t } = useI18n();
@@ -25,6 +27,8 @@ export function LookupPanel() {
   const [title, setTitle] = useState("");
   const [authors, setAuthors] = useState("");
   const [year, setYear] = useState("");
+  const [itemType, setItemType] = useState<ItemType>("paper");
+  const [venue, setVenue] = useState("");
 
   const lookup = useMutation({
     mutationFn: (q: string) => api.get<LookupResult>("/papers/lookup", { query: q }),
@@ -42,12 +46,21 @@ export function LookupPanel() {
         item && item.identifier_type !== "internal"
           ? { ...base, identifier: item.identifier }
           : item
-            ? { ...base, title: item.title, authors: item.authors, year: item.year, venue: item.venue }
+            ? {
+                ...base,
+                title: item.title,
+                authors: item.authors,
+                year: item.year,
+                venue: item.venue,
+                item_type: item.item_type ?? "paper",
+              }
             : {
                 ...base,
                 title: title.trim(),
                 authors: textToAuthors(authors),
                 year: year ? Number(year) : null,
+                venue: venue.trim() || null,
+                item_type: itemType,
               };
       const paper = await api.post<PaperDetail>("/papers/metadata-only", body);
       return { key, paper };
@@ -87,7 +100,10 @@ export function LookupPanel() {
           const paperId = registered[item.identifier];
           return (
             <li key={item.identifier} className="rounded-md border p-3 text-sm">
-              <p className="font-medium">{item.title}</p>
+              <p className="font-medium">
+                {item.title}
+                <ItemTypeBadge type={item.item_type} className="ml-1.5 align-middle" />
+              </p>
               <p className="text-xs text-muted-foreground">{formatAuthors(item.authors, 5)}</p>
               <p className="text-xs text-muted-foreground">
                 {[item.year, item.venue, item.identifier_type !== "internal" ? item.identifier : null]
@@ -134,17 +150,43 @@ export function LookupPanel() {
               onChange={(e) => setAuthors(e.target.value)}
             />
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="m-year">{t.paper.year}</Label>
+              <Input
+                id="m-year"
+                type="number"
+                min={1}
+                max={9999}
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="m-item-type">{t.paper.itemType}</Label>
+              <Select
+                id="m-item-type"
+                className="w-full"
+                value={itemType}
+                onChange={(e) => setItemType(e.target.value as ItemType)}
+              >
+                {ITEM_TYPES.map((it) => (
+                  <option key={it} value={it}>
+                    {t.itemTypes[it]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
           <div className="space-y-1.5">
-            <Label htmlFor="m-year">{t.paper.year}</Label>
-            <Input
-              id="m-year"
-              type="number"
-              min={1}
-              max={9999}
-              className="w-28"
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-            />
+            <Label htmlFor="m-venue">
+              {itemType === "chapter"
+                ? t.paper.venueBook
+                : itemType === "phdthesis" || itemType === "mastersthesis"
+                  ? t.paper.venueSchool
+                  : t.paper.venue}
+            </Label>
+            <Input id="m-venue" maxLength={500} value={venue} onChange={(e) => setVenue(e.target.value)} />
           </div>
           {registered.manual ? (
             <Link href={`/papers/${registered.manual}`} className="text-sm text-primary hover:underline">

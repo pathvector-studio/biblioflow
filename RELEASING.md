@@ -100,7 +100,18 @@ Do not move or delete a published tag. A mistake is fixed in the next PATCH.
 
 ## Rolling back
 
-Deploy the previous tag: `scripts/deploy.sh vX.Y.(Z-1)`. Migrations are not undone by rolling back the code. If the new version migrated the database, restore the backup that `deploy.sh` took (`scripts/restore.sh --yes <backup>`). Then fix the problem and release a PATCH.
+- **No database migration ran**: deploy the previous tag with `scripts/deploy.sh vX.Y.(Z-1)`.
+- **A database migration ran**: `scripts/deploy.sh vX.Y.(Z-1)` alone fails with `Can't locate revision` because the older commit does not have the new migration revision (and running `restore.sh --yes` before switching images would let the new API container re-apply the migration on restart). Switch back to the previous tag without starting the stack, restore the pre-deploy backup that `deploy.sh` took, and then bring the stack up:
+
+```bash
+git checkout --detach vX.Y.(Z-1)
+docker compose build
+docker compose up -d --no-start
+scripts/restore.sh --yes <pre-deploy-backup>
+docker compose up -d --wait
+```
+
+Then fix the problem and release a PATCH.
 
 ## Security
 

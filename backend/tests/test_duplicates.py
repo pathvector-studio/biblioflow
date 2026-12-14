@@ -316,3 +316,42 @@ async def test_merge_notes_limit_rolls_back(login, storage):
     async with get_sessionmaker()() as db:
         assert await db.get(Paper, p2) is not None
         assert (await db.get(Paper, p1)).venue is None
+
+
+async def test_merge_rejects_paper_trashed_after_access_check(login, storage, monkeypatch):
+    from datetime import UTC, datetime
+    import pytest
+    from sqlalchemy import update
+    from app.services import duplicates
+    from app.services.ingest import IngestError
+
+    user, a = await login("a@example.com")
+    ws = await _ws(a)
+    p1 = await _paper(ws, doi="10.1145/trash-race")
+    p2 = await _paper(ws, doi="10.1145/trash-race")
+
+    # Simulate p2 moved to trash between the API's permission check and merge_papers/_lock_pair.
+    real_merge = duplicates.merge_papers
+
+    async def trash_then_merge(*args, **kwargs):
+        async with get_sessionmaker()() as other_db:
+            await other_db.execute(update(Paper).where(Paper.id == p2).values(deleted_at=datetime.now(UTC)))
+            await other_db.commit()
+        return await real_merge(*args, **kwargs)
+
+    monkeypatch.setattr(duplicates, "merge_papers", trash_then_merge)
+    r = await a.post(f"{API}/papers/merge", json={"primary_id": str(p1), "duplicate_id": str(p2)})
+    assert r.status_code == 404
+    async with get_sessionmaker()() as db:
+        assert await db.get(Paper, p1) is not None
+        assert (await db.get(Paper, p2)).deleted_at is not None
+
+    # Direct service check when primary is trashed (and duplicate is active).
+    async with get_sessionmaker()() as db:
+        await db.execute(update(Paper).where(Paper.id == p2).values(deleted_at=None))
+        await db.execute(update(Paper).where(Paper.id == p1).values(deleted_at=datetime.now(UTC)))
+        await db.commit()
+    async with get_sessionmaker()() as db:
+        with pytest.raises(IngestError) as exc_info:
+            await real_merge(db, primary_id=p1, duplicate_id=p2, discard_duplicate_pdf=False, user_id=user.id)
+        assert exc_info.value.status_code == 404

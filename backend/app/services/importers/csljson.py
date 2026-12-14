@@ -75,18 +75,23 @@ def parse(text: str) -> ParseResult:
             result.problems.append(ParseProblem(f"item {i}", "not a JSON object"))
             continue
         doi, arxiv = extract_ids(_text(raw.get("DOI")), _text(raw.get("URL")), _text(raw.get("note")))
+        csl_type = _text(raw.get("type"))
+        venue = _text(raw.get("container-title")) or _text(raw.get("event-title")) or None
+        if not venue and csl_type.lower() == "thesis":
+            venue = _text(raw.get("publisher")) or None
         item = make_item(
             ref=clean(_text(raw.get("title")))[:60] or f"item {i}",
             title=_text(raw.get("title")),
             authors=_authors(raw.get("author")) or _authors(raw.get("editor")),
             year=_year(raw),
-            venue=_text(raw.get("container-title")) or _text(raw.get("event-title")) or None,
+            venue=venue,
             doi=doi,
             arxiv_id=arxiv,
             abstract=_text(raw.get("abstract")),
             citekey=_text(raw.get("citation-key")) or _text(raw.get("id")),
             tags=split_keywords(_text(raw.get("keyword"))),
-            item_type=_text(raw.get("type")),
+            item_type=csl_type,
+            item_type_hint=_text(raw.get("genre")) or None,
         )
         if isinstance(item, ParseProblem):
             result.problems.append(item)

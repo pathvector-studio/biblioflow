@@ -34,6 +34,7 @@ from app.schemas.metadata import PaperMetadata
 from app.schemas.paper import MAX_TAGS
 from app.services import ingest
 from app.services.importers import ImportItem, ParseResult
+from app.services.metadata.item_types import normalize_item_type
 
 logger = logging.getLogger("biblioflow.import")
 
@@ -87,7 +88,8 @@ def to_metadata(item: ImportItem) -> PaperMetadata:
         ident, kind = internal_identifier(item), IdentifierType.internal
     return PaperMetadata(
         identifier=ident, identifier_type=kind, doi=item.doi, arxiv_id=item.arxiv_id, title=item.title,
-        authors=item.authors, year=item.year, venue=item.venue, abstract=item.abstract, source="manual",
+        authors=item.authors, year=item.year, venue=item.venue, abstract=item.abstract,
+        item_type=normalize_item_type(item.item_type, hint=item.item_type_hint), source="manual",
     )
 
 

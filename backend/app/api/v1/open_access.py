@@ -20,7 +20,7 @@ from app.core.ratelimit import enforce_rate_limit
 from app.core.redis import get_redis
 from app.core.security import SCOPE_READ_PAPERS, SCOPE_WRITE_PAPERS
 from app.db.session import get_db
-from app.models.workspace import Workspace, WorkspaceRole
+from app.models.workspace import WorkspaceRole
 from app.schemas.open_access import OpenAccessResult, OpenAccessStatus
 from app.services import open_access
 from app.services.metadata import get_resolver
@@ -65,17 +65,21 @@ async def fetch_open_access_pdf(
     paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.editor)
     if paper.has_pdf:
         raise HTTPException(status_code=409, detail="Paper already has a PDF")
-    if not (paper.doi or "").strip():
+    doi = (paper.doi or "").strip()
+    if not doi:
         raise HTTPException(status_code=422, detail="Paper has no DOI")
+    workspace_id = paper.workspace_id
+    user_id = principal.user.id
     await _rate_limit(principal, "papers_open_access", USER_RATE_LIMIT)
     await enforce_rate_limit(get_redis(), "unpaywall", ("instance",), INSTANCE_RATE_LIMIT)
-    workspace = await db.get(Workspace, paper.workspace_id)
-    assert workspace is not None
+    # Release the read transaction and DB connection before Unpaywall/PDF network I/O (up to 120s).
+    await db.rollback()
     result, updated = await open_access.fetch_for_paper(
         db,
-        paper=paper,
-        workspace=workspace,
-        user_id=principal.user.id,
+        paper_id=paper_id,
+        doi=doi,
+        workspace_id=workspace_id,
+        user_id=user_id,
         resolver=resolver,
         settings=settings,
         lookup_client_factory=_lookup_client_factory,
