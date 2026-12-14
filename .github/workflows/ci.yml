@@ -298,9 +298,8 @@ jobs:
         run: |
           export BACKUP_DIR="$RUNNER_TEMP/backups"
           scripts/backup.sh
-          snap="$(ls -1d "$BACKUP_DIR"/2*Z | tail -n 1)"
+          snap="$(ls -1d "$BACKUP_DIR"/2*Z* | LC_ALL=C sort | tail -n 1)"
           scripts/restore.sh --check "$snap"
-          sleep 1
           scripts/restore.sh --yes "$snap"
           docker compose up -d --wait --wait-timeout 120
           curl -fsS http://127.0.0.1:3000/api/v1/readyz

@@ -1,4 +1,5 @@
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -20,6 +21,7 @@ from app.services.ingest import IngestError
 JSON_BODY_LIMIT = 4 * 1024 * 1024
 IMPORT_BODY_LIMIT = 5 * 1024 * 1024  # 4 MiB file + multipart envelope; same value in deploy/Caddyfile
 UPLOAD_PATH = "/api/v1/papers/upload"
+EPUB_UPLOAD_RE = re.compile(r"^/api/v1/papers/[0-9a-fA-F-]{36}/epubs$")
 IMPORT_PATHS = ("/api/v1/imports", "/api/v1/imports/preview")  # bibliography file, see api/v1/imports.py
 
 
@@ -49,6 +51,7 @@ def create_app() -> FastAPI:
         BodySizeLimitMiddleware,
         max_bytes=min(JSON_BODY_LIMIT, settings.max_upload_bytes),
         path_limits={UPLOAD_PATH: settings.max_upload_bytes, **dict.fromkeys(IMPORT_PATHS, IMPORT_BODY_LIMIT)},
+        pattern_limits=[(EPUB_UPLOAD_RE, settings.max_upload_bytes)],
     )
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(

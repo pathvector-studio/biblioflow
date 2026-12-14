@@ -133,6 +133,17 @@ export interface WebSnapshot {
   captured_at: string;
 }
 
+export interface EpubAttachment {
+  id: string;
+  filename: string;
+  title: string | null;
+  authors: string[];
+  isbn: string | null;
+  size: number;
+  sha256: string;
+  uploaded_at: string;
+}
+
 export interface RetractionCheckResult {
   outcome: "checked" | "not_found" | "failed";
   status: RetractionStatus | null;
