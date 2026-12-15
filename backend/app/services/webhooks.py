@@ -76,6 +76,10 @@ MAX_ATTEMPTS = 5  # per event; delays 10 s, 40 s, 160 s, 640 s
 AUTO_DISABLE_AFTER = 10  # failed deliveries in a row (after their retries) turn the webhook off
 DELIVERIES_KEPT = 50  # per webhook
 REQUEST_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+# Wall-clock bound of one attempt (DNS, every address's connect, TLS, a receiver trickling its response). Shorter
+# than the Arq job timeout (tasks.WEBHOOK_DELIVERY_TIMEOUT): if Arq killed the job instead, the attempt would be
+# neither recorded nor retried nor counted towards the automatic stop.
+ATTEMPT_DEADLINE = 20.0
 EMIT_TIMEOUT = 2.0  # seconds emit() may take before it gives up (the caller's request must not wait longer)
 RESOLVE_TIMEOUT = 3.0
 RETRY_STATUSES = frozenset({408, 425, 429})
@@ -185,7 +189,17 @@ async def check_destination(url: str, policy: AddressPolicy) -> httpx.URL:
         if not addrs:
             raise BlockedDestination("the host name does not resolve")
     for a in addrs:
-        policy.check(a, host)
+        try:
+            policy.check(a, host)
+        except BlockedDestination:
+            if literal is not None:
+                raise
+            # Do not echo the resolved address: any user owns a personal workspace, and the message would map
+            # internal names (compose services, LAN hosts) to their addresses.
+            raise BlockedDestination(
+                "the host name resolves to an address that is not allowed "
+                "(an admin can allow private ones with WEBHOOK_ALLOWED_PRIVATE_HOSTS)"
+            ) from None
     return u
 
 
@@ -357,7 +371,7 @@ async def deliver(
     token = _delivering.set(True)
     try:
         validate_webhook_url(url, policy)
-        async with client_factory(policy) as client:
+        async with asyncio.timeout(ATTEMPT_DEADLINE), client_factory(policy) as client:
             request = client.build_request("POST", url, content=body, headers=headers)
             response = await client.send(request, stream=True, follow_redirects=False)
             status = response.status_code
@@ -365,7 +379,8 @@ async def deliver(
         outcome = "success" if 200 <= status < 300 else "http_error"
     except BlockedDestination:
         outcome = "blocked"
-    except httpx.TimeoutException:
+    except (httpx.TimeoutException, TimeoutError):
+        status = None  # the deadline may hit after the status line, while the client closes
         outcome = "timeout"
     except (httpx.HTTPError, OSError):
         outcome = "network_error"
