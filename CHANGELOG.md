@@ -24,6 +24,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Workspace RSS / Atom feeds: `GET /api/v1/workspaces/{id}/feed` (`format=atom|rss`, `limit=1..100`) returns recently added non-trashed papers in the workspace using the existing session cookie or `read:papers` PAT (`Authorization: Bearer`, never in URL query parameters), with a link in the library toolbar.
 - Plugin system design (`specs/plugin-system.md`, design only, no behaviour change yet): extensions run outside BiblioFlow, starting with signed workspace webhooks that carry only IDs, and adding metadata sources later as isolated containers; open questions are listed for the maintainer.
 - A checklist of what remains for 1.0 (`specs/v1-remaining.md`, documentation only): proven daily use, a real restore and outside users (criterion 5), and the Chrome Web Store, Firefox Add-ons and PyPI releases (criterion 6), with what the maintainer must do and what can be prepared in the repository.
+- Production restore runbook (`specs/prod-restore-runbook.md`, documentation only): step-by-step procedure for v1.0 criterion 5-2 (`backup.sh` -> `restore.sh --check` -> `restore.sh --yes`), expected downtime, post-restore verification checklist, rollback steps aligned with `RELEASING.md`, and a privacy-safe record template.
 - New `SUPPORT.md`: community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
 ### Changed
