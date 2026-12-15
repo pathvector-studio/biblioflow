@@ -69,6 +69,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - `-rc.N` の版で `scripts/check-extension.mjs`・`ci.yml` と `extension/build.mjs` の zip ファイル名がずれないよう、zip 名の版表記を `readVersion()` 側に揃える。
 - [ ] R8: **`web-ext lint` による AMO 事前検証**:
   - Firefox 向けビルド（`extension/dist/firefox` または zip）に対して `web-ext lint` がエラー 0・警告 0（`data_collection_permissions` 通知の解消を含む）で通ることを確認する。CI に入れる場合は `extension/` に依存を足さず、手順または専用ステップとして扱う。
+  - 2026-12-15 の結果: `node extension/build.mjs` の後、`npx -y web-ext@10.10.0 lint --source-dir extension/dist/firefox`（Node 24.19.0、`extension/` に依存は足さない一時実行）で**エラー 0・通知 0・警告 2**。宣言前の通知（`data_collection_permissions` 未宣言）は消えた。残る警告は `KEY_FIREFOX_UNSUPPORTED_BY_MIN_VERSION`（Firefox 140 から対応のキーに対して `strict_min_version` が 128）と `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`（Firefox for Android は 142 から）の 2 件で、拡張のコードの問題ではなく「承認時に決めること」3 の `strict_min_version` の選択による。案 A（128 のまま）なら警告 2 が残り、128〜139 では未知のキーとして無視される。警告 0 にするには案 B（140.0 以上。Android も含めて 0 にするなら 142.0）が要る。判断が出るまで R8 は未完了のままにする。
 - [x] R9: **ストア提出用の掲載文面・プライバシー説明・審査メモの整備（`extension/store/`）**:
   - リポジトリ内の `extension/store/`（zip には含めない、`check-extension.mjs` で除外を担保）に以下を置く:
     - `listing-en.md` / `listing-ja.md`: 拡張名、短い説明（CWS 132 文字以内）、詳細説明、カテゴリ案、サポート URL・ホームページ URL。
