@@ -1,6 +1,6 @@
 # ロードマップ
 
-> 最終更新: 2026-12-15（トラック D はプラグインの仕組みを除いて完了）。順番と範囲はユーザーと合意済み。各項目は着手時に `specs/<name>.md` で要件を書いて承認をもらう。
+> 最終更新: 2026-12-15 午後（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで完了。段階 2 以降は別 spec で承認制）。順番と範囲はユーザーと合意済み。各項目は着手時に `specs/<name>.md` で要件を書いて承認をもらう。
 
 ## 目標
 1. **AI 連携は MCP と API の両方**: MCP サーバー（Claude Code などのクライアント側 LLM が推論する。API キー不要）と、アプリ内で LLM を呼ぶチャット（LiteLLM で多プロバイダー）。MCP が先。
@@ -13,7 +13,7 @@
 | A. Phase 3（AI） | `specs/phase3.md`。3c MCP（キーワード検索）→ 3a embedding（bge-m3 既定）+ 3b ハイブリッド検索 → 3d アプリ内チャット・矩形選択の Vision 解説 → Phase 4b の画面 | ✅ 完了（2026-11-08） |
 | B. ブラウザ拡張 | 出版社のページから 1 クリックで保存。ページの DOI / arXiv / PII（`citation_*` メタタグ等）を拾って既存の API（PAT + Access のサービストークン）に送る。PDF はブラウザのセッションで取得して upload に送る。ブラウザが開いている PDF をそのまま送る経路も作る | ✅ 実装済み（2026-11-08、#42。`specs/browser-extension.md`。Firefox と実際の出版社のサイトは未確認） |
 | C. エクスポート・インポート | BibTeX / RIS / CSL JSON の一括出力（コレクション・タグ・検索結果単位）と、自動更新される出力ファイル（Better BibTeX 相当）。Zotero（RDF / SQLite + storage）・Mendeley・BibTeX / RIS からの移行（添付 PDF・タグ・コレクション・ノートを含む） | ✅ 完了（2026-11-09、#41・#43〜#45。`specs/export-import.md`。Zotero の SQLite は読まない） |
-| D. 残りの機能差 | 下の表の「中」「低」を順に | ✅ プラグインの仕組みを除いて完了（2026-12-15、#74・#135〜#154。項目ごとの PR は下の表） |
+| D. 残りの機能差 | 下の表の「中」「低」を順に | ✅ 完了（2026-12-15、#74・#135〜#154・#169。プラグインの仕組みは段階 0・1 の送信 webhook MVP まで完了、段階 2 以降は別 spec 承認制） |
 
 ## Zotero との機能差
 BiblioFlow にすでにあるもの: Web だけで完結、ファイル名の規則、コレクション（入れ子）、タグ、読書状態、ノート、ハイライトと矩形の注釈、共有ワークスペース、PAT と API、Watch Folder、論文ごとの BibTeX、Cloudflare Access 前提の公開。
@@ -30,4 +30,4 @@ BiblioFlow にすでにあるもの: Web だけで完結、ファイル名の規
 | 中 | オープンアクセスの PDF の自動取得（Unpaywall）（実装済み #137、既定オフ、`specs/oa-pdf-fetch.md`） | D |
 | 中 | ゴミ箱と復元、保存した検索、関連文献のリンク（すべて実装済み: ゴミ箱 #139 `specs/trash-restore.md`、保存した検索 #141 `specs/saved-searches.md`、関連文献 #145 `specs/related-papers.md`） | D |
 | 中 | 注釈の種類（手書き・下線。下線は実装済み #142 `specs/annotation-underline.md`、手書きも実装済み #154 `specs/handwriting-annotation.md`）、注釈をノートへ書き出す（実装済み #138、`specs/annotation-export.md`） | D |
-| 低 | モバイル対応、RSS フィード、撤回論文の警告、プラグインの仕組み（モバイル #146 `specs/mobile-responsive.md`、RSS #147 `specs/rss-feed.md`、撤回の警告 #143 `specs/retraction-warning.md` は実装済み。プラグインの仕組みは設計 spec のみ（#156 `specs/plugin-system.md`）で実装は未着手） | D |
+| 低 | モバイル対応、RSS フィード、撤回論文の警告、プラグインの仕組み（モバイル #146 `specs/mobile-responsive.md`、RSS #147 `specs/rss-feed.md`、撤回の警告 #143 `specs/retraction-warning.md` は実装済み。プラグインの仕組みは設計 spec #156 `specs/plugin-system.md` と段階 0・1 の送信 webhook MVP #169 まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決） | D |

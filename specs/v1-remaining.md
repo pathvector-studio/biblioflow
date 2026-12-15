@@ -1,22 +1,23 @@
 # v1.0 の残り: 基準 5（本番での常用）と基準 6（クライアントの配布）のチェックリスト
 
-> 作成: 2026-12-15。参照のみで作った一覧で、ここに書いた作業はまだ何もしていない。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。
+> 作成: 2026-12-15（最終同期: 2026-12-15 午後、`main` = `bef68e3`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-2 手順書（#167）・6-1 公開前点検（#166）・6-3 R8 検証（#163）・`dist-clients` 同期（#164）はマージ済み、6-2 R10 スクリーンショット（#168）。本番復元の実施・PyPI 公開・ストア申請・リリースはいずれも未実施。
 
 担当の区別:
 - **かおる必須**: 保守者のアカウント・本番データ・公開の判断が要るもの。エージェントは実施しない（`AGENTS.md` 6.2「体制」: タグ・リリース・デプロイ・秘密・外部への送信は毎回承認）。
 - **うみ・エージェントで準備可**: リポジトリ内の作業（文書・CI・テスト・検証の手順）で、公開や外部アカウントを伴わないもの。PR までで、公開系のマージ判断は従来どおり。
 
-## 裏取りした現状（2026-12-15、`main` = `c96992b`）
+## 裏取りした現状（2026-12-15 午後、`main` = `bef68e3`）
 - `RELEASING.md`: 基準 5・6 とも Status は「Not yet」。基準 5 の確認方法は「`STATUS.md` に記録、復元は本番データで `scripts/restore.sh --yes`」、基準 6 は「ストアと PyPI のページ」。
-- `STATUS.md`（最終更新 2026-12-12）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
-- `LOOP.md`: `dist-clients` は状態 `spec` のまま。基準 5 は「ユーザーの運用（ループの対象外）」。
-- `specs/dist-clients.md`: 見出しは「ドラフト（承認待ち）」のままだが、準備の PR #134（`43f13e6`）がマージ済み。実ファイルで以下を確認した:
-  - `mcp/LICENSE`、`mcp/pyproject.toml` の `license-files`・`authors`・`classifiers`・`[project.urls]`・sdist の対象、`mcp/README.md`（73 行、PyPI 向け）、`scripts/check-mcp-dist.py`、`ci.yml` の sdist / wheel のビルドと隔離環境での起動確認（R1〜R4）
-  - `.github/workflows/publish-mcp.yml`（`workflow_dispatch` のみ、`vX.Y.Z` 以外は拒否。spec の R5 のチェックは未だが、ファイルはある）
+- `STATUS.md`（最終更新 2026-12-15）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
+- `LOOP.md`: `dist-clients` は状態 `waiting`（#155 で同期済み）。基準 5 は「ユーザーの運用（ループの対象外）」。
+- `specs/dist-clients.md`: #164 で「一部実装済み・承認待ち」に同期済み。準備の PR #134（`43f13e6`）に加え、#163・#164・#166 がマージ済み。実ファイルで以下を確認した:
+  - `mcp/LICENSE`、`mcp/pyproject.toml` の `license-files`・`authors`・`classifiers`・`[project.urls]`・sdist の対象、`mcp/README.md`（PyPI 公開前のため #164 で `git+` 導入コマンドに統一）、`scripts/check-mcp-dist.py`、`ci.yml` の sdist / wheel のビルドと隔離環境での起動確認（R1〜R4）、2026-12-15 の公開前点検記録（#166）
+  - `.github/workflows/publish-mcp.yml`（`workflow_dispatch` のみ、`vX.Y.Z` 以外は拒否。spec の R5 の承認と PyPI / GitHub Environment `pypi` の設定は未）
   - `extension/icons/icon-{16,48,96,128}.png`、`manifest.mjs` の `icons`・`homepage_url`・Firefox の `data_collection_permissions: { required: ["none"] }`（`strict_min_version` は `128.0`）（R7）
-  - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/` は**ない**（R10 未）
-- `specs/browser-extension.md` の最後の記録（2026-11-10）: `web-ext lint` はエラー 0・通知 1（`data_collection_permissions`）。宣言を足した後の `web-ext lint` の結果は記録がない（R8 未）。Firefox での実動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未）。
-- `README.md:382` の MCP の導入は `uvx --from "git+…#subdirectory=mcp"`（R6 未。PyPI 公開後に更新する）。一方 `mcp/README.md` は `uvx biblioflow-mcp` を「recommended」としており、PyPI 公開前の今はこのコマンドが動かない（後述のリスク）。
+  - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/`（R10）は #168 でマージ済み
+- `specs/prod-restore-runbook.md`（#167）: 基準 5-2 の本番復元手順書を追加済み。本番データでの `restore.sh --yes` は未実施。
+- Firefox `web-ext lint`（#163、`specs/dist-clients.md` R8）: `data_collection_permissions` 宣言後にエラー 0・通知 0・警告 2（`strict_min_version` 128 によるもの）を記録済み。Firefox での実動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未）。
+- `README.md`・`mcp/README.md` の MCP 導入はどちらも `git+` 形式（#164 で統一済み。PyPI 公開後に R6 で `uvx biblioflow-mcp` へ切替）。
 
 ---
 
@@ -35,14 +36,14 @@
 - **次の一手**: かおるが起点の日付を決め、`STATUS.md` に「基準 5 の常用: 開始 YYYY-MM-DD」の 1 行を足す（親セッション経由）。
 
 ### 5-2. 実際のバックアップからの復元（本番データで `scripts/restore.sh --yes`）
-- **現状**: `scripts/backup.sh`・`scripts/restore.sh`（`--check` / `--yes`）はある。CI の compose ジョブと `upgrade` ジョブ（#136）が往復と `restore.sh --check` を検査している。本番データでの `--yes` の実施記録はない。
+- **現状**: `scripts/backup.sh`・`scripts/restore.sh`（`--check` / `--yes`）と、本番復元手順書 `specs/prod-restore-runbook.md`（#167）を用意済み。CI の compose ジョブと `upgrade` ジョブ（#136）が往復と `restore.sh --check` を検査している。本番データでの `--yes` の実施記録はない。
 - **未充足**: 本番データで 1 回、実際に `restore.sh --yes` で置き換え、復元後に件数・PDF・ログインが元どおりであることの確認と記録。
 - **かおる必須**:
   - 実施の日時を決める（`--yes` は API / worker を止めるので、短い停止がある）。
   - 本番の clone で `scripts/backup.sh` → `scripts/restore.sh --check <backup>` → `scripts/restore.sh --yes <backup>` を実行する（`--yes` は直前に自動でもう 1 つバックアップを取る）。
   - 復元後に、ブラウザでのログイン・PAT での `/api/v1/papers/light`・PDF の表示・キーワード検索を確かめる。
 - **うみ・エージェントで準備可**:
-  - 本番での手順書（実行前の確認、止まる時間の目安、確かめる項目、失敗したときの戻し方＝`--yes` が直前に取ったバックアップから戻す）を、ホスト名やパスを書かずに用意する（`RELEASING.md` の Rolling back と矛盾させない）。
+  - （用意済み #167）本番での手順書（`specs/prod-restore-runbook.md`、ホスト名やパスを書かず `RELEASING.md` の Rolling back と整合）。
   - 開発環境か `BF_INSTANCE` を分けた一時インスタンスで、同じ手順を事前に通しておく（本番には触れない）。
 - **次の一手**: 手順書は用意済み（`specs/prod-restore-runbook.md`）。かおるが本番での実施日を決め、手順書に沿って実施・記録する（必要なら一時インスタンスで事前リハーサルを行う）。
 
@@ -64,15 +65,15 @@
 ## 基準 6: Installable clients
 
 ### 6-0. `specs/dist-clients.md` の承認と状態の整理（前提）
-- **現状**: spec は「ドラフト（承認待ち）」の表記のまま、準備の実装（#134）はマージ済み。`LOOP.md` の `dist-clients` は `spec` のまま。「承認時に決めること」1〜5 は未決定（ただし #134 で `publish-mcp.yml` は `workflow_dispatch` のみ＝案 B 相当、`strict_min_version` は `128.0`＝案 A 相当で実装されている）。
+- **現状**: #164 で `specs/dist-clients.md` を「一部実装済み・承認待ち」に、#155 で `LOOP.md` の `dist-clients` を `waiting` に同期済み。準備の実装（#134）はマージ済みだが、「承認時に決めること」1〜5 は未決定（#134 で `publish-mcp.yml` は `workflow_dispatch` のみ＝案 B 相当、`strict_min_version` は `128.0`＝案 A 相当で配置されている）。
 - **かおる必須**: 承認時に決めること 1〜5（PyPI のトリガー、プライバシーポリシーの公開 URL、Firefox の最小版、アイコンのデザイン、審査用のデモ環境）を決める。特に 2（プライバシーポリシーの URL）は CWS・AMO の両方の提出に要る。
-- **うみ・エージェントで準備可**: 決定を受けて、spec の見出し・チェックと `LOOP.md` の状態を実態に合わせる PR（この PR では既存ファイルを書き換えない）。
+- **うみ・エージェントで準備可**: 決定を受けて、`specs/dist-clients.md` と `LOOP.md` のチェック・状態を確定させる PR。
 - **次の一手**: かおるが 5 項目を決める。
 
 ### 6-1. PyPI（`biblioflow-mcp`）
-- **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md` の導入はまだ `git+`。
-  - 2026-12-15 の公開前点検: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
-  - 中身とワークフロー確認: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
+- **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md`・`mcp/README.md` の導入はまだ `git+`（#164 で統一）。
+  - 2026-12-15 の公開前点検（#166）: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
+  - 中身とワークフロー確認（#166）: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
@@ -81,33 +82,33 @@
   - 公開する版の決定（今の最新タグか、次のリリースか）と、`publish-mcp.yml` の起動・承認。
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。
 - **うみ・エージェントで準備可**:
-  - 公開前の点検: `cd mcp && uv build` と `scripts/check-mcp-dist.py` をローカルで通し、sdist / wheel の中身（秘密・個人情報・不要なファイルがないこと）を確認する。
+  - （点検済み #166）公開前の点検: `uv build --directory mcp` と `scripts/check-mcp-dist.py` をローカルで通し、sdist / wheel の中身（秘密・個人情報・不要ファイルがないこと）と `publish-mcp.yml` を確認済み。
   - `publish-mcp.yml` が `zizmor` を通っていることの再確認。
-  - 公開後の R6: `README.md` の MCP の導入を `uvx biblioflow-mcp` に変え、`git+` を「未リリースの main を試す」として残す PR。`RELEASING.md` に PyPI 公開の手順と基準 6 の状態を足す PR（公開の後で）。
+  - 公開後の R6: `README.md`・`mcp/README.md` の MCP 導入を `uvx biblioflow-mcp` に変え、`git+` を「未リリースの main を試す」として残す PR。`RELEASING.md` に PyPI 公開の手順と基準 6 の状態を足す PR（公開の後で）。
 - **次の一手**: かおるが PyPI のアカウントと Pending Publisher を用意する。
 
 ### 6-2. Chrome Web Store（BiblioFlow Clipper）
-- **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。スクリーンショットとプロモ画像（R10）はない。ストアのアカウント・提出はしていない。
-- **未充足**: R10（`1280×800` のスクリーンショット 2〜3 枚、`440×280` の小プロモタイル）、プライバシーポリシーの公開 URL、デベロッパー登録、提出と審査の通過。
+- **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。R10 のスクリーンショット（`1280×800` PNG 3 枚）と小プロモタイル（`440×280` PNG）は #168 でマージ済み。ストアのアカウント・提出はしていない。
+- **未充足**: プライバシーポリシーの公開 URL、デベロッパー登録、提出と審査の通過。
 - **かおる必須**:
   - Chrome Web Store のデベロッパー登録（初回の登録料・本人確認・EU DSA の Trader 区分の選択）。
   - プライバシーポリシーの公開先の決定と公開（biblioflow-web に置く場合、そのマージは本番公開なので毎回承認）。
   - zip のアップロード、掲載文面・権限の理由・プライバシーの入力、提出、差し戻しへの対応。
   - 掲載文面の最終確認（`extension/store/` の文案は下書き。公開してよい文面かはかおるが決める）。
 - **うみ・エージェントで準備可**:
-  - R10 のスクリーンショット: `BF_INSTANCE` を分けた一時インスタンス（偽データ・オープンアクセス論文）で撮り、`scripts/check-private-info.py` と目視で個人の URL・IP・メール・トークンの写り込みがないことを確かめて PR にする。
+  - （#168 でマージ済み）R10 のスクリーンショットと小プロモタイル: `BF_INSTANCE` を分けた一時インスタンス（偽データ・オープンアクセス論文）で撮影し、`extension/store/screenshots/` に配置済み。
   - 提出用 zip の作成（`node extension/build.mjs`）と `node scripts/check-extension.mjs`・`node --test 'extension/test/*.test.js'` の確認。
-- **次の一手**: うみ・エージェントが R10 のスクリーンショットを用意する（かおるの決定 6-0 の 4・5 とは独立に進められる）。
+- **次の一手**: かおるによる 6-0 の決定（特にプライバシーポリシーの公開 URL）・デベロッパー登録・掲載文面の最終確認。
 
 ### 6-3. Firefox Add-ons（AMO）
-- **現状**: `data_collection_permissions` の宣言は入った。宣言後の `web-ext lint`（2026-12-15、web-ext 10.10.0）はエラー 0・警告 2。警告はどちらも `strict_min_version` 128 がこのキーに対応する版（Firefox 140、Android 142）より古いというもの（詳細は `specs/dist-clients.md` の R8）。Firefox 実機での動作（R11）は未記録。
+- **現状**: `data_collection_permissions` の宣言は入った。宣言後の `web-ext lint`（2026-12-15、web-ext 10.10.0、#163）はエラー 0・警告 2。警告はどちらも `strict_min_version` 128 がこのキーに対応する版（Firefox 140、Android 142）より古いというもの（詳細は `specs/dist-clients.md` の R8）。Firefox 実機での動作（R11）は未記録。
 - **未充足**: R8（エラー 0・警告 0）、R11（Firefox でのホスト権限のダイアログ、OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）、AMO のアカウントと提出・審査の通過。
 - **かおる必須**:
   - AMO のデベロッパーアカウントの作成。
   - zip のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、提出、差し戻しへの対応。
   - R11 のうち実際の Firefox で権限のダイアログを見る確認（自動操作では実際のダイアログを確かめられないため、かおるの操作が要る可能性が高い）。
 - **うみ・エージェントで準備可**:
-  - R8: Firefox 用のビルドに `web-ext lint` をかけて結果を記録する（`extension/` に依存を足さない。CI に入れるなら依存なしで済む形か、手順として残すかを先に提案する）。
+  - （実施・記録済み #163）R8: Firefox 用のビルドに `web-ext lint` をかけて結果を `specs/dist-clients.md` に記録済み（`extension/` に依存は足していない）。
   - R11 の事前確認のうち自動化できる部分（一時インスタンスと Firefox の自動操作で、接続テストと OA 論文の保存）と、確認の手順書。
 - **次の一手**: かおるが `strict_min_version`（`specs/dist-clients.md` の「承認時に決めること」3）を決める。140.0 以上（Android も含めるなら 142.0）にすれば R8 の警告 0 を確認できる。128 のままなら警告 2 を許容して R8 の基準を直す。
 
@@ -115,14 +116,14 @@
 
 ## 順番の提案
 1. かおる: 6-0 の 5 項目の決定、5-1 の起点の日付、5-3 の「利用者」の定義（どれも判断だけで、すぐ決められる）。
-2. うみ・エージェント（並行）: 6-3 の R8、6-2 の R10、5-2 の手順書、6-1 の公開前の点検。
+2. うみ・エージェント（並行）: 6-3 の R8（#163 済み）、5-2 の手順書（#167 済み）、6-1 の公開前点検（#166 済み）、6-2 の R10（#168 済み）。残る準備は 5-2 の一時インスタンス事前リハーサルや 6-3 の R11 自動化可能部分など。
 3. かおる: PyPI の Pending Publisher → 公開。続けて CWS・AMO の登録と提出（審査に日数がかかるので早めに）。
 4. かおる: 5-2 の本番での復元（常用期間の中で 1 回）。
 5. 4 週間の経過と外部利用者 3 人がそろったら、`RELEASING.md` の基準 5・6 の Status を更新する PR → 1.0.0 のリリース PR。
 
 ## リスク・注意
-- `mcp/README.md` は PyPI 公開前から `uvx biblioflow-mcp` を推奨しているため、今リポジトリから読んだ人はそのコマンドで失敗する。また PyPI 公開まで `biblioflow-mcp` の名前を第三者に取られる可能性がある（名前の確保はかおるの判断）。
-- `specs/dist-clients.md` と `LOOP.md` の状態の表記が実態（#134 マージ済み）より古い。ループが `dist-clients` を `spec` とみなして重ねて spec を書かないよう、6-0 で整理する。
+- `mcp/README.md` の導入コマンドは #164 で `git+` 形式に統一済みだが、PyPI 公開まで `biblioflow-mcp` の名前を第三者に取られる可能性がある（名前の確保はかおるの判断）。
+- `specs/dist-clients.md` と `LOOP.md` の状態の表記は #155・#164 で実態に同期済み。6-0 の 5 項目の決定後に最終確定する。
 - 本番での `restore.sh --yes` は停止を伴う。マイグレーションをまたぐ版のバックアップを戻すときは `RELEASING.md` の Rolling back の順（先に版を戻す）に従う。
 - ストアの審査は差し戻しがありうる（広い `optional_host_permissions`、審査担当者がサーバーを持たないこと）。対策は `specs/dist-clients.md` の「審査リスクと対策」。
 - 外部利用者の記録に個人情報を書かない（`scripts/check-private-info.py` の対象）。
