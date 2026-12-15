@@ -1,3 +1,45 @@
+export const WEBHOOK_EVENT_TYPES = [
+  "paper.created",
+  "paper.pdf_attached",
+  "paper.indexed",
+  "paper.trashed",
+  "paper.restored",
+  "paper.deleted",
+  "import_job.finished",
+] as const;
+export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
+
+export interface Webhook {
+  id: string;
+  workspace_id: string;
+  url_display: string;
+  description: string;
+  events: string[];
+  enabled: boolean;
+  disabled_reason: "failures" | null;
+  consecutive_failures: number;
+  last_delivery_at: string | null;
+  last_delivery_ok: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebhookWithSecret extends Webhook {
+  secret: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  event_id: string;
+  event_type: string;
+  attempt: number;
+  host: string;
+  status_code: number | null;
+  outcome: "success" | "http_error" | "timeout" | "network_error" | "blocked";
+  duration_ms: number;
+  created_at: string;
+}
+
 export type PaperStatus = "unread" | "reading" | "read" | "wishlist";
 export const PAPER_STATUSES: PaperStatus[] = ["unread", "reading", "read", "wishlist"];
 

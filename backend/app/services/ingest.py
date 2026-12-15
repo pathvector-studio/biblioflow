@@ -24,6 +24,7 @@ from app.models.tag import Tag, paper_tags
 from app.models.workspace import Workspace
 from app.schemas.metadata import Author, MetadataResolver, PaperMetadata, UpstreamError
 from app.schemas.paper import MAX_TAG_LEN, MAX_TAGS
+from app.services import webhooks
 from app.services.metadata import identifiers
 from app.services.metadata.bibtex import citekey_base, make_bibtex
 from app.services.metadata.item_types import item_type_from_bibtex
@@ -437,6 +438,7 @@ async def ingest_pdf(
             await db.rollback()
             raise _conflict_from(exc) from None
         paper = existing or new_paper
+        event = "paper.pdf_attached" if existing is not None else "paper.created"
     except BaseException:
         discard(staged)
         if placed_relative is not None:
@@ -447,6 +449,7 @@ async def ingest_pdf(
         except Exception:  # noqa: BLE001
             pass
         raise
+    await webhooks.emit(paper.workspace_id, event, [paper.id], pool=redis_pool_for_enqueue)
     await queue.enqueue_process_paper(paper.id, redis_pool_for_enqueue)
     return paper
 
@@ -494,6 +497,7 @@ async def create_metadata_only(
         await db.rollback()
         raise _conflict_from(exc) from None
     assert created is not None
+    await webhooks.emit(workspace_id, "paper.created", [created.id])
     return created
 
 

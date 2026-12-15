@@ -25,6 +25,7 @@ from app.api.v1 import (
     snapshots,
     system,
     tokens,
+    webhooks,
     workspaces,
 )
 
@@ -33,6 +34,7 @@ api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(tokens.router)
 api_router.include_router(workspaces.router)
+api_router.include_router(webhooks.router)
 api_router.include_router(invitations.router)
 api_router.include_router(duplicates.router)  # before papers: /papers/duplicates vs /papers/{paper_id}
 api_router.include_router(open_access.router)  # before papers, like duplicates

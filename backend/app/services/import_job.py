@@ -26,7 +26,7 @@ from app.models.import_job import ACTIVE_STATUSES, ImportJob
 from app.models.paper import Paper
 from app.models.workspace import Workspace
 from app.schemas.metadata import MetadataResolver
-from app.services import import_apply
+from app.services import import_apply, webhooks
 from app.services.import_folder import UnsafePath, resolve_in_folder, workspace_folder
 from app.services.importers import ImportFormatError
 from app.services.importers.isolated import FOLDER_TIMEOUT_SECONDS, parse_file_isolated
@@ -191,6 +191,7 @@ async def run_import_job(
             await _touch(
                 jdb, job, status="failed", error=f"Import failed ({type(exc).__name__})", finished_at=datetime.now(UTC)
             )
+        await webhooks.emit(workspace_id, "import_job.finished", [job.id], pool=enqueue_pool, sessionmaker=sessionmaker)
         return job.status
 
 
@@ -233,6 +234,10 @@ async def _run(
         assert workspace is not None
         outcome = await import_apply.run_import(mdb, workspace=workspace, user_id=user_id, parsed=parsed, dry_run=False)
         await mdb.commit()
+    await webhooks.emit(
+        workspace_id, "paper.created", [r.paper_id for r in outcome.results if r.status == "new" and r.paper_id],
+        pool=enqueue_pool, sessionmaker=sessionmaker,
+    )
 
     with_pdfs = [r for r in outcome.results if r.paper_id is not None and r.attachments]
     for r in outcome.results:

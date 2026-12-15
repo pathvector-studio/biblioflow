@@ -21,7 +21,7 @@ from app.models.annotation import Annotation
 from app.models.paper import Paper
 from app.models.workspace import WorkspaceRole
 from app.schemas.duplicates import DuplicateGroup, DuplicateGroups, DuplicatePaper, MergeIn, MergeOut
-from app.services import duplicates
+from app.services import duplicates, webhooks
 from app.services.ingest import IngestError
 from app.services.storage.paths import PathTraversalError, resolve_in_library
 
@@ -100,6 +100,9 @@ async def merge_papers(
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Conflict") from None
+    await webhooks.emit(primary.workspace_id, "paper.deleted", [body.duplicate_id])
+    if result.pdf == "moved_from_duplicate":
+        await webhooks.emit(primary.workspace_id, "paper.pdf_attached", [primary.id])
     if result.orphaned_file:
         try:
             resolve_in_library(result.orphaned_file, get_settings().library_root).unlink(missing_ok=True)

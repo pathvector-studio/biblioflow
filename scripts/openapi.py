@@ -52,6 +52,8 @@ def build() -> dict[str, Any]:
 
     spec = create_app().openapi()  # independent of ENABLE_DOCS (which only decides whether it is served)
     spec["paths"] = {p: v for p, v in spec.get("paths", {}).items() if p == PREFIX or p.startswith(PREFIX + "/")}
+    # Outgoing webhook events (specs/plugin-system.md): kept so that `diff` covers their shape.
+    spec["webhooks"] = spec.get("webhooks") or {}
     return spec
 
 
@@ -221,6 +223,7 @@ class Differ:
     # -- operations ---------------------------------------------------------------------------------------------
 
     def run(self) -> Differ:
+        self._webhooks(self.old.get("webhooks") or {}, self.new.get("webhooks") or {})
         opaths, npaths = self.old.get("paths") or {}, self.new.get("paths") or {}
         for path in sorted(opaths.keys() | npaths.keys()):
             oops, nops = opaths.get(path) or {}, npaths.get(path) or {}
@@ -234,6 +237,33 @@ class Differ:
                 elif op is not None and np_ is not None:
                     self._operation(label, op, np_, oops.get("parameters") or [], nops.get("parameters") or [])
         return self
+
+    def _webhooks(self, old: dict[str, Any], new: dict[str, Any]) -> None:
+        """Outgoing events: BiblioFlow sends the body and the receiver reads it, so it is compared like a response
+        (removing an event type or a property, or widening a type, breaks receivers; adding either does not)."""
+        for name in sorted(old.keys() | new.keys()):
+            label = f"webhook {name}"
+            if name not in new:
+                self.breaking.append(f"{label}: event type removed")
+                continue
+            if name not in old:
+                self.compatible.append(f"{label}: event type added")
+                continue
+            for method in METHODS:
+                op, np_ = (old[name] or {}).get(method), (new[name] or {}).get(method)
+                if op is None or np_ is None:
+                    if op is not None:
+                        self.breaking.append(f"{label} ({method.upper()}): removed")
+                    continue
+                ob, _ = self._resolve(self.old, op.get("requestBody") or {})
+                nb, _ = self._resolve(self.new, np_.get("requestBody") or {})
+                ocontent, ncontent = ob.get("content") or {}, nb.get("content") or {}
+                for media in sorted(ocontent.keys() | ncontent.keys()):
+                    if media not in ncontent:
+                        self.breaking.append(f"{label} body ({media}): content type removed")
+                    elif media in ocontent:
+                        old_schema, new_schema = ocontent[media].get("schema", {}), ncontent[media].get("schema", {})
+                        self.schema(f"{label} body ({media})", old_schema, new_schema, "response")
 
     def _operation(self, label: str, op: dict[str, Any], np_: dict[str, Any], opar: list[Any], npar: list[Any]) -> None:
         self._parameters(label, opar + (op.get("parameters") or []), npar + (np_.get("parameters") or []))
