@@ -23,6 +23,11 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
+# Nothing at runtime installs packages (dependencies come from the uv .venv built above, which has no pip),
+# so drop the base image's pip: it only adds attack surface and its own CVEs to the image scan.
+RUN python -m pip uninstall -y pip \
+ && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12 \
+ && ! python -c "import pip" 2>/dev/null
 RUN groupadd --gid "${GID}" app \
  && useradd --uid "${UID}" --gid "${GID}" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app \
  && mkdir -p /data/library /data/watch /data/exports /data/import /models \
