@@ -24,6 +24,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Workspace RSS / Atom feeds: `GET /api/v1/workspaces/{id}/feed` (`format=atom|rss`, `limit=1..100`) returns recently added non-trashed papers in the workspace using the existing session cookie or `read:papers` PAT (`Authorization: Bearer`, never in URL query parameters), with a link in the library toolbar.
 - Plugin system design (`specs/plugin-system.md`, design only, no behaviour change yet): extensions run outside BiblioFlow, starting with signed workspace webhooks that carry only IDs, and adding metadata sources later as isolated containers; open questions are listed for the maintainer.
 - A checklist of what remains for 1.0 (`specs/v1-remaining.md`, documentation only): proven daily use, a real restore and outside users (criterion 5), and the Chrome Web Store, Firefox Add-ons and PyPI releases (criterion 6), with what the maintainer must do and what can be prepared in the repository.
+- Store screenshots for the browser extension (`extension/store/screenshots/`: three 1280×800 captures of the popup on an open-access arXiv paper, the saved result with "Open in BiblioFlow", and the settings page, plus a 440×280 promo tile), taken from a throwaway instance with fake data. They are not part of the extension zip.
 - New `SUPPORT.md`: community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
 ### Changed
