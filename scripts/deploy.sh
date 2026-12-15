@@ -68,7 +68,6 @@ db_was_running=0
 rev_before=""
 rev_before_ok=0
 backup_snap=""
-BACKUP_DIR="${BACKUP_DIR:-./backups}"
 
 if db_running; then
   db_was_running=1
@@ -78,8 +77,12 @@ if db_running; then
   else
     ok "database running, but alembic revision could not be read before deploy"
   fi
-  scripts/backup.sh
-  backup_snap="$(ls -1d "$BACKUP_DIR"/2*Z 2>/dev/null | sort | tail -n 1 || true)"
+  # Take the snapshot path from backup.sh's own " ✓ snapshot <path>" line: a same-second snapshot is
+  # named <stamp>-NN, and another backup (e.g. cron) may land in BACKUP_DIR at the same time.
+  backup_log="$(mktemp)"
+  scripts/backup.sh | tee "$backup_log"
+  backup_snap="$(sed -n 's/^ ✓ snapshot //p' "$backup_log" | tail -n 1)"
+  rm -f "$backup_log"
 else
   ok "stack not running: no backup taken"
 fi

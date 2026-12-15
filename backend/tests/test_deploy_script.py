@@ -30,6 +30,7 @@ def _setup_deploy_fixture(
     rev_after: str | None = "0011",
     up_exit: int = 0,
     curl_exit: int = 0,
+    backup_script: str | None = None,
 ) -> tuple[Path, dict[str, str], str, str]:
     """Create a bare origin, a clean clone with deploy.sh, and fake docker/curl on PATH."""
     origin = tmp_path / "origin.git"
@@ -44,7 +45,8 @@ def _setup_deploy_fixture(
     shutil.copy2(DEPLOY_SCRIPT, clone / "scripts" / "deploy.sh")
     _make_executable(
         clone / "scripts" / "backup.sh",
-        """#!/usr/bin/env bash
+        backup_script
+        or """#!/usr/bin/env bash
 set -euo pipefail
 mkdir -p "${BACKUP_DIR:-./backups}/20261215T000000Z"
 printf ' ✓ snapshot %s/20261215T000000Z\\n' "${BACKUP_DIR:-./backups}"
@@ -142,6 +144,26 @@ def test_deploy_failure_after_migration_requires_restore(tmp_path: Path) -> None
     assert "scripts/restore.sh --yes ./backups/20261215T000000Z" in r.stderr
     assert f"git checkout --detach {before}" in r.stderr
     assert "docker compose up -d --no-start" in r.stderr
+
+
+def test_deploy_failure_points_at_same_second_suffixed_backup(tmp_path: Path) -> None:
+    # backup.sh names a same-second snapshot <stamp>-NN (#148). Earlier snapshots of the same second
+    # (the base one and -01) already exist; this deploy's backup is -02 and the guidance must name it.
+    backup_script = """#!/usr/bin/env bash
+set -euo pipefail
+dir="${BACKUP_DIR:-./backups}"
+mkdir -p "$dir/20261215T000000Z" "$dir/20261215T000000Z-01" "$dir/20261215T000000Z-02"
+printf ' ✓ database dumped (1K)\\n'
+printf ' ✓ snapshot %s/20261215T000000Z-02\\n' "$dir"
+printf ' ✓ removed old snapshot %s/20261214T000000Z\\n' "$dir"
+"""
+    clone, env, _, _ = _setup_deploy_fixture(
+        tmp_path, rev_before="0011", rev_after="0012", curl_exit=1, backup_script=backup_script
+    )
+    r = subprocess.run(["bash", "scripts/deploy.sh", "origin/main"], cwd=clone, env=env, capture_output=True, text=True)
+    assert r.returncode != 0
+    assert "scripts/restore.sh --yes ./backups/20261215T000000Z-02 " in r.stderr
+    assert " ✓ snapshot ./backups/20261215T000000Z-02" in r.stdout  # backup.sh output is still shown
 
 
 def test_deploy_failure_when_revision_unavailable(tmp_path: Path) -> None:
