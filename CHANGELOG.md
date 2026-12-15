@@ -27,6 +27,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - New `SUPPORT.md`: community support, sponsorship, and paid fixed-scope setup help for labs and small teams (install, initial configuration, library import, handover; no ongoing operations or hosting). The README Sponsoring section links to it.
 
 ### Changed
+- Synced client distribution documentation (`specs/dist-clients.md` and `mcp/README.md`) with the current pre-release state so `specs/dist-clients.md` reflects the merged #134 preparations and `mcp/README.md` uses the working `git+` `uvx`/`pipx` install commands (matching `README.md`) until `biblioflow-mcp` is published to PyPI.
 - Synced remaining project documentation (`AGENTS.md` 6.1, `specs/security-baseline.md`, and `specs/community.md`) with the current repository state (roadmap D completion except plugin implementation pending maintainer decisions on `specs/plugin-system.md`, and verified requirement checklists).
 - Recorded the Firefox `web-ext lint` result for the browser extension after declaring `data_collection_permissions` (0 errors, 2 warnings caused by `strict_min_version` 128; documentation only, no behaviour change).
 - The roadmap (`specs/roadmap.md`) marks the track D items (Zotero feature gaps) as done, with the pull request for each; a plugin mechanism is the only one left.
