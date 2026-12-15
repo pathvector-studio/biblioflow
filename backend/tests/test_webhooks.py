@@ -907,3 +907,41 @@ async def test_emit_empty_subjects_is_noop_and_test_endpoint_returns_503_on_brok
     monkeypatch.setattr(queue, "get_arq_pool", broken)
     r = await c.post(f"{API}/workspaces/{ws}/webhooks/{hook['id']}/test")
     assert r.status_code == 503
+
+
+async def test_trickling_receiver_hits_the_attempt_deadline(login, monkeypatch):
+    """A receiver that keeps the request alive past the per-read timeout is cut by ATTEMPT_DEADLINE, recorded as a
+    timeout and counted, instead of being killed by the Arq job timeout (unrecorded, never auto-disabled)."""
+    from app.workers.tasks import WEBHOOK_DELIVERY_TIMEOUT
+
+    assert svc.ATTEMPT_DEADLINE + 5 <= WEBHOOK_DELIVERY_TIMEOUT
+    monkeypatch.setattr(svc, "ATTEMPT_DEADLINE", 0.2)
+    _, c = await login("owner@example.com")
+    hid, _ = await _hook_row(await personal_ws(c))
+
+    async def trickle(request):
+        await asyncio.sleep(5)
+        return httpx.Response(204)
+
+    def factory(policy):
+        return httpx.AsyncClient(transport=httpx.MockTransport(trickle), follow_redirects=False)
+
+    started = time.monotonic()
+    result = await svc.deliver(
+        hid, svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4()), attempt=svc.MAX_ATTEMPTS,
+        sessionmaker=get_sessionmaker(), client_factory=factory, policy=svc.AddressPolicy(),
+    )
+    assert time.monotonic() - started < 2
+    assert result.outcome == "timeout" and not result.retry
+    (d,) = await _deliveries(hid)
+    assert d.outcome == "timeout" and d.status_code is None
+    assert (await _hook(hid)).consecutive_failures == 1
+
+
+async def test_registration_does_not_reveal_resolved_addresses(login, dns):
+    """Every user owns a personal workspace; the 422 must not map internal names to their addresses."""
+    dns["db.internal.example"] = "172.18.0.3"
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    r = await c.post(f"{API}/workspaces/{ws}/webhooks", json={"url": "https://db.internal.example/x"})
+    assert r.status_code == 422 and "172.18" not in r.text
