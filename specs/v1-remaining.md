@@ -1,21 +1,23 @@
 # v1.0 の残り: 基準 5（本番での常用）と基準 6（クライアントの配布）のチェックリスト
 
-> 作成: 2026-12-15（最終同期: 2026-12-15 午後、`main` = `bef68e3`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-2 手順書（#167）・6-1 公開前点検（#166）・6-3 R8 検証（#163）・`dist-clients` 同期（#164）はマージ済み、6-2 R10 スクリーンショット（#168）。本番復元の実施・PyPI 公開・ストア申請・リリースはいずれも未実施。
+> 作成: 2026-12-15（最終同期: 2026-12-15 夕、`main` = `053a51b`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-2 手順書（#167）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）・`dist-clients` 同期（#164）・リリース前スモーク記録（`specs/release-smoke.md`、#176）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・リリースはいずれも未実施。
 
 担当の区別:
 - **かおる必須**: 保守者のアカウント・本番データ・公開の判断が要るもの。エージェントは実施しない（`AGENTS.md` 6.2「体制」: タグ・リリース・デプロイ・秘密・外部への送信は毎回承認）。
 - **うみ・エージェントで準備可**: リポジトリ内の作業（文書・CI・テスト・検証の手順）で、公開や外部アカウントを伴わないもの。PR までで、公開系のマージ判断は従来どおり。
 
-## 裏取りした現状（2026-12-15 午後、`main` = `bef68e3`）
+## 裏取りした現状（2026-12-15 夕、`main` = `053a51b`）
 - `RELEASING.md`: 基準 5・6 とも Status は「Not yet」。基準 5 の確認方法は「`STATUS.md` に記録、復元は本番データで `scripts/restore.sh --yes`」、基準 6 は「ストアと PyPI のページ」。
-- `STATUS.md`（最終更新 2026-12-15）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
+- `STATUS.md`（最終更新 2026-12-15 夕）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
 - `LOOP.md`: `dist-clients` は状態 `waiting`（#155 で同期済み）。基準 5 は「ユーザーの運用（ループの対象外）」。
-- `specs/dist-clients.md`: #164 で「一部実装済み・承認待ち」に同期済み。準備の PR #134（`43f13e6`）に加え、#163・#164・#166 がマージ済み。実ファイルで以下を確認した:
+- `specs/dist-clients.md`: #164 で「一部実装済み・承認待ち」に同期済み。準備の PR #134（`43f13e6`）に加え、#163・#164・#166・#168・#173 がマージ済み。実ファイルで以下を確認した:
   - `mcp/LICENSE`、`mcp/pyproject.toml` の `license-files`・`authors`・`classifiers`・`[project.urls]`・sdist の対象、`mcp/README.md`（PyPI 公開前のため #164 で `git+` 導入コマンドに統一）、`scripts/check-mcp-dist.py`、`ci.yml` の sdist / wheel のビルドと隔離環境での起動確認（R1〜R4）、2026-12-15 の公開前点検記録（#166）
   - `.github/workflows/publish-mcp.yml`（`workflow_dispatch` のみ、`vX.Y.Z` 以外は拒否。spec の R5 の承認と PyPI / GitHub Environment `pypi` の設定は未）
   - `extension/icons/icon-{16,48,96,128}.png`、`manifest.mjs` の `icons`・`homepage_url`・Firefox の `data_collection_permissions: { required: ["none"] }`（`strict_min_version` は `128.0`）（R7）
-  - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/`（R10）は #168 でマージ済み
+  - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/`（R10）は #168 でマージ済み、Chrome 提出用 zip（0.4.0）のビルドと検証は #173 で記録済み
 - `specs/prod-restore-runbook.md`（#167）: 基準 5-2 の本番復元手順書を追加済み。本番データでの `restore.sh --yes` は未実施。
+- 基準 5-3 の初回導入・報告経路の読み取り点検（#174）: 壊れたリンク・矛盾した手順・テンプレート欠落がないことを確認・記録済み（公開文面・運用判断に関わる論点は未修正のまま）。
+- `specs/release-smoke.md`（#176）: 次リリース（v0.5.0 予定）に向けた一時インスタンスでの新規インストールと v0.4.0 からのアップグレード（`0010`〜`0016`、`restore.sh --check`）を記録済み。手動ブラウザ確認・モデル取得・LLM は未実施。また backend 実行イメージから `pip` を除去済み（#175、image-scan alert 272 解消）。
 - Firefox `web-ext lint`（#163、`specs/dist-clients.md` R8）: `data_collection_permissions` 宣言後にエラー 0・通知 0・警告 2（`strict_min_version` 128 によるもの）を記録済み。Firefox での実動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未）。
 - `README.md`・`mcp/README.md` の MCP 導入はどちらも `git+` 形式（#164 で統一済み。PyPI 公開後に R6 で `uvx biblioflow-mcp` へ切替）。
 
@@ -49,7 +51,7 @@
 
 ### 5-3. 保守者以外の利用者 3 人
 - **現状**: 外部利用者の記録はない。`SUPPORT.md`（#120）、Discussions、`install.sh` の配信はある。
-  - 2026-12-15 の初回導入・報告経路の読み取り点検: `install.sh`、`README.md` 導入部（Quick start / Setup / Create a user）、`.github/ISSUE_TEMPLATE/`（`bug.yml`・`feature.yml`・`config.yml`）、GitHub Discussions カテゴリ（`gh api` で確認: 有効、既定 6 種 `Announcements` / `General` / `Ideas` / `Polls` / `Q&A` [回答可] / `Show and tell`）、`SUPPORT.md` を確認。壊れたリンク・矛盾した手順・テンプレートの欠落は**なし**（ラベル `bug` / `enhancement` も存在）。
+  - 2026-12-15 の初回導入・報告経路の読み取り点検（#174）: `install.sh`、`README.md` 導入部（Quick start / Setup / Create a user）、`.github/ISSUE_TEMPLATE/`（`bug.yml`・`feature.yml`・`config.yml`）、GitHub Discussions カテゴリ（`gh api` で確認: 有効、既定 6 種 `Announcements` / `General` / `Ideas` / `Polls` / `Q&A` [回答可] / `Show and tell`）、`SUPPORT.md` を確認。壊れたリンク・矛盾した手順・テンプレートの欠落は**なし**（ラベル `bug` / `enhancement` も存在）。
   - 見つけた論点（公開文面・運用判断に関わるため今回は未修正）:
     - 前提条件: `README.md` Quick start は「Docker with Compose v2」のみ記載で、`install.sh` が必須とする `git`（およびワンライナーの `curl`）は未記載。手動手順（Or by hand）は `git clone` と Linux の `APP_UID`/`data/` 権限を省略。
     - 失敗時の次の一手: `install.sh` の別インスタンス競合エラーに `CORS_ALLOWED_ORIGINS` の変更案内がない（ポート競合エラーにはあり）。起動失敗時の出力や `README.md` 導入部から `SUPPORT.md`・Discussions / Issues への導線がない（`README.md` の `SUPPORT.md` リンクは末尾の Sponsoring 節のみ）。
@@ -60,8 +62,8 @@
   - 声をかける・告知する（外部への送信・公開文面はかおるの判断）。
   - 本人の同意を得た上で、個人を特定しない形（例: 「利用者 A: 研究室、2026-12〜」）で記録する。名前やメールはリポジトリに書かない。
 - **うみ・エージェントで準備可**:
-  - 初めての人がつまずく所を減らす作業（インストールの手順の確認、`install.sh` のメッセージ、README の導入部）を、リポジトリ内の PR として提案する。
-  - 利用者からの報告を受ける経路（Discussions のカテゴリ、issue テンプレート）が足りているかの点検。
+  - （点検済み #174）初回導入手順（`install.sh`・`README.md` 導入部）と報告経路（Discussions のカテゴリ、issue テンプレート、`SUPPORT.md`）の読み取り点検は完了（見つけた論点の反映は公開文面・運用判断に関わるため保守者判断待ち）。
+  - 初めての人がつまずく所を減らす作業（点検で見つかった論点の修正 PR）は保守者の判断後に提案する。
   - 基準 6 の公開（ストア・PyPI）が済むと導入の手間が減るので、5-3 と 6 を並行で進める。
 - **次の一手**: かおるが「利用者」の定義と記録の形を決める。
 
@@ -94,7 +96,7 @@
 
 ### 6-2. Chrome Web Store（BiblioFlow Clipper）
 - **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。R10 のスクリーンショット（`1280×800` PNG 3 枚）と小プロモタイル（`440×280` PNG）は #168 でマージ済み。ストアのアカウント・提出はしていない。
-  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
+  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`、#173）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
 - **未充足**: プライバシーポリシーの公開 URL、デベロッパー登録、提出と審査の通過。
 - **かおる必須**:
   - Chrome Web Store のデベロッパー登録（初回の登録料・本人確認・EU DSA の Trader 区分の選択）。
@@ -103,7 +105,7 @@
   - 掲載文面の最終確認（`extension/store/` の文案は下書き。公開してよい文面かはかおるが決める）。
 - **うみ・エージェントで準備可**:
   - （#168 でマージ済み）R10 のスクリーンショットと小プロモタイル: `BF_INSTANCE` を分けた一時インスタンス（偽データ・オープンアクセス論文）で撮影し、`extension/store/screenshots/` に配置済み。
-  - 提出用 zip の作成（`node extension/build.mjs`）と `node scripts/check-extension.mjs`・`node --test 'extension/test/*.test.js'` の確認。
+  - （検証・記録済み #173）提出用 zip の作成（`node extension/build.mjs`）と `node scripts/check-extension.mjs`・`node --test 'extension/test/*.test.js'`・zip 中身の確認（版 `0.4.0`）。提出前の最新版での再ビルドは公開時に実施。
 - **次の一手**: かおるによる 6-0 の決定（特にプライバシーポリシーの公開 URL）・デベロッパー登録・掲載文面の最終確認。
 
 ### 6-3. Firefox Add-ons（AMO）
@@ -122,7 +124,7 @@
 
 ## 順番の提案
 1. かおる: 6-0 の 5 項目の決定、5-1 の起点の日付、5-3 の「利用者」の定義（どれも判断だけで、すぐ決められる）。
-2. うみ・エージェント（並行）: 6-3 の R8（#163 済み）、5-2 の手順書（#167 済み）、6-1 の公開前点検（#166 済み）、6-2 の R10（#168 済み）。残る準備は 5-2 の一時インスタンス事前リハーサルや 6-3 の R11 自動化可能部分など。
+2. うみ・エージェント（並行）: 6-3 の R8（#163 済み）、5-2 の手順書（#167 済み）、5-3 の初回導入・報告経路点検（#174 済み）、6-1 の公開前点検（#166 済み）、6-2 の R10（#168 済み）と zip 検証（#173 済み）。残る準備は 5-2 の一時インスタンス事前リハーサルや 6-3 の R11 自動化可能部分など。
 3. かおる: PyPI の Pending Publisher → 公開。続けて CWS・AMO の登録と提出（審査に日数がかかるので早めに）。
 4. かおる: 5-2 の本番での復元（常用期間の中で 1 回）。
 5. 4 週間の経過と外部利用者 3 人がそろったら、`RELEASING.md` の基準 5・6 の Status を更新する PR → 1.0.0 のリリース PR。
