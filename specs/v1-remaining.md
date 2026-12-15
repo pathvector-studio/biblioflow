@@ -71,6 +71,8 @@
 
 ### 6-1. PyPI（`biblioflow-mcp`）
 - **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md` の導入はまだ `git+`。
+  - 2026-12-15 の公開前点検: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
+  - 中身とワークフロー確認: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
