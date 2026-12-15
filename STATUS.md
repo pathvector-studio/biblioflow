@@ -1,20 +1,21 @@
 # STATUS
 
-親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-12-15 午後（#155〜#169・#172 のマージを反映）
+親セッションだけが更新する（体制は `specs/agent-workflow.md`）。最終更新: 2026-12-15 夕（#155〜#176 のマージを反映）
 
 ## 進行中
 - 開発ループ（`/loop dev-loop スキルでループを 1 周回して`、`LOOP.md`）。`ready` の項目は残っていない。トラック D のプラグインの仕組みは段階 0（`docs/integrations.md`）と段階 1（送信 webhook MVP）を #169 で実装完了。段階 2 以降は段階ごとに別 spec の承認制で、論点 Q4・Q5 は未決（`specs/plugin-system.md`）
 - minor・patch の Dependabot の PR と、エージェントの PR の自動マージの規則が有効（保守者の判断 2026-12-08・2026-12-12）
 
 ## 承認待ち（ユーザー）
-- dist-clients（`specs/dist-clients.md`、基準 6）: spec の「承認時に決めること」（公開のトリガー、Firefox の `strict_min_version`、プライバシーポリシーの URL など）と、#134 で足した `.github/workflows/publish-mcp.yml`（手動トリガーのみ）・`pypa/gh-action-pypi-publish` の承認。R8 の `web-ext lint` 記録（#163）・spec / `mcp/README.md` 同期（#164）・PyPI 公開前点検（#166）は完了し、R10 のスクリーンショットは #168 でマージ済み。PyPI・Chrome Web Store・AMO のアカウントと公開、Firefox の実機確認は保守者の操作
+- dist-clients（`specs/dist-clients.md`、基準 6）: spec の「承認時に決めること」（公開のトリガー、Firefox の `strict_min_version`、プライバシーポリシーの URL など）と、#134 で足した `.github/workflows/publish-mcp.yml`（手動トリガーのみ）・`pypa/gh-action-pypi-publish` の承認。R8 の `web-ext lint` 記録（#163）・spec / `mcp/README.md` 同期（#164）・PyPI 公開前点検（#166）・R10 のスクリーンショット（#168）・Chrome 提出用 zip 検証記録（#173）は完了。PyPI・Chrome Web Store・AMO のアカウントと公開、Firefox の実機確認は保守者の操作
+- 次リリース（v0.5.0 予定）とサイト公開に向けた判断・確認待ち: #139（ゴミ箱による `DELETE /papers/{id}` のソフトデリート化）を CHANGELOG の `Breaking` に書くかの判断、`specs/release-smoke.md`（#176）で未実施の手動ブラウザ確認（前の版でログインしたブラウザのアップグレード後確認・新タブ表示）、`biblioflow-web` #6 のマージ判断（本番公開は毎回承認）
 - plugin-system（`specs/plugin-system.md`）: 段階 0・1（#169）は完了。未決の論点 Q4（ワークスペース限定 PAT）・Q5（公式プラグイン）と、段階 2 以降を別 spec で進めるかの判断
 - CODE_OF_CONDUCT.md の連絡先（専用のアドレス。個人のメールは書かない）。文面は用意済み。ファイルはまだない
 - GitHub Sponsors の tier（文案は `specs/community.md` の末尾）。SUPPORT.md（#120）は Sponsors にリンク済み
 - model-distribution の D5（既存の環境の扱い）: 保守者の環境での確認が要る
 
 ## 予定
-- v1.0 の基準（`RELEASING.md`、`specs/v1-remaining.md`）: 1 移行・2 CSL・3 互換性の約束（#131・#136）・4 セキュリティは完了。残りは 5 本番での常用（4 週間・実際の復元〔手順書 `specs/prod-restore-runbook.md` は #167 で用意済み、本番での実施は未〕・外の利用者 3 人）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。リポジトリ側の準備 #134・R8 #163・点検 #166 済み、R10 は #168 でマージ済み。公開は毎回ユーザーの承認）
+- v1.0 の基準（`RELEASING.md`、`specs/v1-remaining.md`）: 1 移行・2 CSL・3 互換性の約束（#131・#136）・4 セキュリティは完了。残りは 5 本番での常用（4 週間・実際の復元〔手順書 `specs/prod-restore-runbook.md` は #167 で用意済み、本番での実施は未〕・外の利用者 3 人〔初回導入・報告経路の点検は #174 で済み、外部利用者は未〕）と 6 クライアントの配布（Chrome Web Store・AMO・PyPI。リポジトリ側の準備 #134・R8 #163・点検 #166・R10 #168・Chrome zip 検証 #173 済み。公開・提出は毎回ユーザーの承認）
 - 未確認の検証（ユーザーの操作が要る）: ブラウザ拡張（Firefox での実動作、実際の権限のダイアログ、出版社のサイトでの PDF の取得と保存、ScienceDirect、Cloudflare Access の内側）、CSL の出力を Word / Google Docs に実際に貼ること、長く使われた大きな Zotero のライブラリ
 - 依存関係: メジャー更新（TypeScript 7、tailwind-merge 3、Tailwind 4）と mcp SDK 2.x は v1 の基準を終えてから 1 つずつ spec を書く（ユーザー判断 2026-11-12。`dependabot.yml` の ignore に記載）
 - biblioflow-mcp を外部の MCP カタログ（HOL Guard）に登録する: v1.0 になってから（PyPI に出すのが前提）
@@ -23,6 +24,9 @@
 - なし（Remote Control 経由では子セッションを起動できないので、子は subagent を既定にした）
 
 ## 直近の完了
+- リリース前スモーク確認の記録（`specs/release-smoke.md`、#176。一時インスタンスでの新規インストールと v0.4.0 → `main` のアップグレード、`0010`〜`0016` マイグレーション、Cookie・PAT・データ・`restore.sh --check` を確認。手動ブラウザ確認・モデル取得・LLM は未実施）
+- backend 実行イメージから `pip` を除去（#175。image-scan の high 指摘 GHSA-wf93-45jw-7689 / alert 272 を解消）
+- v1.0 基準 5-3 初回利用者導入・報告経路の読み取り点検（#174）、基準 6-2 Chrome Web Store 提出用 zip のビルド・検証記録（#173）、ドキュメント現状同期（#170）、webhook 境界テスト強化・配送タイムアウト修正（#171・#172）
 - プラグインの仕組み（段階 0 + 段階 1）: 外部連携の文書（`docs/integrations.md`）と送信 webhook MVP（ワークスペース owner・session 限定、HMAC-SHA256 署名、薄いイベント、Arq 配送・再試行・自動停止、OpenAPI `webhooks` 互換検査、設定画面）（#169）
 - v1.0 基準 5・6 の準備: 残りチェックリスト（`specs/v1-remaining.md`、#158）、本番復元手順書（`specs/prod-restore-runbook.md`、#167）、`biblioflow-mcp` PyPI 公開前点検記録（#166）、Firefox `web-ext lint` 結果記録（#163）、`specs/dist-clients.md`・`mcp/README.md` の同期（#164）（R10 スクリーンショットは #168 でマージ済み）
 - CI・バックアップ・ドキュメントの整備: 独自イメージの `image-scan` SARIF アップロード修正（#165）、`deploy.sh` の同秒 `-NN` バックアップ名表示（#162）、`restore.sh --check` の EPUB・Web スナップショット検証（#161）、CHANGELOG の Upgrade notes 整備（#160）、`AGENTS.md` / spec チェックリスト同期（#159）、トラック D の境界・RBAC・SSRF テスト強化（#157）、プラグイン設計 spec（#156）、STATUS・LOOP・roadmap 同期（#155）
