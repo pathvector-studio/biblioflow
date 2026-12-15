@@ -109,7 +109,9 @@ class AddressPolicy:
             try:
                 nets.append(ipaddress.ip_network(item, strict=False))
             except ValueError:
-                hosts.add(item.rstrip(".").lower())
+                host = item.rstrip(".").lower()
+                if host:
+                    hosts.add(host)
         return cls(frozenset(hosts), tuple(nets))
 
     def host_listed(self, host: str) -> bool:
@@ -195,9 +197,10 @@ def url_display(url: str) -> str:
         u = httpx.URL(url)
     except httpx.InvalidURL:
         return "(invalid)"
+    host = f"[{u.host}]" if ":" in (u.host or "") else (u.host or "")
     port = f":{u.port}" if u.port else ""
     rest = "/…" if (u.path not in ("", "/") or u.query) else "/"
-    return f"{u.scheme}://{u.host}{port}{rest}"
+    return f"{u.scheme}://{host}{port}{rest}"
 
 
 def url_host(url: str) -> str:

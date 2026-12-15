@@ -522,3 +522,388 @@ async def test_slow_receiver_is_bounded(login, monkeypatch):
     _, r = await _deliver(hid, receiver)
     assert r.outcome == "timeout" and r.retry
     assert svc.REQUEST_TIMEOUT.read == 10.0 and svc.REQUEST_TIMEOUT.connect == 5.0
+
+
+# ------------------------------------------------------------------ unit / boundary tests (no DB required)
+def test_address_policy_parse_edge_cases():
+    empty = svc.AddressPolicy.parse("")
+    assert empty.hosts == frozenset() and empty.networks == ()
+    assert svc.AddressPolicy.parse("  , , \t , ") == empty
+
+    # Dots-only entries must not produce an empty host entry that could match "".
+    dots = svc.AddressPolicy.parse("., ...,  . ")
+    assert dots.hosts == frozenset() and not dots.host_listed("")
+
+    policy = svc.AddressPolicy.parse(" N8N.Lab.Example. , 10.20.30.40/16 , 10.99.0.1 , fd00::/8 , fd12::1 ")
+    assert policy.host_listed("n8n.lab.example")
+    assert policy.host_listed("N8N.LAB.EXAMPLE.")
+    assert not policy.host_listed("other.lab.example")
+    assert ipaddress.ip_network("10.20.0.0/16") in policy.networks
+    assert ipaddress.ip_network("10.99.0.1/32") in policy.networks
+    assert ipaddress.ip_network("fd00::/8") in policy.networks
+    assert ipaddress.ip_network("fd12::1/128") in policy.networks
+
+    # Malformed entries never crash parse and never grant access to private IPs or real hosts.
+    weird = svc.AddressPolicy.parse("10.0.0.0/99, not a host, https://n8n.lab.example/x, 10.0.0.1:8080")
+    assert weird.networks == ()
+    assert not weird.host_listed("n8n.lab.example")
+    with pytest.raises(BlockedDestination):
+        weird.check(ipaddress.ip_address("10.0.0.1"), "n8n.lab.example")
+
+
+def test_address_policy_check_ipv6_and_mapped_addresses():
+    default = svc.AddressPolicy()
+    # Public IPv6 and public IPv4-mapped IPv6 pass under the default policy.
+    default.check(ipaddress.ip_address("2606:2800:220:1:248:1893:25c8:1946"), "example.com")
+    default.check(ipaddress.ip_address("::ffff:93.184.216.34"), "example.com")
+
+    # Liftable private ranges (RFC1918, CGNAT, ULA, and IPv4-mapped/NAT64/6to4 equivalents) are blocked by default.
+    liftable = [
+        "10.0.0.5",
+        "172.16.0.1",
+        "192.168.1.1",
+        "100.64.0.1",
+        "fc00::1",
+        "fd00::1",
+        "::ffff:10.0.0.5",
+        "64:ff9b::10.0.0.5",
+        "2002:0a00:0005::1",
+    ]
+    for addr in liftable:
+        with pytest.raises(BlockedDestination, match="private"):
+            default.check(ipaddress.ip_address(addr), "hook.internal")
+
+    # Allowing by host or CIDR lifts those private ranges (including IPv4-mapped/NAT64/6to4).
+    by_host = svc.AddressPolicy.parse("hook.internal")
+    by_cidr = svc.AddressPolicy.parse("10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7")
+    for addr in liftable:
+        by_host.check(ipaddress.ip_address(addr), "hook.internal")
+        by_cidr.check(ipaddress.ip_address(addr), "unlisted.example")
+
+    # Loopback, link-local, unspecified and multicast are NEVER allowed even if explicitly listed.
+    permissive = svc.AddressPolicy.parse(
+        "hook.internal, 127.0.0.0/8, 169.254.0.0/16, 0.0.0.0/8, 224.0.0.0/4, ::1/128, fe80::/10, ::/128, ff00::/8"
+    )
+    never_allowed = [
+        "127.0.0.1",
+        "169.254.169.254",
+        "0.0.0.0",
+        "224.0.0.1",
+        "::1",
+        "fe80::1",
+        "::",
+        "ff02::1",
+        "::ffff:127.0.0.1",
+        "::ffff:169.254.169.254",
+        "64:ff9b::127.0.0.1",
+        "64:ff9b::169.254.169.254",
+        "2002:7f00:0001::1",
+    ]
+    for addr in never_allowed:
+        with pytest.raises(BlockedDestination):
+            permissive.check(ipaddress.ip_address(addr), "hook.internal")
+
+
+async def test_validate_webhook_url_and_check_destination_boundaries(monkeypatch):
+    default = svc.AddressPolicy()
+    # Explicit port 443 is allowed on public hosts; non-443 requires allowlisting.
+    assert svc.validate_webhook_url("https://hooks.example.com:443/x", default).host == "hooks.example.com"
+    with pytest.raises(BlockedDestination):
+        svc.validate_webhook_url("https://hooks.example.com:8443/x", default)
+    svc.validate_webhook_url("https://hooks.example.com:8443/x", svc.AddressPolicy.parse("hooks.example.com"))
+
+    # IPv6 literal URLs: private ULA blocked by default, allowed when CIDR listed; mapped loopback always blocked.
+    with pytest.raises(BlockedDestination):
+        svc.validate_webhook_url("https://[fd00::1]:8443/hook", default)
+    svc.validate_webhook_url("https://[fd00::1]:8443/hook", svc.AddressPolicy.parse("fd00::/8"))
+    with pytest.raises(BlockedDestination):
+        svc.validate_webhook_url("https://[::ffff:127.0.0.1]/hook", svc.AddressPolicy.parse("127.0.0.0/8"))
+
+    # Malformed URLs and trailing-dot localhost are rejected.
+    for bad in ("not-a-url", "https:///nohost", "https://example.com:badport", "https://localhost./x"):
+        with pytest.raises(BlockedDestination):
+            svc.validate_webhook_url(bad, default)
+
+    # Multi-address DNS: if ANY resolved IP is private or mapped loopback, check_destination rejects it.
+    for addrs in (["93.184.216.34", "10.0.0.1"], ["93.184.216.34", "::ffff:127.0.0.1"], []):
+        async def _resolve(host, port, _addrs=addrs):
+            return list(_addrs)
+
+        monkeypatch.setattr(svc, "_getaddrinfo", _resolve)
+        with pytest.raises(BlockedDestination):
+            await svc.check_destination("https://dual.example.com/hook", default)
+
+    # DNS timeout is treated as unresolvable (BlockedDestination).
+    async def _timeout(host, port):
+        raise TimeoutError()
+
+    monkeypatch.setattr(svc, "_getaddrinfo", _timeout)
+    with pytest.raises(BlockedDestination):
+        await svc.check_destination("https://slow-dns.example.com/hook", default)
+
+
+def test_url_display_and_url_host():
+    assert svc.url_display("https://hooks.example.com") == "https://hooks.example.com/"
+    assert svc.url_display("https://hooks.example.com/") == "https://hooks.example.com/"
+    assert svc.url_display("https://hooks.example.com/?token=secret") == "https://hooks.example.com/…"
+    assert svc.url_display("https://hooks.example.com?token=secret") == "https://hooks.example.com/…"
+    assert svc.url_display("https://hooks.example.com/a/b") == "https://hooks.example.com/…"
+    assert svc.url_display("https://hooks.example.com:443/x") == "https://hooks.example.com/…"
+    assert svc.url_display("https://n8n.lab.example:5678/webhook/secret") == "https://n8n.lab.example:5678/…"
+    assert svc.url_display("https://user:pw@hooks.example.com/secret") == "https://hooks.example.com/…"
+    assert svc.url_display("https://[fd00::1]/secret") == "https://[fd00::1]/…"
+    assert svc.url_display("https://[fd00::1]:8443/secret") == "https://[fd00::1]:8443/…"
+    assert svc.url_display("https://example.com:badport") == "(invalid)"
+
+    assert svc.url_host("https://hooks.example.com:8443/secret") == "hooks.example.com"
+    assert svc.url_host("https://[fd00::1]:8443/secret") == "fd00::1"
+    assert svc.url_host("https:///nohost") == ""
+    assert svc.url_host("https://example.com:badport") == ""
+    long_host = ".".join(["a" * 60] * 5)
+    assert len(svc.url_host(f"https://{long_host}/x")) == 255
+
+
+def test_retry_delay_schedule():
+    assert [svc.retry_delay(a) for a in range(1, svc.MAX_ATTEMPTS)] == [10, 40, 160, 640]
+    assert svc.retry_delay(svc.MAX_ATTEMPTS) == 2560
+
+
+def test_webhook_schema_event_validation():
+    from pydantic import ValidationError
+
+    from app.schemas.webhook import EVENT_TYPES, TEST_EVENT, WebhookCreate, WebhookPatch
+
+    default = WebhookCreate(url=HOOK_URL)
+    assert default.events == list(EVENT_TYPES)
+
+    deduped = WebhookCreate(url=HOOK_URL, events=["paper.trashed", "paper.created", "paper.trashed"])
+    assert deduped.events == ["paper.created", "paper.trashed"]
+
+    patch_deduped = WebhookPatch(events=["paper.deleted", "paper.deleted", "paper.created"])
+    assert patch_deduped.events == ["paper.created", "paper.deleted"]
+
+    for bad_events in ([], ["paper.unknown"], [TEST_EVENT], ["paper.created", TEST_EVENT]):
+        with pytest.raises(ValidationError):
+            WebhookCreate(url=HOOK_URL, events=bad_events)
+        with pytest.raises(ValidationError):
+            WebhookPatch(events=bad_events)
+
+    with pytest.raises(ValidationError):
+        WebhookCreate(url="")
+    with pytest.raises(ValidationError):
+        WebhookCreate(url="https://hooks.example.com/" + "a" * 2000)
+    with pytest.raises(ValidationError):
+        WebhookCreate(url=HOOK_URL, description="x" * 201)
+
+
+def test_sign_and_encode_event():
+    secret = svc.generate_secret()
+    event = svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4())
+    body = svc.encode_event(event)
+    assert body == json.dumps(event, separators=(",", ":"), sort_keys=True).encode()
+    sig = svc.sign(secret, "1700000000", body)
+    assert sig.startswith("v1=") and len(sig) == 3 + 64
+    assert sig == svc.sign(secret, "1700000000", body)
+    assert sig != svc.sign(svc.generate_secret(), "1700000000", body)
+    assert sig != svc.sign(secret, "1700000001", body)
+    assert sig != svc.sign(secret, "1700000000", body + b" ")
+
+
+async def test_deliver_webhook_task_retries_or_returns_outcome(monkeypatch):
+    from arq import Retry
+
+    from app.workers import tasks
+
+    event = svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4())
+    hid = str(uuid.uuid4())
+
+    async def fake_retry(*a, **kw):
+        return svc.DeliveryResult("http_error", retry=True, status_code=503)
+
+    monkeypatch.setattr(svc, "deliver", fake_retry)
+    with pytest.raises(Retry) as exc:
+        await tasks.deliver_webhook({"job_try": 2}, hid, event)
+    assert exc.value.defer_score == svc.retry_delay(2) * 1000
+
+    async def fake_done(*a, **kw):
+        return svc.DeliveryResult("success", retry=False, status_code=204)
+
+    monkeypatch.setattr(svc, "deliver", fake_done)
+    assert await tasks.deliver_webhook({"job_try": 1}, hid, event) == "success"
+
+
+# ------------------------------------------------------------------ additional DB / API boundary tests
+async def test_rotate_secret_invalidates_old_secret_for_delivery(login, dns):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws)
+    hid = hook["id"]
+    old_secret = hook["secret"]
+
+    first = Receiver(204)
+    await _deliver(hid, first, ws=ws)
+    (req1,) = first.requests
+    ts1 = req1.headers[svc.TIMESTAMP_HEADER]
+    assert req1.headers[svc.SIGNATURE_HEADER] == svc.sign(old_secret, ts1, req1.content)
+
+    rotated = await c.post(f"{API}/workspaces/{ws}/webhooks/{hid}/rotate-secret")
+    assert rotated.status_code == 200
+    new_secret = rotated.json()["secret"]
+    assert new_secret.startswith(svc.SECRET_PREFIX) and new_secret != old_secret
+
+    second = Receiver(204)
+    await _deliver(hid, second, ws=ws)
+    (req2,) = second.requests
+    ts2 = req2.headers[svc.TIMESTAMP_HEADER]
+    assert req2.headers[svc.SIGNATURE_HEADER] == svc.sign(new_secret, ts2, req2.content)
+    assert req2.headers[svc.SIGNATURE_HEADER] != svc.sign(old_secret, ts2, req2.content)
+
+
+async def test_event_type_validation_on_create_and_patch(login, dns):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws, events=["paper.trashed", "paper.created", "paper.trashed"])
+    assert hook["events"] == ["paper.created", "paper.trashed"]
+
+    for bad in ([], ["paper.unknown"], ["webhook.test"]):
+        r = await c.post(f"{API}/workspaces/{ws}/webhooks", json={"url": HOOK_URL, "events": bad})
+        assert r.status_code == 422, bad
+        r = await c.patch(f"{API}/workspaces/{ws}/webhooks/{hook['id']}", json={"events": bad})
+        assert r.status_code == 422, bad
+
+    r = await c.patch(
+        f"{API}/workspaces/{ws}/webhooks/{hook['id']}", json={"events": ["paper.deleted", "paper.deleted", "paper.created"]}
+    )
+    assert r.status_code == 200 and r.json()["events"] == ["paper.created", "paper.deleted"]
+
+
+async def test_limit_per_workspace_frees_slot_on_delete_and_is_isolated(login, dns):
+    _, c = await login("owner@example.com")
+    ws1 = await personal_ws(c)
+    ws2 = (await c.post(f"{API}/workspaces", json={"name": "Second"})).json()["id"]
+
+    hooks = [await create_hook(c, ws1) for _ in range(svc.MAX_WEBHOOKS_PER_WORKSPACE)]
+    # Disabling a webhook still counts toward the workspace limit.
+    assert (await c.patch(f"{API}/workspaces/{ws1}/webhooks/{hooks[0]['id']}", json={"enabled": False})).status_code == 200
+    assert (await c.post(f"{API}/workspaces/{ws1}/webhooks", json={"url": HOOK_URL})).status_code == 409
+
+    # Another workspace is unaffected.
+    await create_hook(c, ws2)
+
+    # Deleting a webhook frees a slot in ws1.
+    assert (await c.delete(f"{API}/workspaces/{ws1}/webhooks/{hooks[0]['id']}")).status_code == 204
+    await create_hook(c, ws1)
+
+
+async def test_manually_disabled_webhook_skips_normal_events_but_allows_test(login, dns, enqueued):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws)
+    hid = hook["id"]
+
+    r = await c.patch(f"{API}/workspaces/{ws}/webhooks/{hid}", json={"enabled": False})
+    assert r.status_code == 200 and r.json()["enabled"] is False and r.json()["disabled_reason"] is None
+
+    # Normal paper event does not enqueue dispatch when the only webhook is disabled.
+    assert (await c.post(f"{API}/papers/metadata-only", json={"title": "Ignored"})).status_code == 201
+    assert dispatched(enqueued) == []
+
+    # Direct delivery of a normal event is skipped without HTTP call or delivery log.
+    receiver = Receiver(204)
+    _, res = await _deliver(hid, receiver, ws=ws)
+    assert res.outcome == "skipped" and receiver.requests == [] and await _deliveries(hid) == []
+
+    # Test endpoint still queues and delivers webhook.test to the disabled webhook.
+    r = await c.post(f"{API}/workspaces/{ws}/webhooks/{hid}/test")
+    assert r.status_code == 202
+    test_event = svc.make_event("webhook.test", ws, hid)
+    _, res = await _deliver(hid, receiver, event=test_event, ws=ws)
+    assert res.outcome == "success" and len(receiver.requests) == 1
+    assert (await _hook(hid)).disabled_reason is None and (await _hook(hid)).consecutive_failures == 0
+
+
+async def test_deliver_to_deleted_webhook_is_skipped_and_delete_cascades_deliveries(login, dns):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws)
+    hid = hook["id"]
+    await _deliver(hid, Receiver(204), ws=ws)
+    assert len(await _deliveries(hid)) == 1
+
+    assert (await c.delete(f"{API}/workspaces/{ws}/webhooks/{hid}")).status_code == 204
+    assert await _deliveries(hid) == []
+
+    receiver = Receiver(204)
+    _, res = await _deliver(hid, receiver, ws=ws)
+    assert res.outcome == "skipped" and receiver.requests == []
+
+
+async def test_retry_statuses_network_error_and_non_retryable_client_errors(login):
+    _, c = await login("owner@example.com")
+    hid, _ = await _hook_row(await personal_ws(c))
+
+    for status in (408, 425, 429, 500, 502):
+        _, r1 = await _deliver(hid, Receiver(status), attempt=1)
+        assert r1.outcome == "http_error" and r1.status_code == status and r1.retry
+        _, r_last = await _deliver(hid, Receiver(status), attempt=svc.MAX_ATTEMPTS)
+        assert r_last.outcome == "http_error" and not r_last.retry
+
+    net_err = Receiver(exc=httpx.ConnectError("refused"))
+    _, r1 = await _deliver(hid, net_err, attempt=1)
+    assert r1.outcome == "network_error" and r1.retry
+    _, r_last = await _deliver(hid, net_err, attempt=svc.MAX_ATTEMPTS)
+    assert r_last.outcome == "network_error" and not r_last.retry
+
+    await _deliver(hid, Receiver(204))  # reset consecutive_failures to 0
+    for idx, status in enumerate((401, 403, 404), start=1):
+        _, r = await _deliver(hid, Receiver(status), attempt=1)
+        assert r.outcome == "http_error" and r.status_code == status and not r.retry
+        assert (await _hook(hid)).consecutive_failures == idx
+
+
+async def test_deliveries_cap_keeps_newest_and_api_lists_them(login, dns):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws)
+    hid = hook["id"]
+
+    listed = (await c.get(f"{API}/workspaces/{ws}/webhooks")).json()
+    assert listed[0]["last_delivery_at"] is None and listed[0]["last_delivery_ok"] is None
+
+    total = svc.DELIVERIES_KEPT + 5
+    event_ids: list[str] = []
+    for i in range(total):
+        if i in (5, total - 1):
+            await asyncio.sleep(0.002)  # guarantee distinct Postgres created_at across the cap boundary and latest row
+        ev = svc.make_event("paper.created", ws, uuid.uuid4())
+        event_ids.append(ev["id"])
+        status = 500 if i == total - 1 else 204
+        await _deliver(hid, Receiver(status), attempt=svc.MAX_ATTEMPTS, event=ev, ws=ws)
+
+    rows = (await c.get(f"{API}/workspaces/{ws}/webhooks/{hid}/deliveries")).json()
+    assert len(rows) == svc.DELIVERIES_KEPT
+    returned_ids = [row["event_id"] for row in rows]
+    assert set(returned_ids) == set(event_ids[-svc.DELIVERIES_KEPT :])
+    assert not (set(returned_ids) & set(event_ids[:5]))
+    assert "T0KEN" not in json.dumps(rows)
+
+    listed = (await c.get(f"{API}/workspaces/{ws}/webhooks")).json()
+    assert listed[0]["last_delivery_at"] is not None and listed[0]["last_delivery_ok"] is False
+
+
+async def test_emit_empty_subjects_is_noop_and_test_endpoint_returns_503_on_broken_queue(login, dns, enqueued, monkeypatch):
+    from app.core import queue
+
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws)
+
+    assert await svc.emit(ws, "paper.created", [], pool=enqueued) == 0
+    assert enqueued.jobs == []
+
+    async def broken():
+        raise ConnectionError("valkey is down")
+
+    monkeypatch.setattr(queue, "get_arq_pool", broken)
+    r = await c.post(f"{API}/workspaces/{ws}/webhooks/{hook['id']}/test")
+    assert r.status_code == 503
