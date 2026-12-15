@@ -1,20 +1,20 @@
 # セキュリティの基盤（v1 の基準 4）
 
-> 状態: 承認済み（2026-11-12、private vulnerability reporting の有効化も承認）。このセッションで実装中
+> 状態: 完了（#65・#66・#68・#69・#71、2026-11-12 承認・private vulnerability reporting 有効化済み）
 
 ## 目的
 v1 の基準 4（`RELEASING.md`）を満たすため。脆弱性の報告先と対応の約束を公開し、コード・コンテナイメージ・CI の設定の既知の問題を、PR と定期実行で自動的に見つける。今はどれもない（Dependabot・secret scanning・push protection・依存の監査 `audit.yml` だけ）。
 
 ## 要件
-- [ ] R1: `SECURITY.md`（英語）。対象の版（最新の minor だけ）、報告の方法（GitHub の private vulnerability reporting。公開 issue に書かない）、返事と修正の目安（受領 7 日以内、high 以上は 30 日以内に修正版、公開は修正版のあと）、対象外（利用者が自分で入れた LLM・外部サービスの問題、ゲートウェイを通さない公開など README で禁止している構成）、報告者の表記。README の目次とセキュリティの節からリンクする。
-- [ ] R2: リポジトリの設定で private vulnerability reporting を有効にする（**ユーザーの承認を得てから**、`gh api` で）。
-- [ ] R3: コードスキャン: CodeQL のワークフロー（`python`、`javascript-typescript`〔frontend・extension・mcp 以外の JS〕、`actions`）を PR・main・毎週で実行し、結果を GitHub の code scanning に出す。既定のクエリセット。初回に出た high 以上はこの PR か直後の PR で直すか、誤検知なら理由つきで閉じる。
-- [ ] R4: コンテナイメージのスキャン: CI で `biblioflow-api`（backend）と `biblioflow-frontend` のイメージをビルドし、compose に固定したイメージ（Caddy・pgvector・Valkey・cloudflared・tailscale）とあわせて既知の脆弱性を調べる。修正版がある high / critical で失敗。結果は SARIF で code scanning にも出す。毎週の定期実行でも回す（ベースイメージの新しい脆弱性に気づくため）。直せないものは理由と期限つきの許可リストに書く。
-- [ ] R5: ワークフローの固定と検査: 全ワークフローの `uses:` をコミットの SHA に固定し、版をコメントで残す（Dependabot は SHA 固定のまま更新できる）。CI で `zizmor`（固定版）を全ワークフローに対して実行し、警告で失敗させる。各ジョブの `permissions` を最小にする（既定 `contents: read`、code scanning に出すジョブだけ `security-events: write`）。
-- [ ] R6: ブラウザ拡張の監査: `audit.yml` に `extension` ジョブを足し、`extension/` に実行時の依存がないこと（`package.json` に `dependencies` がない、`npm ls` が空）と、配布 zip の中身が許可したファイルだけであることを確かめる。
-- [ ] R7: `RELEASING.md` に「Security」の節: 報告を受けたときの手順（Draft security advisory → 非公開の fork で修正 → PATCH リリース → advisory の公開と CVE の申請）、リリース前のチェック項目に「code scanning と image scan に open の high 以上がない」を足す。基準 4 の状態を更新する。
-- [ ] R8: 更新の通知（任意、既定オフ）: `.env` の `UPDATE_CHECK=true` のときだけ、API が 1 日 1 回 GitHub の最新リリースを取得し、新しい版があれば admin にだけ設定画面で知らせる（セキュリティ修正を含むかは changelog の `### Security` の有無で示す）。送るのは通常の HTTPS リクエストだけで、識別子や利用状況は送らない。取得は `safe_client` を通す。`install.sh` は聞かない（README に書く）。
-- [ ] R9: CHANGELOG・STATUS.md・README（セキュリティの節）。
+- [x] R1: `SECURITY.md`（英語）。対象の版（最新の minor だけ）、報告の方法（GitHub の private vulnerability reporting。公開 issue に書かない）、返事と修正の目安（受領 7 日以内、high 以上は 30 日以内に修正版、公開は修正版のあと）、対象外（利用者が自分で入れた LLM・外部サービスの問題、ゲートウェイを通さない公開など README で禁止している構成）、報告者の表記。README の目次とセキュリティの節からリンクする。
+- [x] R2: リポジトリの設定で private vulnerability reporting を有効にする（**ユーザーの承認を得てから**、`gh api` で）。
+- [x] R3: コードスキャン: CodeQL のワークフロー（`python`、`javascript-typescript`〔frontend・extension・mcp 以外の JS〕、`actions`）を PR・main・毎週で実行し、結果を GitHub の code scanning に出す。既定のクエリセット。初回に出た high 以上はこの PR か直後の PR で直すか、誤検知なら理由つきで閉じる。
+- [x] R4: コンテナイメージのスキャン: CI で `biblioflow-api`（backend）と `biblioflow-frontend` のイメージをビルドし、compose に固定したイメージ（Caddy・pgvector・Valkey・cloudflared・tailscale）とあわせて既知の脆弱性を調べる。修正版がある high / critical で失敗。結果は SARIF で code scanning にも出す。毎週の定期実行でも回す（ベースイメージの新しい脆弱性に気づくため）。直せないものは理由と期限つきの許可リストに書く。
+- [x] R5: ワークフローの固定と検査: 全ワークフローの `uses:` をコミットの SHA に固定し、版をコメントで残す（Dependabot は SHA 固定のまま更新できる）。CI で `zizmor`（固定版）を全ワークフローに対して実行し、警告で失敗させる。各ジョブの `permissions` を最小にする（既定 `contents: read`、code scanning に出すジョブだけ `security-events: write`）。
+- [x] R6: ブラウザ拡張の監査: `audit.yml` に `extension` ジョブを足し、`extension/` に実行時の依存がないこと（`package.json` に `dependencies` がない、`npm ls` が空）と、配布 zip の中身が許可したファイルだけであることを確かめる。
+- [x] R7: `RELEASING.md` に「Security」の節: 報告を受けたときの手順（Draft security advisory → 非公開の fork で修正 → PATCH リリース → advisory の公開と CVE の申請）、リリース前のチェック項目に「code scanning と image scan に open の high 以上がない」を足す。基準 4 の状態を更新する。
+- [x] R8: 更新の通知（任意、既定オフ）: `.env` の `UPDATE_CHECK=true` のときだけ、API が 1 日 1 回 GitHub の最新リリースを取得し、新しい版があれば admin にだけ設定画面で知らせる（セキュリティ修正を含むかは changelog の `### Security` の有無で示す）。送るのは通常の HTTPS リクエストだけで、識別子や利用状況は送らない。取得は `safe_client` を通す。`install.sh` は聞かない（README に書く）。
+- [x] R9: CHANGELOG・STATUS.md・README（セキュリティの節）。
 
 ## スコープ外
 - 外部の診断・ペネトレーションテスト、バグバウンティ（報奨金）。

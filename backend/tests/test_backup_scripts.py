@@ -238,3 +238,138 @@ def test_restore_reads_legacy_and_suffixed_snapshots_in_same_second(tmp_path: Pa
     )
     assert res.returncode == 0, res.stderr
     assert (backup_dir / "20261214T102030Z-02").is_dir()
+
+
+def _seed_attachments(repo: Path) -> tuple[str, str, str]:
+    paper_id = "11111111-1111-4111-8111-111111111111"
+    epub_id = "22222222-2222-4222-8222-222222222222"
+    snap_id = "33333333-3333-4333-8333-333333333333"
+
+    epub_dir = repo / "data" / "library" / "epubs" / paper_id
+    epub_dir.mkdir(parents=True, exist_ok=True)
+    (epub_dir / f"{epub_id}.epub").write_bytes(b"PK\x03\x04fake-epub")
+    (epub_dir / f"{epub_id}.meta.json").write_text(f'{{"id": "{epub_id}", "filename": "book.epub"}}\n')
+
+    snap_dir = repo / "data" / "library" / "snapshots" / paper_id
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    (snap_dir / f"{snap_id}.html").write_text("<html><title>Test</title><body>hello</body></html>\n")
+    (snap_dir / f"{snap_id}.meta.json").write_text(f'{{"id": "{snap_id}", "url": "https://example.com"}}\n')
+
+    return paper_id, epub_id, snap_id
+
+
+def _run_backup(repo: Path, env: dict[str, str]) -> Path:
+    res = subprocess.run(
+        [str(repo / "scripts" / "backup.sh")],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    snaps = sorted(Path(env["BACKUP_DIR"]).iterdir())
+    return snaps[-1]
+
+
+def _run_restore_check(repo: Path, env: dict[str, str], snap: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(repo / "scripts" / "restore.sh"), "--check", str(snap)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_restore_check_verifies_epubs_and_snapshots_present(tmp_path: Path) -> None:
+    repo, _, env = _setup_sandbox(tmp_path, "20261215T080000Z")
+    _seed_attachments(repo)
+
+    snap = _run_backup(repo, env)
+    manifest = (snap / "MANIFEST").read_text()
+    assert "epub_files=1\n" in manifest
+    assert "snapshot_files=1\n" in manifest
+
+    res = _run_restore_check(repo, env, snap)
+    assert res.returncode == 0, res.stderr
+    assert "EPUB attachment" in res.stdout
+    assert "snapshot attachment" in res.stdout
+
+
+@pytest.mark.parametrize(
+    ("rel_to_remove", "expected_err"),
+    [
+        ("2026/sample.pdf", "PDF(s) referenced by the database are missing"),
+        ("epubs/{paper_id}/{epub_id}.epub", "EPUB file(s) are missing or invalid"),
+        ("epubs/{paper_id}/{epub_id}.meta.json", "EPUB file(s) are missing or invalid"),
+        ("snapshots/{paper_id}/{snap_id}.html", "snapshot file(s) are missing or invalid"),
+        ("snapshots/{paper_id}/{snap_id}.meta.json", "snapshot file(s) are missing or invalid"),
+    ],
+)
+def test_restore_check_fails_when_pdf_epub_or_snapshot_file_missing(
+    tmp_path: Path, rel_to_remove: str, expected_err: str
+) -> None:
+    repo, _, env = _setup_sandbox(tmp_path, "20261215T080000Z")
+    paper_id, epub_id, snap_id = _seed_attachments(repo)
+    snap = _run_backup(repo, env)
+
+    target = snap / "library" / rel_to_remove.format(paper_id=paper_id, epub_id=epub_id, snap_id=snap_id)
+    target.unlink()
+
+    res = _run_restore_check(repo, env, snap)
+    assert res.returncode != 0
+    assert expected_err in res.stderr
+
+
+@pytest.mark.parametrize(
+    ("dir_to_remove", "expected_err"),
+    [
+        ("epubs", "EPUB file count differs from MANIFEST"),
+        ("snapshots", "snapshot file count differs from MANIFEST"),
+    ],
+)
+def test_restore_check_fails_when_attachment_dir_missing(
+    tmp_path: Path, dir_to_remove: str, expected_err: str
+) -> None:
+    repo, _, env = _setup_sandbox(tmp_path, "20261215T080000Z")
+    _seed_attachments(repo)
+    snap = _run_backup(repo, env)
+
+    shutil.rmtree(snap / "library" / dir_to_remove)
+
+    res = _run_restore_check(repo, env, snap)
+    assert res.returncode != 0
+    assert expected_err in res.stderr
+
+
+def test_restore_check_fails_on_symlink_attachment(tmp_path: Path) -> None:
+    repo, _, env = _setup_sandbox(tmp_path, "20261215T080000Z")
+    paper_id, epub_id, _ = _seed_attachments(repo)
+    snap = _run_backup(repo, env)
+
+    epub_file = snap / "library" / "epubs" / paper_id / f"{epub_id}.epub"
+    outside = tmp_path / "outside.epub"
+    outside.write_bytes(b"PK\x03\x04outside")
+    epub_file.unlink()
+    epub_file.symlink_to(outside)
+
+    res = _run_restore_check(repo, env, snap)
+    assert res.returncode != 0
+    assert "EPUB file(s) are missing or invalid" in res.stderr
+
+
+def test_restore_check_legacy_manifest_still_catches_broken_attachment_pair(tmp_path: Path) -> None:
+    repo, backup_dir, env = _setup_sandbox(tmp_path, "20261215T080000Z")
+    sample_pdf = repo / "data" / "library" / "2026" / "sample.pdf"
+    legacy = _create_legacy_snapshot(backup_dir, "20261102T030000Z", sample_pdf)
+
+    paper_id = "11111111-1111-4111-8111-111111111111"
+    snap_id = "33333333-3333-4333-8333-333333333333"
+    snap_dir = legacy / "library" / "snapshots" / paper_id
+    snap_dir.mkdir(parents=True)
+    # Only .meta.json exists; .html is missing.
+    (snap_dir / f"{snap_id}.meta.json").write_text(f'{{"id": "{snap_id}"}}\n')
+
+    res = _run_restore_check(repo, env, legacy)
+    assert res.returncode != 0
+    assert "snapshot file(s) are missing or invalid" in res.stderr

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Back up BiblioFlow: the PostgreSQL database and the PDF library.
+# Back up BiblioFlow: the PostgreSQL database and the library (PDFs, EPUBs, web snapshots).
 #
 #   scripts/backup.sh                 # -> ${BACKUP_DIR:-./backups}/<UTC timestamp>/
 #   BACKUP_DIR=/mnt/nas/biblioflow BACKUP_KEEP=30 scripts/backup.sh
 #
 # Each snapshot contains:
 #   db.dump      pg_dump custom format (restore with scripts/restore.sh)
-#   library/     copy of data/library; unchanged PDFs are hard links to the previous
+#   library/     copy of data/library; unchanged files are hard links to the previous
 #                snapshot (rsync --link-dest), so daily snapshots cost little space
 #   MANIFEST     row counts and file counts, used by `scripts/restore.sh --check`
 # The newest BACKUP_KEEP (default 14) snapshots are kept; older ones are deleted.
@@ -75,7 +75,16 @@ if [ -n "$prev" ] && [ -d "$prev/library" ]; then
   link=(--link-dest "$(cd "$prev/library" && pwd)")
 fi
 rsync -a --exclude '.incoming/' ${link[@]+"${link[@]}"} "$LIBRARY/" "$tmp/library/"
-ok "library copied ($(find "$tmp/library" -type f -name '*.pdf' | wc -l | tr -d ' ') PDFs)"
+pdf_files="$(find "$tmp/library" -type f -name '*.pdf' | wc -l | tr -d ' ')"
+epub_files=0
+if [ -d "$tmp/library/epubs" ]; then
+  epub_files="$(find "$tmp/library/epubs" -mindepth 2 -maxdepth 2 -type f -name '*.epub' | wc -l | tr -d ' ')"
+fi
+snapshot_files=0
+if [ -d "$tmp/library/snapshots" ]; then
+  snapshot_files="$(find "$tmp/library/snapshots" -mindepth 2 -maxdepth 2 -type f -name '*.html' | wc -l | tr -d ' ')"
+fi
+ok "library copied ($pdf_files PDFs, $epub_files EPUBs, $snapshot_files snapshots)"
 
 # 3. Manifest for restore checks.
 counts="$(docker compose exec -T biblioflow-db sh -c \
@@ -87,7 +96,9 @@ counts="$(docker compose exec -T biblioflow-db sh -c \
 {
   echo "created=$stamp"
   echo "$counts" | tr -d '\r'
-  echo "pdf_files=$(find "$tmp/library" -type f -name '*.pdf' | wc -l | tr -d ' ')"
+  echo "pdf_files=$pdf_files"
+  echo "epub_files=$epub_files"
+  echo "snapshot_files=$snapshot_files"
 } > "$tmp/MANIFEST"
 
 # Atomically claim a unique snapshot name (YYYYMMDDTHHMMSSZ, or YYYYMMDDTHHMMSSZ-NN on same-second collision).

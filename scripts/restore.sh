@@ -3,9 +3,10 @@
 #
 #   scripts/restore.sh --check backups/20261104T030000Z
 #       Restores db.dump into a throwaway database, compares the row counts with the
-#       snapshot's MANIFEST and checks that every PDF the database refers to is in the
-#       snapshot's library/. Live data is not touched. Run this regularly: a backup that
-#       was never restored is not known to work.
+#       snapshot's MANIFEST, checks that every PDF the database refers to is in the
+#       snapshot's library/, and checks EPUB and web snapshot attachment files under
+#       library/epubs/ and library/snapshots/. Live data is not touched. Run this
+#       regularly: a backup that was never restored is not known to work.
 #
 #   scripts/restore.sh --yes backups/20261104T030000Z
 #       Replaces the live database and data/library with the snapshot. Takes a fresh
@@ -57,6 +58,64 @@ if [ "$mode" = "--check" ]; then
   done < <(db "psql -U \"\$POSTGRES_USER\" -d $check_db -At -c \"select distinct relative_file_path from papers where has_pdf and relative_file_path is not null\"" | tr -d '\r')
   [ "$missing" -eq 0 ] || die "$missing PDF(s) referenced by the database are missing from $snap/library"
   ok "every PDF referenced by the database is in the snapshot"
+
+  check_attachments() {
+    local kind="$1" dir_name="$2" ext="$3" manifest_key="$4"
+    local base="$snap/library/$dir_name"
+    local att_missing=0 count=0 path stem pair rel
+
+    if [ -L "$base" ] || { [ -e "$base" ] && [ ! -d "$base" ]; }; then
+      die "$snap/library/$dir_name is not a regular directory"
+    fi
+
+    if [ -d "$base" ]; then
+      while IFS= read -r -d '' path; do
+        rel="${path#"$snap/library/"}"
+        stem="${path%."$ext"}"
+        pair="${stem}.meta.json"
+        if [ -L "$path" ] || [ ! -f "$path" ]; then
+          printf '   invalid %s file: %s\n' "$kind" "$rel" >&2
+          att_missing=$((att_missing + 1))
+          continue
+        fi
+        count=$((count + 1))
+        if [ -L "$pair" ] || [ ! -f "$pair" ]; then
+          printf '   missing: %s\n' "${pair#"$snap/library/"}" >&2
+          att_missing=$((att_missing + 1))
+        fi
+      done < <(find "$base" -mindepth 2 -maxdepth 2 \( -type f -o -type l \) -name "*.$ext" -print0)
+
+      while IFS= read -r -d '' path; do
+        rel="${path#"$snap/library/"}"
+        stem="${path%.meta.json}"
+        pair="${stem}.${ext}"
+        if [ -L "$path" ] || [ ! -f "$path" ]; then
+          printf '   invalid %s metadata: %s\n' "$kind" "$rel" >&2
+          att_missing=$((att_missing + 1))
+          continue
+        fi
+        if [ -L "$pair" ] || [ ! -f "$pair" ]; then
+          printf '   missing: %s\n' "${pair#"$snap/library/"}" >&2
+          att_missing=$((att_missing + 1))
+        fi
+      done < <(find "$base" -mindepth 2 -maxdepth 2 \( -type f -o -type l \) -name '*.meta.json' -print0)
+    fi
+
+    [ "$att_missing" -eq 0 ] || die "$att_missing $kind file(s) are missing or invalid in $snap/library/$dir_name"
+
+    local want_count
+    want_count="$(sed -n "s/^${manifest_key}=//p" "$snap/MANIFEST" | tr -d '\r' | head -n 1)"
+    if [ -n "$want_count" ]; then
+      case "$want_count" in
+        ''|*[!0-9]*) die "invalid ${manifest_key} value in $snap/MANIFEST: $want_count" ;;
+      esac
+      [ "$count" -eq "$want_count" ] || die "$kind file count differs from MANIFEST: found $count, manifest has $want_count"
+    fi
+    ok "every $kind attachment in the snapshot is intact ($count)"
+  }
+
+  check_attachments "EPUB" "epubs" "epub" "epub_files"
+  check_attachments "snapshot" "snapshots" "html" "snapshot_files"
   ok "snapshot $snap is restorable"
   exit 0
 fi

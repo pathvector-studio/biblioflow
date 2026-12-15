@@ -108,7 +108,7 @@
 
 ## 6. 進捗ステータス & 再開手順（エージェントはまずここを読むこと）
 
-> 最終更新: 2026-11-10（トラック B・C の完了と #47 まで。次は D の spec と PDF の翻訳の spec。進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
+> 最終更新: 2026-12-15（トラック D はプラグインの仕組みを除いて完了、プラグインは設計 spec `specs/plugin-system.md` が #156 で入り実装は判断待ち。PDF 選択テキストの翻訳は #76 で完了。進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
 
 ### 6.1 フェーズ進捗
 | Phase | 状態 | 備考 |
@@ -118,9 +118,10 @@
 | 4. Frontend Web UI（AI 以外） | ✅ 完了 | `specs/phase4.md` |
 | 公開形態（LAN / Tailscale / Cloudflare Tunnel） | ✅ 完了 | PR #4・#6（旧リポジトリ）。設計詳細は `specs/deploy-modes.md`。Cloudflare Tunnel + Access は実環境で検証済み（2026-11-04） |
 | 3. PDF解析・RAG・マルチモーダル | ✅ 3c（MCP・キーワード検索）、3a/3b（embedding・ハイブリッド検索）、3d（チャット・矩形選択の Vision 解説の API）を実装済み。実プロバイダーでの確認（手動）は未実施 | `specs/phase3.md`、`specs/phase3d.md` |
-| ロードマップ（ブラウザ拡張・エクスポート/インポート・Zotero との機能差） | 進行中（A・B・C は完了。次は D） | `specs/roadmap.md`。ブラウザ拡張とエクスポート/インポートは Phase 3 と並行 |
+| ロードマップ（ブラウザ拡張・エクスポート/インポート・Zotero との機能差） | 進行中（A・B・C は完了。D はプラグインの仕組みを除いて完了、プラグインは設計 spec あり・実装は判断待ち） | `specs/roadmap.md`、`specs/plugin-system.md`（#156） |
 | B. ブラウザ拡張 | ✅ 実装済み（#42、Chromium で確認。Firefox・実際の出版社のサイトは未確認） | `specs/browser-extension.md` |
 | C. エクスポート・インポート | ✅ 完了（#41・#43〜#45） | `specs/export-import.md` |
+| D. Zotero との機能差 | プラグインの仕組みを除いて完了（プラグインは設計 spec `specs/plugin-system.md` が #156 で入り実装は判断待ち） | `specs/roadmap.md`、`specs/plugin-system.md` |
 | 4b. AI 画面（チャット・引用ジャンプ・矩形選択の AI 解説） | ✅ 完了（#36〜#38、Ollama でブラウザ確認） | `specs/phase4b.md` |
 
 ### 6.2 確定済みの設計判断（再検討しない）
