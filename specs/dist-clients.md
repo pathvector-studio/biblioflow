@@ -32,6 +32,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 - ビルドと供給網検査:
   - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
   - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`、`icons/icon-(16|48|96|128)\.png` を許可し `store/` は除外）を検証する。`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブも `readVersion()` を使うよう #134 で統一済み。
+  - 2026-12-15 の CWS 提出用 zip 作成・検証（v1 基準 6-2 準備、版 `0.4.0`）: `node extension/build.mjs` で `extension/dist/biblioflow-clipper-chrome-0.4.0.zip`（23,302 B、Firefox 版は 23,393 B）を生成し、`node scripts/check-extension.mjs`（Chrome/Firefox 各 20 ファイル、依存ゼロ・ホワイトリスト通過）と `node --test 'extension/test/*.test.js'`（30/30 成功）を通した。`python3 -m zipfile -l` で Chrome 版の中身（計 20 ファイル、非圧縮計 48,602 B: `manifest.json` 918 B、`_locales/{en,ja}/messages.json` 2 件、`icons/icon-{16,48,96,128}.png` 4 件、`popup.{html,js}`・`options.{html,js}`・`ui.css` 5 件、`src/{api,background,bytes,extract,page,save,settings,ui}.js` 8 件）を確認し、秘密・個人情報・不要ファイル（`test/`・`store/`・ソースマップ等）がないことを確かめた。zip は `extension/dist/`（`.gitignore` 対象）に残しコミットしない。
 
 ---
 
