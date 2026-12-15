@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.v1 import related as related_api
 from app.db.session import get_sessionmaker
 from app.models import PaperRelation
+from app.models.paper import IdentifierType, Paper
 from tests.helpers import join_workspace
 
 API = "/api/v1"
@@ -212,3 +213,109 @@ async def test_editor_role_empty_list_cross_workspace_unlink_and_trash_limit(log
     assert (await owner.delete(f"{API}/papers/{p2}")).status_code == 204
     assert (await editor.delete(url(p2, p1))).status_code == 404
     assert (await editor.put(url(p1, p3))).status_code == 409
+
+
+# ---------------------------------------------------------------- boundaries
+async def _bulk_link(ws_id: uuid.UUID, hub: uuid.UUID, n: int) -> None:
+    """Insert ``n`` papers straight into the database and link each one to ``hub`` (the API path is too slow for
+    hundreds of rows)."""
+    ids = [uuid.uuid4() for _ in range(n)]
+    async with get_sessionmaker()() as db:
+        db.add_all(
+            Paper(
+                id=pid, workspace_id=ws_id, identifier=f"BF-BULK{k:04d}", identifier_type=IdentifierType.internal,
+                title=f"Bulk neighbour {k:04d}",
+            )
+            for k, pid in enumerate(ids)
+        )
+        await db.flush()
+        db.add_all(PaperRelation(paper_a_id=a, paper_b_id=b) for a, b in (related_api._pair(hub, pid) for pid in ids))
+        await db.commit()
+
+
+async def _paper_ws(c, pid) -> uuid.UUID:
+    r = await c.get(f"{API}/papers/{pid}")
+    assert r.status_code == 200, r.text
+    return uuid.UUID(r.json()["workspace_id"])
+
+
+async def test_real_limit_of_200_on_both_ends(login, resolver):
+    # The documented limit, not a monkeypatched one: 199 existing + 1 is allowed, the 201st is 409 from either side.
+    assert related_api.MAX_PER_PAPER == 200
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    await _bulk_link(await _paper_ws(c, hub), uuid.UUID(hub), 199)
+    x, y = await add(c, "X two-hundredth"), await add(c, "Y two-hundred-first")
+
+    assert (await c.put(url(hub, x))).status_code == 200
+    assert len(await related_ids(c, hub)) == 200
+    assert (await c.put(url(hub, y))).status_code == 409
+    assert (await c.put(url(y, hub))).status_code == 409  # the full end is the other one
+    assert (await c.put(url(hub, x))).status_code == 200  # idempotent at the limit
+    assert await n_links() == 200
+    assert await related_ids(c, y) == []
+
+    # freeing one slot makes room again
+    assert (await c.delete(url(x, hub))).status_code == 204
+    assert (await c.put(url(y, hub))).status_code == 200
+    assert await n_links() == 200
+
+
+async def test_path_forms_of_self_and_bad_ids(login, resolver):
+    _, c = await login("a@example.com")
+    p = await add(c, "Main paper")
+    # the same id written in upper case is still the paper itself
+    assert (await c.put(url(p, p.upper()))).status_code == 422
+    for bad in ("not-a-uuid", "..%2Fx"):
+        assert (await c.put(url(p, bad))).status_code in (404, 422)
+        assert (await c.delete(url(p, bad))).status_code in (404, 422)
+    assert (await c.get(url("not-a-uuid"))).status_code == 422
+    assert await n_links() == 0
+
+
+async def test_roles_across_two_workspaces_and_after_membership_changes(login, resolver):
+    _, owner = await login("o@example.com")
+    member_user, member = await login("m@example.com")
+    ws_edit = (await owner.post(f"{API}/workspaces", json={"name": "Edit Lab"})).json()["id"]
+    ws_view = (await owner.post(f"{API}/workspaces", json={"name": "View Lab"})).json()["id"]
+    await join_workspace(owner, member, ws_edit, "m@example.com", "editor")
+    await join_workspace(owner, member, ws_view, "m@example.com", "viewer")
+    e1 = await add(owner, "Edit one", workspace_id=ws_edit)
+    e2 = await add(owner, "Edit two", workspace_id=ws_edit)
+    v1 = await add(owner, "View one", workspace_id=ws_view)
+
+    # editor of the left side, viewer of the right: visible, so another workspace is 422 (not 404)
+    assert (await member.put(url(e1, v1))).status_code == 422
+    # viewer of the left side: the role is checked before the target, so 404
+    assert (await member.put(url(v1, e1))).status_code == 404
+    assert await n_links() == 0
+
+    assert (await member.put(url(e1, e2))).status_code == 200
+    # demoted to viewer: still lists, can no longer change, and the link stays
+    r = await owner.patch(f"{API}/workspaces/{ws_edit}/members/{member_user.id}", json={"role": "viewer"})
+    assert r.status_code == 200, r.text
+    assert await related_ids(member, e1) == [e2]
+    assert (await member.delete(url(e1, e2))).status_code == 404
+    assert (await member.put(url(e2, e1))).status_code == 404
+    # removed from the workspace: nothing is visible any more; links made by the member survive
+    assert (await owner.delete(f"{API}/workspaces/{ws_edit}/members/{member_user.id}")).status_code == 204
+    assert (await member.get(url(e1))).status_code == 404
+    assert await related_ids(owner, e1) == [e2]
+
+
+async def test_links_between_two_trashed_papers(login, resolver):
+    _, c = await login("a@example.com")
+    p, q, r = await add(c, "Paper P"), await add(c, "Paper Q"), await add(c, "Paper R")
+    assert (await c.put(url(p, q))).status_code == 200
+    assert (await c.put(url(p, r))).status_code == 200
+    for pid in (p, q):
+        assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert await related_ids(c, r) == []  # p is in the trash
+    assert await n_links() == 2
+    # restoring only one end: the other end is still hidden from it
+    assert (await c.post(f"{API}/papers/{q}/restore")).status_code == 200
+    assert await related_ids(c, q) == []
+    assert (await c.put(url(q, p))).status_code == 404  # and cannot be linked again through the trashed end
+    assert await n_links() == 2
+    assert (await c.post(f"{API}/papers/{p}/restore")).status_code == 200
+    assert await related_ids(c, p) == [q, r]
