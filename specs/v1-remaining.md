@@ -88,6 +88,7 @@
 
 ### 6-2. Chrome Web Store（BiblioFlow Clipper）
 - **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。スクリーンショットとプロモ画像（R10）はない。ストアのアカウント・提出はしていない。
+  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
 - **未充足**: R10（`1280×800` のスクリーンショット 2〜3 枚、`440×280` の小プロモタイル）、プライバシーポリシーの公開 URL、デベロッパー登録、提出と審査の通過。
 - **かおる必須**:
   - Chrome Web Store のデベロッパー登録（初回の登録料・本人確認・EU DSA の Trader 区分の選択）。
