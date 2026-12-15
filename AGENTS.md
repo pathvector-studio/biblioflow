@@ -108,7 +108,7 @@
 
 ## 6. 進捗ステータス & 再開手順（エージェントはまずここを読むこと）
 
-> 最終更新: 2026-12-15 午後（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
+> 最終更新: 2026-12-15 夕（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`、リリース前スモークは `specs/release-smoke.md`、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
 
 ### 6.1 フェーズ進捗
 | Phase | 状態 | 備考 |
@@ -195,7 +195,7 @@ gh auth status                          # 切れていれば `gh auth login`
 - リリース: 手順・バージョンの基準・チェックリストは `RELEASING.md`。バージョンは `VERSION` だけで決め、`scripts/version.py set X.Y.Z` で全コピーを書き換える。PR ごとに `CHANGELOG.md` の `[Unreleased]` に利用者向けの 1〜3 行を足す（CI の `changelog` が検査。CI・テストだけの PR は `skip-changelog` ラベル）。**セッションを終えるときは、そのセッションでマージした変更が CHANGELOG に載っているか確かめ、なければ追記の PR を出す。** タグの push と GitHub Release の作成はユーザーが行う。
 - マージ手順: `main` はルールセット（ID 26612371）で保護されている。直接 push・force push・削除は禁止、PR には承認 1 件（コードオーナー）が必要。Organization Admin は「PR のみ」バイパスできるので、CI green を確認してから `gh pr merge <N> --squash --admin` でマージする。
 - ブランチの更新は rebase + force push ではなく、`git merge origin/main` で行う（Claude Code の auto mode では force push が拒否される）。PR を積み重ねた場合は、下の PR を squash merge した後に上の PR のベースを `main` に付け替え、`main` をマージして衝突を解消する。
-- 脆弱性の検査: `codeql.yml`（python・JS/TS・actions）と `image-scan.yml`（Grype をダイジェストで固定して `docker run`）。自前の api・frontend のイメージは修正版のある high 以上で失敗し、直せないものだけ `.grype.yaml` に理由と見直す日付つきで足す。compose に固定した他者のイメージは報告だけ（code scanning）。自前のイメージはビルド時に OS のパッケージを更新し、frontend の実行用イメージには npm を入れない。
+- 脆弱性の検査: `codeql.yml`（python・JS/TS・actions）と `image-scan.yml`（Grype をダイジェストで固定して `docker run`）。自前の api・frontend のイメージは修正版のある high 以上で失敗し、直せないものだけ `.grype.yaml` に理由と見直す日付つきで足す。compose に固定した他者のイメージは報告だけ（code scanning）。自前のイメージはビルド時に OS のパッケージを更新し、backend の実行用イメージには pip を、frontend の実行用イメージには npm を入れない（#175）。
 - GitHub Actions: `uses:` は必ずコミットの SHA に固定し、版をコメントで残す（`@<sha> # vX.Y.Z`。Dependabot が SHA のまま更新する）。checkout は `persist-credentials: false`、setup-node / setup-uv のキャッシュは使わない（タグの push でも動くため）。CI の `zizmor` ジョブが検査する。`docker run` で使うイメージもダイジェストで固定する。
 - 依存関係: `.github/dependabot.yml`（npm / uv / Dockerfile / compose のイメージ / Actions を毎週。minor・patch はエコシステムごとに 1 PR にまとめる）。リポジトリ設定で Dependabot alerts とセキュリティ更新を有効にしてある。`.github/workflows/audit.yml` は PR・main・毎週月曜に、本番依存の既知脆弱性を検査する（`npm audit --omit=dev --audit-level=high`、uv.lock から `pip-audit`）。Dependabot の PR も通常の PR と同じく、CI green を確認してから admin マージする。
 - 保留中のメジャー更新（2026-11-05、`dependabot.yml` の `ignore` に理由つきで記載）: **pdfjs-dist 5 以降**（`react-pdf-highlighter-extended` 8.x が pdfjs-dist ^4 に依存し、worker は API と同じ版でなければならない。5.6.83〜6.2.108 未満には GHSA-hq66-cqwq-w95j もある。ハイライタが 6.2.108 以降に対応したら外す）、**Python 3.13 以降のイメージ**（3.15 は onnxruntime と pyyaml の cp315 wheel がない。上げるときは `requires-python` と uv.lock も一緒に）。フロントは Next 16・TypeScript 6 で、lint は `eslint .`（flat config の `eslint.config.mjs`。`next lint` は廃止）。
