@@ -13,7 +13,7 @@ from app.core.security import SCOPE_WRITE_PAPERS
 from app.db.session import get_db
 from app.models.workspace import WorkspaceRole
 from app.schemas.imports import ImportItemOut, ImportSummary
-from app.services import import_apply
+from app.services import import_apply, webhooks
 from app.services.importers import ImportFormatError
 from app.services.importers.isolated import parse_file_isolated
 
@@ -87,6 +87,7 @@ async def _run(
         await db.rollback()
     else:
         await db.commit()
+        await webhooks.emit(ws.id, "paper.created", [r.paper_id for r in outcome.results if r.status == "new" and r.paper_id])
 
     bad = [r for r in outcome.results if r.status == "unreadable"]
     return ImportSummary(

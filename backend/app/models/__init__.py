@@ -10,10 +10,11 @@ from app.models.paper_relation import PaperRelation
 from app.models.saved_search import SavedSearch
 from app.models.tag import Tag, paper_tags
 from app.models.user import User
+from app.models.webhook import Webhook, WebhookDelivery
 from app.models.workspace import Workspace, WorkspaceInvitation, WorkspaceKind, WorkspaceMember, WorkspaceRole
 
 __all__ = [
     "Annotation", "AnnotationKind", "ApiKey", "AutoExport", "ChatConversation", "ChatMessage", "ChatMessageStatus", "ChatRole", "Collection", "IdentifierType", "ImportJob", "IndexStatus",
-    "Paper", "PaperChunk", "PaperRelation", "PaperStatus", "SavedSearch", "Tag", "User", "Workspace", "WorkspaceInvitation",
+    "Paper", "PaperChunk", "PaperRelation", "PaperStatus", "SavedSearch", "Tag", "User", "Webhook", "WebhookDelivery", "Workspace", "WorkspaceInvitation",
     "WorkspaceKind", "WorkspaceMember", "WorkspaceRole", "paper_collections", "paper_tags",
 ]

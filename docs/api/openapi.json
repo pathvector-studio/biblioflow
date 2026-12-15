@@ -4713,6 +4713,456 @@
         "title": "WebSnapshotCreate",
         "type": "object"
       },
+      "WebhookCreate": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Description",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "enum": [
+                "paper.created",
+                "paper.pdf_attached",
+                "paper.indexed",
+                "paper.trashed",
+                "paper.restored",
+                "paper.deleted",
+                "import_job.finished"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "url": {
+            "description": "https only",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "WebhookCreate",
+        "type": "object"
+      },
+      "WebhookDeliveryOut": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "success",
+              "http_error",
+              "timeout",
+              "network_error",
+              "blocked"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "event_type",
+          "attempt",
+          "host",
+          "status_code",
+          "outcome",
+          "duration_ms",
+          "created_at"
+        ],
+        "title": "WebhookDeliveryOut",
+        "type": "object"
+      },
+      "WebhookEvent": {
+        "description": "The body of every delivery. Deliberately thin: no title, authors, text or notes. Fetch details with a PAT.\n\nReceivers must ignore event types and properties they do not know (new ones are added in minor versions).",
+        "properties": {
+          "id": {
+            "description": "Event id; the same on every retry (use it to drop duplicates)",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "subject_id": {
+            "description": "The paper (paper.*), the import job (import_job.*) or the webhook itself (webhook.test)",
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "paper.created",
+              "paper.pdf_attached",
+              "paper.indexed",
+              "paper.trashed",
+              "paper.restored",
+              "paper.deleted",
+              "import_job.finished",
+              "webhook.test"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "const": "1",
+            "description": "Shape of this payload; raised only on a breaking change",
+            "title": "Version",
+            "type": "string"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "version",
+          "occurred_at",
+          "workspace_id",
+          "subject_id"
+        ],
+        "title": "WebhookEvent",
+        "type": "object"
+      },
+      "WebhookOut": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "disabled_reason": {
+            "anyOf": [
+              {
+                "const": "failures",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disabled Reason"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_delivery_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery At"
+          },
+          "last_delivery_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery Ok"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url_display": {
+            "description": "Scheme, host and port only: the path and query may carry a token",
+            "title": "Url Display",
+            "type": "string"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "url_display",
+          "description",
+          "events",
+          "enabled",
+          "disabled_reason",
+          "consecutive_failures",
+          "last_delivery_at",
+          "last_delivery_ok",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WebhookOut",
+        "type": "object"
+      },
+      "WebhookPatch": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "paper.created",
+                    "paper.pdf_attached",
+                    "paper.indexed",
+                    "paper.trashed",
+                    "paper.restored",
+                    "paper.deleted",
+                    "import_job.finished"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "WebhookPatch",
+        "type": "object"
+      },
+      "WebhookTestQueued": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "WebhookTestQueued",
+        "type": "object"
+      },
+      "WebhookWithSecret": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "disabled_reason": {
+            "anyOf": [
+              {
+                "const": "failures",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disabled Reason"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_delivery_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery At"
+          },
+          "last_delivery_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery Ok"
+          },
+          "secret": {
+            "description": "Shown only in this response (creation or rotation)",
+            "title": "Secret",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url_display": {
+            "description": "Scheme, host and port only: the path and query may carry a token",
+            "title": "Url Display",
+            "type": "string"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "url_display",
+          "description",
+          "events",
+          "enabled",
+          "disabled_reason",
+          "consecutive_failures",
+          "last_delivery_at",
+          "last_delivery_ok",
+          "created_at",
+          "updated_at",
+          "secret"
+        ],
+        "title": "WebhookWithSecret",
+        "type": "object"
+      },
       "WorkspaceCreate": {
         "properties": {
           "name": {
@@ -9466,6 +9916,637 @@
         "tags": [
           "saved-searches"
         ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/webhooks": {
+      "get": {
+        "operationId": "list_webhooks_api_v1_workspaces__workspace_id__webhooks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookOut"
+                  },
+                  "title": "Response List Webhooks Api V1 Workspaces  Workspace Id  Webhooks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Webhooks",
+        "tags": [
+          "webhooks"
+        ]
+      },
+      "post": {
+        "description": "Register a webhook. The response carries the signing secret; it is not shown again (rotate to get a new one).",
+        "operationId": "create_webhook_api_v1_workspaces__workspace_id__webhooks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookWithSecret"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/webhooks/{webhook_id}": {
+      "delete": {
+        "operationId": "delete_webhook_api_v1_workspaces__workspace_id__webhooks__webhook_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      },
+      "patch": {
+        "description": "Change the URL, description, events, or turn it on / off. Turning it on clears the failure counter.",
+        "operationId": "update_webhook_api_v1_workspaces__workspace_id__webhooks__webhook_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/webhooks/{webhook_id}/deliveries": {
+      "get": {
+        "description": "The newest delivery attempts (at most 50): host and outcome only, never the body or the full URL.",
+        "operationId": "list_deliveries_api_v1_workspaces__workspace_id__webhooks__webhook_id__deliveries_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookDeliveryOut"
+                  },
+                  "title": "Response List Deliveries Api V1 Workspaces  Workspace Id  Webhooks  Webhook Id  Deliveries Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Deliveries",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "description": "Replace the signing secret. The old one stops working at once (deliveries still queued use the new one).",
+        "operationId": "rotate_secret_api_v1_workspaces__workspace_id__webhooks__webhook_id__rotate_secret_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookWithSecret"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Secret",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/webhooks/{webhook_id}/test": {
+      "post": {
+        "description": "Queue a ``webhook.test`` event to this webhook only (also when it is turned off). One attempt, no retry, and\nit does not count towards the automatic stop. The outcome appears in the deliveries a few seconds later.",
+        "operationId": "send_test_api_v1_workspaces__workspace_id__webhooks__webhook_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Test",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    }
+  },
+  "webhooks": {
+    "import_job.finished": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "import_job_finishedimport_job_finished_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "An import from the server folder finished (done or failed)."
+      }
+    },
+    "paper.created": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "paper_createdpaper_created_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A paper (or book) was added to the workspace: upload, metadata-only, Watch Folder, import."
+      }
+    },
+    "paper.deleted": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "paper_deletedpaper_deleted_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The paper was deleted for good (from the trash, or merged into another paper)."
+      }
+    },
+    "paper.indexed": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "paper_indexedpaper_indexed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The text of the paper's PDF was indexed (keyword search works; embeddings may follow later)."
+      }
+    },
+    "paper.pdf_attached": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "paper_pdf_attachedpaper_pdf_attached_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A PDF was attached to a paper that had none (e.g. a wishlist entry)."
+      }
+    },
+    "paper.restored": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "paper_restoredpaper_restored_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The paper was taken out of the trash."
+      }
+    },
+    "paper.trashed": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "paper_trashedpaper_trashed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The paper was moved to the trash."
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "description": "Headers: `X-BiblioFlow-Signature: v1=<hex HMAC-SHA256>` of `<timestamp>.<raw body>` keyed with the webhook secret, `X-BiblioFlow-Timestamp` (Unix seconds), `X-BiblioFlow-Event-Id`, `X-BiblioFlow-Event`. Reply 2xx quickly; the response body is ignored. See docs/integrations.md.",
+        "operationId": "webhook_testwebhook_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any 2xx: delivered"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sent by the test button to one webhook only."
       }
     }
   }

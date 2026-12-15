@@ -78,6 +78,15 @@ BASE = {
                 },
             },
             "Tag": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+            "Event": {
+                "type": "object",
+                "required": ["id", "type", "subject_id"],
+                "properties": {
+                    "id": {"type": "string", "format": "uuid"},
+                    "type": {"type": "string", "enum": ["paper.created", "paper.trashed"]},
+                    "subject_id": {"type": "string", "format": "uuid"},
+                },
+            },
             "PaperCreate": {
                 "type": "object",
                 "required": ["title"],
@@ -88,6 +97,18 @@ BASE = {
                 },
             },
         }
+    },
+    "webhooks": {
+        name: {
+            "post": {
+                "requestBody": {
+                    "required": True,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}},
+                },
+                "responses": {"204": {"description": "ok"}},
+            }
+        }
+        for name in ("paper.created", "paper.trashed")
     },
 }
 
@@ -252,6 +273,44 @@ def test_additions_are_compatible():
     assert any(".venue: optional request property added" in c for c in compatible)
 
 
+def test_webhook_event_type_removed():
+    assert_breaking(lambda d: d["webhooks"].pop("paper.trashed"), "webhook paper.trashed: event type removed")
+
+
+def test_webhook_property_removed():
+    breaking, _ = changed(lambda d: schemas(d)["Event"]["properties"].pop("subject_id"))
+    assert "webhook paper.created body (application/json).subject_id: response property removed" in breaking
+
+
+def test_webhook_property_widened_or_optional_is_breaking():
+    def m(d):
+        schemas(d)["Event"]["properties"]["subject_id"] = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+        schemas(d)["Event"]["required"].remove("id")
+
+    breaking, _ = changed(m)
+    assert any(".subject_id: response type changed" in line for line in breaking), breaking
+    assert any(".id: response property no longer required" in line for line in breaking), breaking
+
+
+def test_webhook_additions_are_compatible():
+    def m(d):
+        d["webhooks"]["paper.indexed"] = copy.deepcopy(d["webhooks"]["paper.created"])
+        schemas(d)["Event"]["properties"]["version"] = {"type": "string"}
+        schemas(d)["Event"]["properties"]["type"]["enum"].append("paper.indexed")
+
+    breaking, compatible = changed(m)
+    assert breaking == []
+    assert "webhook paper.indexed: event type added" in compatible
+    assert any(".version: response property added" in c for c in compatible)
+
+
+def test_snapshot_without_webhooks_to_one_with_them_is_compatible():
+    old = copy.deepcopy(BASE)
+    old.pop("webhooks")
+    breaking, compatible = oa.diff(old, BASE)
+    assert breaking == [] and "webhook paper.created: event type added" in compatible
+
+
 def test_errors_responses_are_ignored():
     assert changed(lambda d: light(d)["responses"].pop("422")) == ([], [])
 
@@ -327,3 +386,11 @@ def test_snapshot_is_v1_only_and_sorted():
 def test_snapshot_has_public_endpoints(path):
     doc = json.loads((ROOT / "docs" / "api" / "openapi.json").read_text(encoding="utf-8"))
     assert path in doc["paths"]
+
+
+def test_snapshot_has_webhook_events():
+    doc = json.loads((ROOT / "docs" / "api" / "openapi.json").read_text(encoding="utf-8"))
+    assert {"paper.created", "paper.indexed", "paper.deleted", "import_job.finished"} <= set(doc["webhooks"])
+    body = doc["webhooks"]["paper.created"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+    event = doc["components"]["schemas"][body["$ref"].rsplit("/", 1)[1]]
+    assert set(event["properties"]) == {"id", "type", "version", "occurred_at", "workspace_id", "subject_id"}

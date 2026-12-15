@@ -27,7 +27,7 @@ from app.models.chunk import PaperChunk
 from app.models.paper import IndexStatus, Paper
 from app.models.workspace import Workspace
 from app.schemas.metadata import MetadataResolver
-from app.services import embedding
+from app.services import embedding, webhooks
 from app.services.embedding import EmbeddingError, ModelNotReady
 from app.services.ingest import IngestError, ingest_pdf, safe_original_name
 from app.services.metadata import get_resolver
@@ -94,6 +94,7 @@ async def process_paper(ctx: dict[str, Any], paper_id: str) -> str:
         embeds = embedding.get_embedder() is not None and bool(rows)
         paper.index_status = IndexStatus.ready
         await db.commit()
+        await webhooks.emit(paper.workspace_id, "paper.indexed", [paper.id], pool=ctx.get("redis"), sessionmaker=sessionmaker)
         if embeds and not await enqueue_embed_paper(paper.id, ctx.get("redis")):
             logger.warning("could not queue embed_paper for %s; the backfill cron will", paper_id)
         return "ok"
@@ -484,3 +485,25 @@ async def run_import_job(ctx: dict[str, Any], job_id: str) -> str:
     )
     logger.info("import job %s: %s", job_id, status)
     return status
+
+
+# ------------------------------------------------------------------ outgoing webhooks
+WEBHOOK_DELIVERY_TIMEOUT = 30
+
+
+async def dispatch_webhook_events(ctx: dict[str, Any], workspace_id: str, events: list[dict[str, str]]) -> int:
+    """Fan events out into one ``deliver_webhook`` job per subscribed, enabled webhook of the workspace."""
+    from app.services import webhooks
+
+    return await webhooks.dispatch(workspace_id, events, sessionmaker=get_sessionmaker(), pool=ctx["redis"])
+
+
+async def deliver_webhook(ctx: dict[str, Any], webhook_id: str, event: dict[str, str]) -> str:
+    """One signed POST; transient failures are retried with a growing delay up to ``webhooks.MAX_ATTEMPTS``."""
+    from app.services import webhooks
+
+    attempt = int(ctx.get("job_try", 1))
+    result = await webhooks.deliver(webhook_id, event, attempt=attempt, sessionmaker=get_sessionmaker())
+    if result.retry:
+        raise Retry(defer=webhooks.retry_delay(attempt))
+    return result.outcome

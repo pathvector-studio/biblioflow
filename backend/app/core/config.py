@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # asks about is sent (to openlibrary.org), when they press the button.
     book_lookup_enabled: bool = False
     update_check: bool = False  # opt-in: once a day, ask GitHub for the latest release (admin sees it in Settings)
+    # Outgoing webhooks (specs/plugin-system.md, Q2): private addresses are refused unless the admin lists the host
+    # name or a CIDR here (comma separated, e.g. "n8n.lab.example,10.20.0.0/16"). Loopback and link-local stay refused.
+    webhook_allowed_private_hosts: str = ""
 
     # Chat / vision (Phase 3d). Off by default (`none`): chat and explain-region answer 503 `llm_disabled`.
     # The model string handed to LiteLLM is built from the provider (see `app.services.llm`).
