@@ -48,6 +48,11 @@
 
 ### 5-3. 保守者以外の利用者 3 人
 - **現状**: 外部利用者の記録はない。`SUPPORT.md`（#120）、Discussions、`install.sh` の配信はある。
+  - 2026-12-15 の初回導入・報告経路の読み取り点検: `install.sh`、`README.md` 導入部（Quick start / Setup / Create a user）、`.github/ISSUE_TEMPLATE/`（`bug.yml`・`feature.yml`・`config.yml`）、GitHub Discussions カテゴリ（`gh api` で確認: 有効、既定 6 種 `Announcements` / `General` / `Ideas` / `Polls` / `Q&A` [回答可] / `Show and tell`）、`SUPPORT.md` を確認。壊れたリンク・矛盾した手順・テンプレートの欠落は**なし**（ラベル `bug` / `enhancement` も存在）。
+  - 見つけた論点（公開文面・運用判断に関わるため今回は未修正）:
+    - 前提条件: `README.md` Quick start は「Docker with Compose v2」のみ記載で、`install.sh` が必須とする `git`（およびワンライナーの `curl`）は未記載。手動手順（Or by hand）は `git clone` と Linux の `APP_UID`/`data/` 権限を省略。
+    - 失敗時の次の一手: `install.sh` の別インスタンス競合エラーに `CORS_ALLOWED_ORIGINS` の変更案内がない（ポート競合エラーにはあり）。起動失敗時の出力や `README.md` 導入部から `SUPPORT.md`・Discussions / Issues への導線がない（`README.md` の `SUPPORT.md` リンクは末尾の Sponsoring 節のみ）。
+    - 報告テンプレート・経路: `bug.yml` は版・到達方法・手順・ログ・環境を集める構成だが、`Version` の placeholder が `0.3.0` のまま（現行 `0.4.0`）、ログ例は `biblioflow-api` / `biblioflow-worker` のみで起動失敗時の `docker compose ps` や gateway / frontend には未言及。Discussions は既定カテゴリのままで、スポット導入支援の相談先も含め構成は保守者判断。
 - **未充足**: 保守者以外の 3 人が実際に使っていること（誰が数えるか・何をもって「使っている」とするかの定義も未定）。
 - **かおる必須**:
   - 「利用者」の定義を決める（例: 自分でインストールして 1 週間以上使った人、または研究室の共有ワークスペースのメンバー）。
