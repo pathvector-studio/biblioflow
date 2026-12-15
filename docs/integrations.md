@@ -78,8 +78,8 @@ releases. Removing a type or a field, or changing a field's type, is a breaking 
   - `X-BiblioFlow-Timestamp`: Unix time in seconds when this attempt was signed
   - `X-BiblioFlow-Event-Id`: the event `id` (the same on every retry: use it to drop duplicates)
   - `X-BiblioFlow-Event`: the event type
-- Any 2xx counts as delivered. BiblioFlow waits at most 10 seconds (5 to connect) and **never reads the response
-  body**; answer at once and do slow work afterwards.
+- Any 2xx counts as delivered. BiblioFlow waits at most 10 seconds for each read (5 to connect), 20 seconds
+  for the whole attempt, and **never reads the response body**; answer at once and do slow work afterwards.
 - Redirects are not followed (a 3xx is a failure).
 - Timeouts, network errors, 5xx, 408, 425 and 429 are retried, 5 attempts in all, after 10 s, 40 s, 160 s and 640 s.
   Other answers are not retried. Events can arrive out of order.
