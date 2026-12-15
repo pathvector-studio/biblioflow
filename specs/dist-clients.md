@@ -27,7 +27,8 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - Firefox: `background: { scripts: ["src/background.js"], type: "module" }`、`browser_specific_settings.gecko: { id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}", strict_min_version: "128.0", data_collection_permissions: { required: ["none"] } }`。
 - ストア提出資料（#134 で文案を整備済み）:
   - `extension/store/` に `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md` を配置済み（R9）。
-  - **残っているもの**: `extension/store/screenshots/`（スクリーンショット・プロモ画像、R10）、`web-ext lint` の警告 0 確認（R8）、Firefox 実機での動作確認（R11）。
+  - `extension/store/screenshots/` にスクリーンショット 3 枚（`1280×800`）と小プロモタイル（`440×280`）を配置済み（R10）。
+  - **残っているもの**: `web-ext lint` の警告 0 確認（R8）、Firefox 実機での動作確認（R11）。
 - ビルドと供給網検査:
   - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
   - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`、`icons/icon-(16|48|96|128)\.png` を許可し `store/` は除外）を検証する。`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブも `readVersion()` を使うよう #134 で統一済み。
@@ -75,10 +76,14 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
     - `listing-en.md` / `listing-ja.md`: 拡張名、短い説明（CWS 132 文字以内）、詳細説明、カテゴリ案、サポート URL・ホームページ URL。
     - `privacy.md`: Chrome Web Store「Privacy practices」および Firefox AMO プライバシーポリシー用の開示文案（単一目的、権限ごとの正当化、リモートコード不使用、データ収集なし、ユーザーの自己ホストサーバーへの送信のみであること）。
     - `reviewer-notes.md`: CWS / AMO 審査担当者向けメモ（自己ホスト型サーバーのためインストール時ホスト権限ではなく `optional_host_permissions` を使う理由、`scripting` がクリック時のみ実行され PAT をページへ渡さない設計、ビルド変換なしの素の JS であり追加のソースアーカイブ不要であること、サーバーなしでも arXiv ページ等で抽出 UI を確認できる手順）。
-- [ ] R10: **ストア掲載アセット（スクリーンショット・プロモ画像）の準備**:
+- [x] R10: **ストア掲載アセット（スクリーンショット・プロモ画像）の準備**:
   - 一時テストインスタンス（偽データ・オープンアクセス論文、ローカル LLM または未設定、`specs/community.md` R5 と同じ衛生基準）でスクリーンショットを撮影し、`extension/store/screenshots/` に置く（`1280×800` PNG、2〜3 枚: 論文ページ上のポップアップ、保存完了＋BiblioFlow で開くリンク、設定画面）。
   - CWS 用の小プロモタイル（`440×280` PNG、任意だが推奨）と `128×128` ストアアイコンを用意する。
   - 個人の URL・IP・メール・実トークンが一切写っていないことを目視と `scripts/check-private-info.py` で確認する。
+  - 実施（2026-12-15）: `BF_INSTANCE=biblioflow-shots` の一時インスタンス（`127.0.0.1:3190`、`EMBEDDING_PROVIDER=none`・`LLM_PROVIDER=none`、偽ユーザー `demo@example.com`、7 日の PAT）に、ヘッドレス Chromium（Playwright の公式コンテナ。リポジトリの依存には入れていない）で `extension/dist/chrome` を読み込み、arXiv のオープンアクセス論文（1810.04805）を実際に PDF つきで保存して撮影した。`01-popup-on-paper.png`（検出結果のポップアップ）、`02-saved-open-in-biblioflow.png`（保存完了と「Open in BiblioFlow」）、`03-settings.png`（設定画面と接続テスト。PAT は保存後に空になる password 欄で、値は写っていない）、`promo-small-440x280.png`（アイコンと掲載文の短い説明だけ）。
+  - 撮り方の制約: ヘッドレスではツールバーのポップアップを画面ごと撮れない（`chrome.action.openPopup()` は成功するがページとして取れない）ため、ポップアップは `popup.html` をタブで開き、撮影用のハーネスで `tabs.query` の「アクティブなタブ」を論文のタブに向けて動かした。権限ダイアログを出さないよう、撮影用のコピーの manifest にだけ `host_permissions`（一時インスタンスと arXiv）を足した（配布物の manifest は変えていない）。01・02 は論文ページとポップアップの実際のキャプチャを重ねたもので（背景を少し暗くし、影を付けただけ。UI は描いていない）、ブラウザのツールバーは写っていない。
+  - ストアアイコン（`128×128`）は `extension/icons/icon-128.png` をそのまま使う。
+  - `scripts/check-private-info.py` は `*.png` を検査しない（`SKIP_FILES`）ため、画像は目視で確認した（写るのは `http://localhost:3190`、ワークスペース名 `Personal`、arXiv の公開情報だけ）。PNG にテキストのチャンクがないことも確かめた。
 - [ ] R11: **公開前の実機動作確認（未確認項目の解消）**:
   - `specs/browser-extension.md` で未確認となっていた **Firefox 実機での動作**（`optional_host_permissions` の許可ダイアログ、arXiv / PLOS 等の OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）を確認し、結果を記録する。
 
