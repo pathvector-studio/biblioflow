@@ -16,6 +16,7 @@ from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddlewa
 from app.core.redis import close_redis
 from app.db.session import dispose_engine
 from app.services.ingest import IngestError
+from app.services.webhook_docs import register_webhook_docs
 
 # Every route except the PDF upload takes JSON; notes (<= 500k chars) fit in 4 MiB.
 JSON_BODY_LIMIT = 4 * 1024 * 1024
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.add_exception_handler(IngestError, ingest_error_handler)
     app.include_router(api_router, prefix="/api/v1")
+    register_webhook_docs(app)
     return app
 
 

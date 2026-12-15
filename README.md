@@ -448,6 +448,10 @@ node extension/build.mjs     # writes extension/dist/{chrome,firefox}/ and two z
 
 The extension's only permissions are `activeTab`, `scripting` and `storage`, plus the host permission you grant for your own server. Tests: `node --test 'extension/test/*.test.js'`.
 
+## Integrations and webhooks
+
+Other tools connect from the outside: the HTTP API with a personal access token, the MCP server, the Watch Folder, feeds, auto-export, and **outgoing webhooks**. A workspace owner can register https URLs under Settings > Webhooks; BiblioFlow then POSTs a small signed event (ids only, no titles or text) when a paper is added, gets a PDF, is indexed, trashed, restored or deleted, or an import job finishes. Nothing is sent unless a webhook is registered. Events, signatures, retries, a receiver example and the `WEBHOOK_ALLOWED_PRIVATE_HOSTS` setting for receivers inside your network are in [docs/integrations.md](docs/integrations.md).
+
 ## Tests
 
 Integration tests run against the `biblioflow_test` database and need an image built with `INSTALL_DEV=true`.

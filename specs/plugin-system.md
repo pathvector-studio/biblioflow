@@ -1,6 +1,6 @@
 # プラグインの仕組み（設計）
 
-> 状態: 設計案（2026-12-15）。実装はまだない。末尾の「判断が要る論点」をユーザーが決めてから、段階ごとに `specs/<name>.md` で要件を書いて承認をもらう。
+> 状態: 方向は承認済み（2026-12-15。MVP は送信 webhook、2 段目は別コンテナのメタデータ補完、UI 拡張は最後）。Q1・Q2・Q3・Q6・Q7 は推奨どおり決定、Q4・Q5 は未決（9 章）。**段階 0 と段階 1 は実装中**（`feat/plugin-webhook-mvp`。マージで完了）。段階 2 以降は段階ごとに `specs/<name>.md` で要件を書いて承認をもらう。
 
 ## 背景
 ロードマップのトラック D の「低」に残っている最後の項目（`specs/roadmap.md` の「Zotero との機能差」の表）。D のほかの項目はすべて実装済みで、2026-12-15 にユーザーが「プラグインの設計から始める」と決めた。本書は設計だけで、コードは含まない。
@@ -164,3 +164,33 @@ Zotero のプラグイン（同じプロセスで任意の JavaScript を実行�
 | Q5 | 公式のプラグイン（参考実装）をこのリポジトリから出すか | (a) 段階 2 で 1 つ（例: DBLP の resolver）を `plugins/` に置き、イメージは利用者がビルドする (b) 出さない（プロトコルの文書と受け手の例だけ） (c) 公式イメージを ghcr に公開する | **(a)**。プロトコルが実際に使えることを CI で確かめる手段になる。(c) はイメージの配布・脆弱性の追跡（`image-scan.yml`）・公開の承認が毎回要るので、需要が見えてから |
 | Q6 | webhook を設定できる人 | (a) ワークスペースの owner（session 限定） (b) インスタンスの admin だけ (c) editor 以上 | **(a)**。ワークスペースの外にイベントを出す判断はメンバー管理と同じ重さ。個人のワークスペースは本人が owner なので、個人利用でもそのまま使える |
 | Q7 | UI パネル（E5）をロードマップに残すか | (a) 残す（アプリの CSP を先に入れる spec の後） (b) 外す | **(a) ただし優先度は最後**。アプリの CSP はプラグインとは無関係にセキュリティの改善になるので、別の項目として先に検討してもよい |
+
+## 9. 決定と段階 1 の実装（2026-12-15）
+
+### 決定（ユーザーが方向を承認、推奨を採用）
+| # | 決定 |
+|---|---|
+| Q1 | (a) 段階 0 の文書 + 段階 1 の webhook。段階 0 は最小限（`docs/integrations.md` に外部連携の手段を 1 か所にまとめ、`RELEASING.md` の public interface から参照） |
+| Q2 | (b) 既定はプライベート IP を拒否。管理者が `.env` の `WEBHOOK_ALLOWED_PRIVATE_HOSTS`（既定は空）に書いたホスト名・CIDR だけ許可。https だけ。ループバック・リンクローカル（メタデータ IP）・未指定アドレスは書いても許可しない |
+| Q3 | (a) 署名の秘密は DB に平文で保存。バックアップに含まれ、別の環境に復元したら再生成を推奨（`docs/integrations.md`）。作成時・再生成時に一度だけ表示 |
+| Q6 | (a) ワークスペースの owner だけ、session 限定（PAT は 403、viewer / editor・非メンバーは 404） |
+| Q7 | (a) 残すが最後。今回の UI は webhook の設定画面（ja / en）だけ |
+| Q4 | **未決**（ワークスペースに絞った PAT）。今回は実装しない。`docs/integrations.md` には「共有のボットは共有ワークスペースだけのメンバーのユーザーを作る」と書いた |
+| Q5 | **未決**（公式プラグイン）。段階 2 の時点で決める |
+
+### 段階 1 で実装したもの
+- テーブル `webhooks`（ワークスペース単位、`url`・`secret`・`events`・`enabled`・`disabled_reason`・`consecutive_failures`）と `webhook_deliveries`（1 試行 1 行、ホスト・ステータス・結果・所要時間だけ。webhook ごとに直近 50 件）。マイグレーション `0016`。
+- API `/api/v1/workspaces/{id}/webhooks`: 一覧・作成（秘密を一度だけ返す）・`PATCH`（URL・説明・イベント・有効 / 無効。有効にすると失敗の数を 0 に戻す）・削除・`rotate-secret`・`test`（202、worker が `webhook.test` をその webhook にだけ 1 回送る。無効でも送れ、自動停止の数に入れない）・`deliveries`。1 ワークスペース 10 件まで。一覧の URL は `https://host/…`（パスやクエリにトークンが入ることが多いため、作成後は全体を返さない）。
+- イベント（`version` は `"1"`）: `paper.created`（upload・metadata-only・本・Watch Folder・書誌ファイルの取り込み・サーバーのフォルダからの取り込み）、`paper.pdf_attached`（PDF のない論文に PDF が付いた。wishlist への upload、取り込みジョブの添付、オープンアクセスの PDF、重複の統合で PDF が移った場合）、`paper.indexed`（`process_paper` がチャンクを保存して `ready` にした時点）、`paper.trashed`・`paper.restored`・`paper.deleted`（完全削除・ゴミ箱を空にする・重複の統合で消えた側）、`import_job.finished`（`done` / `failed`）。本文は `id`・`type`・`version`・`occurred_at`・`workspace_id`・`subject_id` だけ。
+- 流れ: 変更をコミットした後に `services/webhooks.emit` が、そのワークスペースにその種類を購読する有効な webhook があるかを 1 回のクエリで調べ、あるときだけ Arq の `dispatch_webhook_events` を 1 つ積む（2 秒で打ち切り、例外は飲み込む。API は受け手に接続しない）。worker が webhook ごとの `deliver_webhook`（job id は `webhook:<event id>:<webhook id>` で決定的）に分け、署名して `safe_client` で送る。
+- 配送: タイムアウト 10 秒（接続 5 秒）、応答の本文は読まない、リダイレクトは追わない（3xx は失敗）。タイムアウト・ネットワークエラー・5xx・408・425・429 は再試行（全 5 回、10・40・160・640 秒後）。再試行を使い切った失敗（と再試行しない失敗）が 10 回続いたら `enabled=false`・`disabled_reason="failures"`。成功で 0 に戻す。
+- SSRF: 登録時に URL の静的な検査（`validate_url` を再利用）と、その時点の DNS の結果の検査。配送時にも静的な検査をし、接続時は `SafeNetworkBackend` に webhook 用の IP 判定（`AddressPolicy.check`、管理者の許可リストの例外つき）を渡す。`net.py` には `ip_check` の差し込み口を足しただけで、既存の呼び出しの挙動は変わらない。
+- 秘密を出さない: ログは webhook の id・ホスト・結果だけ。httpx が出す URL つきのログは配送中だけ抑える。`User-Agent` は `BiblioFlow-Webhook/<版>`（`CROSSREF_MAILTO` を受け手に送らない）。
+- 互換性: `scripts/openapi.py` の `build()` が `webhooks` を残し、`diff` が応答と同じ向きで比べる（種類・プロパティの削除、型の拡大、必須から任意は破壊的）。
+- 受け手の例: `docs/examples/webhook_receiver.py`（標準ライブラリだけ）。`tests/test_webhooks.py` がサーバーの署名をこの例の `verify` で検証する。
+- `scripts/backup.sh` の `MANIFEST` と `scripts/upgrade-test.sh` は変えていない（`MANIFEST` は users・workspaces・papers・annotations だけを数えていて、これまで足したテーブルも数えていない。`webhooks` は `pg_dump` に入る）。
+
+### 段階 1 で決めた細部（spec に書いていなかったこと）
+- 受け手が知らない種類・プロパティは無視する約束（`docs/integrations.md`）。
+- 新しい論文に最初から PDF が付いている場合は `paper.created` だけを出す（`paper.pdf_attached` は既存の論文に付いたときだけ）。続けて `paper.indexed` が来る。
+- 書誌ファイルの取り込みは、新しく作った論文ごとに `paper.created` を出す（一致した既存の論文には出さない）。

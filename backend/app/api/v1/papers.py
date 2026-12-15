@@ -48,7 +48,7 @@ from app.schemas.paper import (
     TrashedPaper,
     TrashEmptied,
 )
-from app.services import ingest, remote_pdf, retraction as retraction_service
+from app.services import ingest, remote_pdf, retraction as retraction_service, webhooks
 from app.services.ingest import IngestError
 from app.services.metadata import get_resolver, identifiers
 from app.services.metadata.isbn import normalize_isbn
@@ -529,8 +529,10 @@ async def empty_trash(
             )
         ).scalars()
     )
+    ids = [p.id for p in papers]
     await _purge(db, papers)
     trash_logger.info("trash of workspace %s emptied by %s (%d papers)", ws.id, principal.user.id, len(papers))
+    await webhooks.emit(ws.id, "paper.deleted", ids)
     return TrashEmptied(deleted=len(papers))
 
 
@@ -688,6 +690,7 @@ async def delete_paper(
     paper.deleted_by = principal.user.id
     await db.commit()
     trash_logger.info("paper %s moved to the trash by %s", paper.id, principal.user.id)
+    await webhooks.emit(paper.workspace_id, "paper.trashed", [paper.id])
     return Response(status_code=204)
 
 
@@ -704,6 +707,7 @@ async def restore_paper(
     paper.deleted_by = None
     await db.commit()
     trash_logger.info("paper %s restored by %s", paper.id, principal.user.id)
+    await webhooks.emit(paper.workspace_id, "paper.restored", [paper.id])
     return await _detail(db, paper)
 
 
@@ -743,9 +747,10 @@ async def delete_paper_permanently(
 ) -> Response:
     """Delete a paper in the trash for good (irreversible). Papers not in the trash are 404: trash them first."""
     paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.editor, trashed=True)
-    pid = paper.id
+    pid, wid = paper.id, paper.workspace_id
     await _purge(db, [paper])
     trash_logger.info("paper %s deleted permanently by %s", pid, principal.user.id)
+    await webhooks.emit(wid, "paper.deleted", [pid])
     return Response(status_code=204)
 
 

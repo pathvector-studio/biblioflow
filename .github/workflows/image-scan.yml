@@ -54,8 +54,11 @@ jobs:
             -v "$RUNNER_TEMP/sarif:/out" "$GRYPE_IMAGE" "biblioflow-scan-$IMAGE:ci" -c /.grype.yaml \
             --only-fixed --fail-on high -o table -o "sarif=/out/$IMAGE.sarif"
       - name: Upload to code scanning
-        if: always() && hashFiles(format('{0}/sarif/{1}.sarif', runner.temp, matrix.image)) != ''
-        continue-on-error: true # pull requests from forks cannot upload
+        # Also upload when the scan failed the gate, so the findings show up in code scanning. No hashFiles() guard:
+        # it only sees files under the workspace, never runner.temp, so it always skipped this step. If the SARIF is
+        # missing (the build or scan broke before writing it), the upload fails here without changing the job result.
+        if: always()
+        continue-on-error: true # pull requests from forks cannot upload; the SARIF may be missing
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ runner.temp }}/sarif/${{ matrix.image }}.sarif

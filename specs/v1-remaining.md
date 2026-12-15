@@ -44,7 +44,7 @@
 - **うみ・エージェントで準備可**:
   - 本番での手順書（実行前の確認、止まる時間の目安、確かめる項目、失敗したときの戻し方＝`--yes` が直前に取ったバックアップから戻す）を、ホスト名やパスを書かずに用意する（`RELEASING.md` の Rolling back と矛盾させない）。
   - 開発環境か `BF_INSTANCE` を分けた一時インスタンスで、同じ手順を事前に通しておく（本番には触れない）。
-- **次の一手**: うみ・エージェントが手順書の案を作り、かおるが本番で実施日を決める。
+- **次の一手**: 手順書は用意済み（`specs/prod-restore-runbook.md`）。かおるが本番での実施日を決め、手順書に沿って実施・記録する（必要なら一時インスタンスで事前リハーサルを行う）。
 
 ### 5-3. 保守者以外の利用者 3 人
 - **現状**: 外部利用者の記録はない。`SUPPORT.md`（#120）、Discussions、`install.sh` の配信はある。
@@ -71,6 +71,8 @@
 
 ### 6-1. PyPI（`biblioflow-mcp`）
 - **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md` の導入はまだ `git+`。
+  - 2026-12-15 の公開前点検: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
+  - 中身とワークフロー確認: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。

@@ -8,7 +8,7 @@ import json
 import socket
 import ssl
 import typing
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpcore
@@ -115,11 +115,23 @@ def validate_url(url: str | httpx.URL, allowed_hosts: set[str] | None = None) ->
     return u
 
 
-class SafeNetworkBackend(httpcore.AsyncNetworkBackend):
-    """Resolves, validates every address, then connects to the validated IP (no re-resolution)."""
+IPCheck = Callable[[IPAddress, str], None]
+"""``(resolved_ip, host_as_requested) -> None``; raises ``BlockedDestination`` to refuse the connection."""
 
-    def __init__(self) -> None:
+
+def _default_ip_check(ip: IPAddress, host: str) -> None:
+    check_ip(ip)
+
+
+class SafeNetworkBackend(httpcore.AsyncNetworkBackend):
+    """Resolves, validates every address, then connects to the validated IP (no re-resolution).
+
+    ``ip_check`` defaults to :func:`check_ip` (public addresses only); outgoing webhooks pass a policy that also
+    lets through the private ranges the admin listed (``WEBHOOK_ALLOWED_PRIVATE_HOSTS``)."""
+
+    def __init__(self, ip_check: IPCheck | None = None) -> None:
         self._inner = httpcore.AnyIOBackend()
+        self._check = ip_check or _default_ip_check
 
     async def connect_tcp(
         self,
@@ -147,7 +159,7 @@ class SafeNetworkBackend(httpcore.AsyncNetworkBackend):
             if not addrs:
                 raise httpcore.ConnectError(f"cannot resolve {host}")
         for addr in addrs:
-            check_ip(addr)
+            self._check(addr, host)
         last_exc: httpcore.ConnectError | None = None
         for addr in addrs:  # every address is validated; fall back across them like a normal resolver would
             try:
@@ -182,7 +194,7 @@ class SafeTransport(httpx.AsyncHTTPTransport):
     as ``server_hostname``), so connecting to the validated IP is safe.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, ip_check: IPCheck | None = None) -> None:
         ctx = httpx.create_ssl_context(verify=True, trust_env=False)
         super().__init__(verify=ctx, trust_env=False)
         self._pool = httpcore.AsyncConnectionPool(
@@ -190,7 +202,7 @@ class SafeTransport(httpx.AsyncHTTPTransport):
             max_connections=20,
             max_keepalive_connections=10,
             keepalive_expiry=30.0,
-            network_backend=SafeNetworkBackend(),
+            network_backend=SafeNetworkBackend(ip_check),
         )
 
 
@@ -203,11 +215,12 @@ def safe_client(
     allowed_hosts: set[str] | None = None,
     timeout: float | None = None,
     headers: dict[str, str] | None = None,
+    ip_check: IPCheck | None = None,
 ) -> SafeClient:
     settings = get_settings()
     ua = USER_AGENT + (f" mailto:{settings.crossref_mailto}" if settings.crossref_mailto else "")
     client = SafeClient(
-        transport=SafeTransport(),
+        transport=SafeTransport(ip_check),
         trust_env=False,
         follow_redirects=False,
         timeout=timeout if timeout is not None else settings.external_http_timeout,
