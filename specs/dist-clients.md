@@ -1,36 +1,36 @@
 # v1 の基準 6: クライアントの配布準備（PyPI・Chrome Web Store・Firefox AMO）
 
-> 状態: **ドラフト（2026-12-12、承認待ち）**。リポジトリ側の準備のうち R1〜R4・R7・R9 は #134 で実装済み（2026-12-13）。#134 は `publish-mcp.yml`（手動トリガーのみ）も足したが、R5 はワークフローと Action の承認待ちのため未完了のまま。R8 は `web-ext lint` に警告が 2 件残る（`strict_min_version` を 128.0 のままにしたため）。`LOOP.md` の `dist-clients` 項目・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
+> 状態: **一部実装済み・承認待ち（2026-12-15 同期）**。リポジトリ側の準備のうち R1〜R4・R7・R9 は #134 で実装済み（2026-12-13）。#134 は `.github/workflows/publish-mcp.yml`（手動トリガー `workflow_dispatch` のみ）も足したが、R5 はワークフローと Action の承認・PyPI 側設定待ちのため未完了のまま。R8 は `web-ext lint` に警告が 2 件残る（`strict_min_version` を `128.0` のままにしたため）。`LOOP.md` の `dist-clients` 項目（状態 `waiting`）・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
 
 ## 目的
 v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store と Firefox Add-ons (AMO) に公開されており、`biblioflow-mcp` が PyPI に公開されていること」。現状はいずれもリポジトリからの手動導入（`uvx --from git+...` / 開発者モードでの zip 読み込み）にとどまり、一般の利用者が 1 コマンド・1 クリックで導入できない。
 
 この spec では、保守者が安全に公開できる状態までリポジトリ側の準備を整える範囲と手順、公開時に保守者が行う判断・アカウント操作を整理する。
 
-## 現状の確認（リポジトリ内の状態）
+## 現状の確認（リポジトリ内の状態、2026-12-15 確認）
 
 ### `mcp/`（`biblioflow-mcp`）
-- `mcp/pyproject.toml`:
-  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、ビルドバックエンドは `hatchling`（`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
+- `mcp/pyproject.toml`（#134 で整備済み）:
+  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`、`authors = [{ name = "pathvector-studio" }]`、`keywords`、`classifiers`、`[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、ビルドバックエンドは `hatchling`（`[tool.hatch.build.targets.sdist]` の `only-include` で配布対象を明示、`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
+  - `mcp/LICENSE`（ルート `LICENSE` と同一）を同梱済み。
   - 実行時依存は `mcp>=1.2,<2` と `httpx>=0.27` の 2 つのみ。
-  - **不足しているもの**: `[project.urls]`（Homepage / Repository / Issues / Changelog）、`classifiers`、`keywords`、`authors`（公開リポジトリ規則に従い個人メールアドレスは書かない）、`mcp/LICENSE` および `license-files` 指定（ルートには `LICENSE` があるが `mcp/` 配下にはないため、`mcp/` 単体でビルドした sdist / wheel にライセンス本文が入らない）。
-- `mcp/README.md`: 現状 5 行のみでリポジトリの README を参照している。PyPI のプロジェクトページとしてそのまま表示されるため、単体で導入・設定が完結する記述が不足している。
-- 版の同期: `scripts/version.py` の `COPIES` に `mcp/pyproject.toml` と `mcp/uv.lock` がすでに含まれており、`VERSION` と同期・CI 検査されている。
-- CI: `.github/workflows/ci.yml` の `mcp` ジョブは `uv sync --frozen`・`ruff check`・`pytest`、`audit.yml` の `audit-mcp` は `pip-audit` とライセンス検査を行うが、`uv build` による sdist / wheel の生成とインストール検証は行っていない。
+- `mcp/README.md`: #134 で単体完結の説明に拡充済み。PyPI 公開前のため、導入コマンドは `README.md` 本体と同じ `git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp` 形式を案内し、PyPI 公開後に `uvx biblioflow-mcp` へ切り替える（R6）。
+- 版の同期: `scripts/version.py` の `COPIES` に `mcp/pyproject.toml` と `mcp/uv.lock` が含まれており、`VERSION` と同期・CI 検査されている。
+- CI・ワークフロー:
+  - `.github/workflows/ci.yml` の `mcp` ジョブは `uv sync --frozen`・`ruff check`・`pytest` に加え、`uv build`・`scripts/check-mcp-dist.py`・隔離 venv への wheel インストールとエントリポイントのスモーク確認まで実施済み（#134）。`audit.yml` の `audit-mcp` は `pip-audit` とライセンス検査を行う。
+  - `.github/workflows/publish-mcp.yml` は #134 で手動トリガー（`workflow_dispatch`）のみの OIDC Trusted Publishing ワークフローとして追加済みだが、ワークフロー・Action の保守者承認および PyPI / GitHub Environment `pypi` 側の設定は未完了（R5）。
 
 ### `extension/`（BiblioFlow Clipper）
-- `extension/manifest.mjs`:
-  - Manifest V3、`default_locale: "en"`（`_locales/{en,ja}/messages.json` のキー一致をテスト済み）、`permissions: ["activeTab", "scripting", "storage"]`、`optional_host_permissions: ["https://*/*", "http://*/*"]`。インストール時の `host_permissions` や常駐 `content_scripts` はない。
+- `extension/manifest.mjs`（#134 で整備済み）:
+  - Manifest V3、`default_locale: "en"`（`_locales/{en,ja}/messages.json` のキー一致をテスト済み）、`homepage_url: "https://biblioflow.pathvector.dev"`、`icons`（`16`/`48`/`96`/`128`、`extension/icons/icon-{16,48,96,128}.png` を配置済み）、`action.default_icon`、`permissions: ["activeTab", "scripting", "storage"]`、`optional_host_permissions: ["https://*/*", "http://*/*"]`。インストール時の `host_permissions` や常駐 `content_scripts` はない。
   - Chrome: `minimum_chrome_version: "110"`、`background: { service_worker: "src/background.js", type: "module" }`。
-  - Firefox: `background: { scripts: ["src/background.js"], type: "module" }`、`browser_specific_settings.gecko: { id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}", strict_min_version: "128.0" }`。
-  - **不足しているもの**:
-    - **アイコン**: `manifest.mjs` に `icons` および `action.default_icon` がなく、PNG ファイルも未配置（Chrome Web Store は `128×128` が必須、16/48/128 推奨。Firefox AMO も `48`/`96` または `128` を使用）。
-    - **Firefox の `data_collection_permissions`**: `browser_specific_settings.gecko.data_collection_permissions` が未宣言（`specs/browser-extension.md` の記録どおり `web-ext lint` で AMO 提出前の通知が 1 件出る）。
-    - **`homepage_url`**: 未設定（任意だがストア審査・利用者の参照先として `https://biblioflow.pathvector.dev` の明記が望ましい）。
+  - Firefox: `background: { scripts: ["src/background.js"], type: "module" }`、`browser_specific_settings.gecko: { id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}", strict_min_version: "128.0", data_collection_permissions: { required: ["none"] } }`。
+- ストア提出資料（#134 で文案を整備済み）:
+  - `extension/store/` に `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md` を配置済み（R9）。
+  - **残っているもの**: `extension/store/screenshots/`（スクリーンショット・プロモ画像、R10）、`web-ext lint` の警告 0 確認（R8）、Firefox 実機での動作確認（R11）。
 - ビルドと供給網検査:
   - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
-  - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`）を検証する。現状 `ALLOWED` に `icons/` が含まれていないため、アイコン追加時に合わせて更新が必要。
-  - **版の端数（`-rc.N`）の注意**: `extension/build.mjs` の `readVersion()` は `-rc.N` を削って `x.y.z` にするが、`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブは `VERSION` をそのまま連結してファイル名を探している（`1.0.0-rc.1` のような rc 版で不一致になる）。
+  - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`、`icons/icon-(16|48|96|128)\.png` を許可し `store/` は除外）を検証する。`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブも `readVersion()` を使うよう #134 で統一済み。
 
 ---
 
@@ -43,7 +43,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "pathvector-studio" }]`（個人メールアドレスは入れない）を追記する。
   - `[tool.hatch.build.targets.sdist]` で配布対象を明示（`src/biblioflow_mcp`, `README.md`, `LICENSE`, `pyproject.toml`）し、`uv.lock` や開発用ファイルが不要に混入しないようにする（`tests/` を含めるかは保守者の判断に従う）。
 - [x] R2: **PyPI 向け `mcp/README.md` の充実**:
-  - PyPI のプロジェクトページ単体で導入できるよう、概要、`uvx biblioflow-mcp` / `pipx` / Claude Code（`claude mcp add`）での登録例、必要な環境変数（`BIBLIOFLOW_URL`, `BIBLIOFLOW_TOKEN`, 任意の `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）、提供ツール一覧、プライバシー・プロンプトインジェクション対策（`<paper_context>`）、リポジトリとセキュリティ報告先（`SECURITY.md`）へのリンクを英語で記載する。
+  - 単体で導入できるよう、概要、`uvx` / `pipx` / Claude Code（`claude mcp add`）での登録例（PyPI 公開前は `README.md` と同じ `git+` 形式を案内し、公開後に R6 で `uvx biblioflow-mcp` へ切替）、必要な環境変数（`BIBLIOFLOW_URL`, `BIBLIOFLOW_TOKEN`, 任意の `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）、提供ツール一覧、プライバシー・プロンプトインジェクション対策（`<paper_context>`）、リポジトリとセキュリティ報告先（`SECURITY.md`）へのリンクを英語で記載する。
 - [x] R3: **CI でのパッケージビルド・スモーク検査（`ci.yml` の `mcp` ジョブ）**:
   - `uv build` で sdist と wheel を生成し、生成物のバージョンが `VERSION`（PEP 440 正規化後）と一致すること、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれること、隔離環境への wheel インストール後に `biblioflow-mcp` エントリポイントが起動できること（環境変数未設定時に終了コード 2 で期待どおりエラー終了するスモーク確認）を検査する。
 - [x] R4: **VERSION 同期とプレリリース（`-rc.N`）の扱い**:
@@ -55,9 +55,9 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - **ジョブ分離とセキュリティ**（`specs/security-baseline.md`・`zizmor` 準拠）:
     1. `build` ジョブ（`permissions: contents: read`）: 指定タグをチェックアウト（`persist-credentials: false`）、`scripts/version.py check --tag` でタグと `VERSION` の一致を検証、`uv build` で sdist / wheel を生成してアーティファクトにアップロード。
     2. `publish` ジョブ（`needs: build`、`environment: name: pypi`、`permissions: id-token: write`）: アーティファクトを取得し、`pypa/gh-action-pypi-publish`（SHA 固定）で PyPI へ公開する（PEP 740 attestation 有効）。
-  - **注意**: 新規ワークフロー追加および新規サードパーティ Action（`pypa/gh-action-pypi-publish`）の追加は、いずれも実装前に保守者の明示承認が必要。
+  - **注意**: 新規ワークフロー追加および新規サードパーティ Action（`pypa/gh-action-pypi-publish`）の追加は、いずれも保守者の明示承認が必要（#134 で手動トリガー `workflow_dispatch` のみのファイルは配置済みだが、承認と PyPI / GitHub Environment `pypi` の設定が未完了のため未チェック）。
 - [ ] R6: **導入ドキュメントの更新（PyPI 公開後）**:
-  - `README.md` の MCP 導入コマンドを `uvx biblioflow-mcp`（公開後に有効化）へ更新し、未公開の `main` を試す手順として `git+...` を併記する。`RELEASING.md` に PyPI 公開の確認手順と基準 6 の状態を追記する。
+  - `README.md` と `mcp/README.md` の MCP 導入コマンドを `uvx biblioflow-mcp`（公開後に有効化）へ更新し、未公開の `main` を試す手順として `git+...` を併記する。`RELEASING.md` に PyPI 公開の確認手順と基準 6 の状態を追記する。
 
 ### Part B: ブラウザ拡張（`extension/`）の Chrome Web Store / Firefox AMO 提出準備
 
@@ -101,7 +101,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 以下は外部アカウント・課金・公開操作・新規ワークフロー追加を含むため、エージェントは実行せず、すべて保守者の明示承認または手動操作で行う。
 
-1. **この spec の承認**（`LOOP.md` の `dist-clients` を `spec` → `ready` にする判断、および下記の「承認時に決めること」の確定）。
+1. **この spec の承認**（`LOOP.md` の `dist-clients` の `waiting` を解消する判断、および下記の「承認時に決めること」の確定）。
 2. **新規ワークフロー・新規 Action の承認**: `.github/workflows/publish-mcp.yml` と `pypa/gh-action-pypi-publish`（SHA 固定）の追加。
 3. **PyPI 側の準備と公開**:
    - PyPI アカウント作成・2FA 有効化・パッケージ名 `biblioflow-mcp` の空き確認。
@@ -134,7 +134,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 ### 実装・準備 PR の完了条件（公開前）
 - [x] `cd mcp && uv build` で sdist と wheel がエラーなく生成され、バージョンが `VERSION` と一致し、wheel 内に `LICENSE` と `biblioflow_mcp` が含まれる。
 - [x] 生成した wheel を隔離環境にインストールし、`biblioflow-mcp` コマンドがエントリポイントとして実行できる（CI の `mcp` ジョブで自動検証）。
-- [x] `mcp/README.md` に PyPI からの導入手順・環境変数・ツール一覧・セキュリティ説明が単体で完結して書かれている。
+- [x] `mcp/README.md` に導入手順（PyPI 公開前は `git+` 形式、公開後に R6 で `uvx biblioflow-mcp` へ切替）・環境変数・ツール一覧・セキュリティ説明が単体で完結して書かれている。
 - [x] `scripts/version.py check` が通る。
 - [x] `.github/workflows/publish-mcp.yml` が `zizmor`（全 Action の SHA 固定、`persist-credentials: false`、ジョブ分離、最小権限）を通る（手動トリガー `workflow_dispatch` のみ、保守者レビュー待ち）。
 - [x] `extension/manifest.mjs` にアイコン定義（16/48/128）、`homepage_url`、Firefox の `data_collection_permissions: { required: ["none"] }` が入り、`node --test 'extension/test/*.test.js'` が通る。

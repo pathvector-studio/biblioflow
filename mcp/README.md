@@ -6,18 +6,20 @@ It only calls your BiblioFlow HTTP API using a Personal Access Token (PAT). No L
 
 ## Quick start
 
+> **Pre-PyPI note:** `biblioflow-mcp` is not published to PyPI yet. Use the `git+` commands below until the PyPI release is live (once published, `uvx biblioflow-mcp` and `pipx install biblioflow-mcp` will work directly).
+
 ### Run with `uvx` (recommended)
 
 ```bash
 BIBLIOFLOW_URL=https://your-biblioflow.example \
 BIBLIOFLOW_TOKEN=bf_pat_... \
-uvx biblioflow-mcp
+uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp
 ```
 
 ### Run with `pipx`
 
 ```bash
-pipx install biblioflow-mcp
+pipx install "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp"
 BIBLIOFLOW_URL=https://your-biblioflow.example BIBLIOFLOW_TOKEN=bf_pat_... biblioflow-mcp
 ```
 
@@ -27,13 +29,7 @@ BIBLIOFLOW_URL=https://your-biblioflow.example BIBLIOFLOW_TOKEN=bf_pat_... bibli
 claude mcp add biblioflow \
   -e BIBLIOFLOW_URL=https://your-biblioflow.example \
   -e BIBLIOFLOW_TOKEN=bf_pat_... \
-  -- uvx biblioflow-mcp
-```
-
-To run the unreleased `main` branch directly from GitHub before a PyPI release:
-
-```bash
-uvx --from "git+https://github.com/pathvector-studio/biblioflow.git#subdirectory=mcp" biblioflow-mcp
+  -- uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp
 ```
 
 ## Configuration (environment variables)
