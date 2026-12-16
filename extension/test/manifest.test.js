@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { build, readVersion } from "../build.mjs";
-import { buildManifest } from "../manifest.mjs";
+import { build, readVersion, zipDir } from "../build.mjs";
+import { buildManifest, ICONS, OPTIONAL_HOSTS, PERMISSIONS } from "../manifest.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWED = ["activeTab", "scripting", "storage"];
@@ -81,5 +82,122 @@ test("build produces both zips", () => {
     const dir = join(root, "dist", b);
     assert.ok(readdirSync(dir).includes("manifest.json"));
     assert.equal(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")).manifest_version, 3);
+  }
+});
+
+// ---- boundary tests: Chrome/Firefox diff, permissions, version, zip reproducibility, locale values
+
+test("manifest: unknown browser rejected, Chrome/Firefox diff, permissions, and mutation isolation", () => {
+  for (const bad of ["safari", "", "Chrome", "FIREFOX", null, undefined]) {
+    assert.throws(() => buildManifest(bad, "1.0.0"), /unknown browser/);
+  }
+
+  const chrome = buildManifest("chrome", "1.2.3");
+  const firefox = buildManifest("firefox", "1.2.3");
+
+  assert.equal(chrome.version, "1.2.3");
+  assert.equal(firefox.version, "1.2.3");
+  assert.equal(chrome.default_locale, "en");
+  assert.equal(chrome.options_ui.open_in_tab, true);
+  assert.deepEqual(chrome.optional_host_permissions, ["https://*/*", "http://*/*"]);
+  assert.deepEqual(firefox.optional_host_permissions, ["https://*/*", "http://*/*"]);
+  assert.ok(!chrome.optional_host_permissions.includes("<all_urls>"));
+  assert.deepEqual(Object.keys(chrome.icons).sort(), ["128", "16", "48", "96"]);
+  assert.deepEqual(Object.keys(chrome.action.default_icon).sort(), ["128", "16", "48"]);
+
+  // Explicit Chrome vs Firefox differences.
+  assert.equal(chrome.minimum_chrome_version, "110");
+  assert.deepEqual(chrome.background, { service_worker: "src/background.js", type: "module" });
+  assert.equal(chrome.browser_specific_settings, undefined);
+
+  assert.equal(firefox.minimum_chrome_version, undefined);
+  assert.deepEqual(firefox.background, { scripts: ["src/background.js"], type: "module" });
+  assert.deepEqual(firefox.browser_specific_settings, {
+    gecko: {
+      id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}",
+      strict_min_version: "128.0",
+      data_collection_permissions: { required: ["none"] },
+    },
+  });
+
+  // Mutating a returned manifest does not leak into exported constants or future calls.
+  chrome.permissions.push("tabs");
+  chrome.optional_host_permissions.push("<all_urls>");
+  chrome.icons[16] = "mutated.png";
+  assert.deepEqual(PERMISSIONS, ["activeTab", "scripting", "storage"]);
+  assert.deepEqual(OPTIONAL_HOSTS, ["https://*/*", "http://*/*"]);
+  assert.equal(ICONS[16], "icons/icon-16.png");
+  assert.deepEqual(buildManifest("chrome", "1.2.3").permissions, ["activeTab", "scripting", "storage"]);
+});
+
+test("build: readVersion matches VERSION prefix, dist manifests match browser, and zips are reproducible", () => {
+  const rawVersion = readFileSync(join(root, "..", "VERSION"), "utf8").trim();
+  const ver = readVersion();
+  assert.ok(rawVersion.startsWith(ver), `readVersion()=${ver} should be x.y.z prefix of VERSION=${rawVersion}`);
+
+  const files = build();
+  const zipEntryNames = (buf) => {
+    const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    assert.ok(end >= 0, "EOCD signature");
+    const count = buf.readUInt16LE(end + 10);
+    let p = buf.readUInt32LE(end + 16);
+    const names = [];
+    for (let i = 0; i < count; i++) {
+      assert.equal(buf.readUInt32LE(p), 0x02014b50, "central directory signature");
+      const n = buf.readUInt16LE(p + 28);
+      const x = buf.readUInt16LE(p + 30);
+      const c = buf.readUInt16LE(p + 32);
+      names.push(buf.subarray(p + 46, p + 46 + n).toString("utf8"));
+      p += 46 + n + x + c;
+    }
+    return names;
+  };
+
+  const entryLists = {};
+  for (const browser of ["chrome", "firefox"]) {
+    const dir = join(root, "dist", browser);
+    const builtManifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    assert.deepEqual(builtManifest, buildManifest(browser, ver));
+
+    // Reproducible zip output.
+    const z1 = zipDir(dir);
+    const z2 = zipDir(dir);
+    assert.deepEqual(z1, z2, `${browser} zipDir is reproducible`);
+
+    const zipPath = files.find((f) => f.includes(`-${browser}-`));
+    assert.ok(zipPath, `${browser} zip path`);
+    const names = zipEntryNames(readFileSync(zipPath));
+    entryLists[browser] = names;
+    assert.ok(names.includes("manifest.json"));
+    for (const forbidden of ["package.json", "build.mjs", "manifest.mjs"]) {
+      assert.ok(!names.includes(forbidden), `${browser} zip must not include ${forbidden}`);
+    }
+    assert.ok(!names.some((n) => n.startsWith("test/") || n.startsWith("store/") || n.startsWith(".")));
+  }
+  assert.deepEqual(entryLists.chrome, entryLists.firefox, "chrome and firefox zips ship the same file list");
+
+  // Empty directory produces a valid 22-byte EOCD-only zip.
+  const emptyDir = mkdtempSync(join(tmpdir(), "bf-ext-empty-"));
+  try {
+    const emptyZip = zipDir(emptyDir);
+    assert.equal(emptyZip.length, 22);
+    assert.equal(emptyZip.readUInt32LE(0), 0x06054b50);
+    assert.equal(emptyZip.readUInt16LE(10), 0);
+  } finally {
+    rmSync(emptyDir, { recursive: true, force: true });
+  }
+});
+
+test("locales: non-empty messages and matching placeholders between en and ja", () => {
+  const en = JSON.parse(readFileSync(join(root, "_locales", "en", "messages.json"), "utf8"));
+  const ja = JSON.parse(readFileSync(join(root, "_locales", "ja", "messages.json"), "utf8"));
+  for (const key of Object.keys(en)) {
+    assert.equal(typeof en[key].message, "string");
+    assert.equal(typeof ja[key].message, "string");
+    assert.ok(en[key].message.trim().length > 0, `en.${key} non-empty`);
+    assert.ok(ja[key].message.trim().length > 0, `ja.${key} non-empty`);
+    const enPh = Object.keys(en[key].placeholders || {}).sort();
+    const jaPh = Object.keys(ja[key].placeholders || {}).sort();
+    assert.deepEqual(enPh, jaPh, `placeholders match for ${key}`);
   }
 });
