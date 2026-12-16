@@ -76,6 +76,13 @@ class PaperDetail(PaperLight):
     updated_at: datetime
 
 
+def reject_nul(v: str | None) -> str | None:
+    """PostgreSQL text cannot hold NUL; reject it here (422) instead of failing in the database (500)."""
+    if v is not None and "\x00" in v:
+        raise ValueError("must not contain NUL characters")
+    return v
+
+
 def _check_tags(v: list[str] | None) -> list[str] | None:
     if v is None:
         return v
@@ -84,6 +91,7 @@ def _check_tags(v: list[str] | None) -> list[str] | None:
     for t in v:
         if len(t) > MAX_TAG_LEN:
             raise ValueError(f"tag longer than {MAX_TAG_LEN} characters")
+        reject_nul(t)
     return v
 
 
@@ -102,6 +110,7 @@ class PaperPatch(BaseModel):
     collection_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
     _tags = field_validator("tags")(_check_tags)
+    _no_nul = field_validator("title", "venue", "publisher", "abstract", "notes_md")(reject_nul)
 
     @model_validator(mode="after")
     def _non_nullable(self) -> PaperPatch:

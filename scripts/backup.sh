@@ -113,8 +113,19 @@ while ! ( set -C; printf '%s\n' "$$" > "$lock_file" ) 2>/dev/null; do
   sleep 0.05
 done
 lock="$lock_file"
+# Number past the highest name of this second, not into a gap: retention may already have removed the
+# unsuffixed one, and reusing it would sort the new snapshot before -NN and prune it right away.
+seq=0
+for path in "$BACKUP_DIR/$stamp" "$BACKUP_DIR/$stamp"-*; do
+  [ -e "$path" ] || continue
+  n="${path#"$BACKUP_DIR/$stamp"}"
+  n="${n#-}"
+  case "$n" in '') n=0 ;; *[!0-9]*) continue ;; esac
+  [ $((10#$n + 1)) -gt "$seq" ] && seq=$((10#$n + 1))
+done
 dest="$BACKUP_DIR/$stamp"
-seq=1
+[ "$seq" -eq 0 ] || printf -v dest '%s/%s-%02d' "$BACKUP_DIR" "$stamp" "$seq"
+seq=$((seq + 1))
 while [ -e "$dest" ]; do
   printf -v dest '%s/%s-%02d' "$BACKUP_DIR" "$stamp" "$seq"
   seq=$((seq + 1))
