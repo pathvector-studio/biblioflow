@@ -338,3 +338,87 @@ async def test_book_editor_role_validation_item_type_lock_and_trash(login, stora
     assert (await editor.delete(f"{API}/papers/{book['id']}")).status_code == 204
     assert (await editor.get(f"{API}/papers/light", params={"q": ISBN13, "workspace_id": shared["id"]})).json() == []
     assert (await editor.get(f"{API}/export", params={"format": "csljson", "workspace_id": shared["id"]})).json() == []
+
+
+# ------------------------------------------------------------------ boundaries (#144)
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "０２６２０３３８４4",  # full-width digits with an ASCII check digit: was "978０２６２０３３８４8"
+        "٠٢٦٢٠٣٣٨٤4",  # Arabic-Indic digits: same
+        "²262033844",  # superscript two: isdigit() but int() raised ValueError (500 from the API)
+        "０２６２０３３８４４",
+        "９７８０２６２０３３８４８",
+    ],
+)
+def test_normalize_isbn_rejects_non_ascii_digits(raw):
+    # Only ASCII digits make an ISBN; anything else is None (never a non-ASCII "ISBN-13", never an exception).
+    assert normalize_isbn(raw) is None
+
+
+def test_normalize_isbn_length_and_prefix_boundaries():
+    assert normalize_isbn("9" * 64) is None  # 64 chars: inspected, rejected as not an ISBN
+    assert normalize_isbn(" " * 51 + ISBN13) == ISBN13  # exactly 64 chars with separators
+    assert normalize_isbn(" " * 52 + ISBN13) is None  # 65 chars: refused before parsing
+    assert normalize_isbn(None) is None
+    assert normalize_isbn("ISBN-10: 0-262-03384-4") == ISBN13
+    assert normalize_isbn("978–0–262–03384–8") == ISBN13  # en dash separators
+    assert normalize_isbn("ISBN-12: 9780262033848") is None  # unknown prefix is not stripped
+
+
+async def test_book_isbn_forms_trash_restore_and_permanent_delete(login, storage, web):
+    _, c = await login("book-bound@example.com")
+    # Non-ASCII digits: 422 (not 500, not a second copy under a different identifier)
+    for raw in ("０２６２０３３８４4", "²262033844"):
+        assert (await add_book(c, raw)).status_code == 422, raw
+    assert (await add_book(c, "9" * 65)).status_code == 422  # over max_length
+    assert (await c.get(f"{API}/papers/light", params={"q": "²262033844"})).status_code == 200
+
+    # ISBN-10 with an X check digit is stored as ISBN-13; every other form of it collides
+    r = await add_book(c, "0-8044-2957-x", title="Some Book")
+    assert r.status_code == 201, r.text
+    book = r.json()
+    assert book["identifier"] == "9780804429573"
+    for raw in ("9780804429573", "080442957X", "ISBN 978-0-8044-2957-3"):
+        dup = await add_book(c, raw, title="Some Book")
+        assert dup.status_code == 409 and dup.json()["paper_id"] == book["id"], raw
+    found = (await c.get(f"{API}/papers/light", params={"q": "080442957X"})).json()
+    assert [x["id"] for x in found] == [book["id"]]
+
+    # trash -> paper_in_trash; restore -> plain duplicate again; permanent delete -> free to add
+    assert (await c.delete(f"{API}/papers/{book['id']}")).status_code == 204
+    r = await add_book(c, "080442957X", title="Some Book")
+    assert r.status_code == 409 and r.json()["detail"] == "paper_in_trash" and r.json()["paper_id"] == book["id"]
+    restored = await c.post(f"{API}/papers/{book['id']}/restore")
+    assert restored.status_code == 200 and restored.json()["item_type"] == "book"
+    r = await add_book(c, "080442957X", title="Some Book")
+    assert r.status_code == 409 and r.json()["detail"] != "paper_in_trash" and r.json()["paper_id"] == book["id"]
+    assert (await c.delete(f"{API}/papers/{book['id']}")).status_code == 204
+    assert (await c.delete(f"{API}/papers/{book['id']}/permanent")).status_code == 204
+    again = await add_book(c, "080442957X", title="Some Book")
+    assert again.status_code == 201 and again.json()["id"] != book["id"]
+    assert web.seen == []
+
+
+async def test_book_item_type_patch_and_viewer(login, storage):
+    _, owner = await login("book-pt-owner@example.com")
+    viewer_user, viewer = await login("book-pt-viewer@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Book PT"})).json()
+    await join_workspace(owner, viewer, ws["id"], viewer_user.email, role="viewer")
+    book = (await add_book(owner, workspace_id=ws["id"])).json()
+    url = f"{API}/papers/{book['id']}"
+
+    for value in ("book", "chapter", "phdthesis", None):
+        assert (await owner.patch(url, json={"item_type": value})).status_code == 422, value
+    # a viewer cannot edit at all (404, like any other insufficient role)
+    assert (await viewer.patch(url, json={"publisher": "Hijack"})).status_code == 404
+    after = (await owner.get(url)).json()
+    assert after["item_type"] == "book" and after["publisher"] == "MIT Press"
+    assert after["bibtex"].startswith("@book{")
+    # changing bibliographic fields keeps @book and the ISBN
+    patched = (await owner.patch(url, json={"title": "Introduction to Algorithms, 4th ed.", "year": 2022})).json()
+    assert patched["item_type"] == "book" and patched["bibtex"].startswith("@book{")
+    assert f"isbn = {{{ISBN13}}}" in patched["bibtex"]
+    # a regular paper cannot be turned into a book
+    article = (await owner.post(f"{API}/papers/metadata-only", json={"title": "X", "workspace_id": ws["id"]})).json()
+    assert (await owner.patch(f"{API}/papers/{article['id']}", json={"item_type": "book"})).status_code == 422

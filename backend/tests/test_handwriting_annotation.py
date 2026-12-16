@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -329,3 +330,91 @@ async def test_handwriting_trash_demotion_and_export_api(login, resolver):
     ).status_code == 404
     assert (await owner.patch(f"{API}/annotations/{aid}", json={"comment": "x"})).status_code == 404
     assert (await owner.delete(f"{API}/annotations/{aid}")).status_code == 404
+
+
+# ---------------------------------------------------------------- boundaries (#154)
+def _rect(x1, y1, x2, y2, width=1000.0, height=1414.0, page=1):
+    return {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "width": width, "height": height, "pageNumber": page}
+
+
+def test_ink_bounding_rect_edges():
+    # the rect may touch every page edge
+    AnnotationCreate(kind="area", page_number=1, position=ink_position(bounding_rect=_rect(0, 0, 1000, 1414)))
+    # a path point exactly on the far corner is in bounds
+    AnnotationCreate(kind="area", page_number=1, position=ink_position(paths=["M 1000 1414 L 0 0"]))
+    for bad in (
+        _rect(100, 100, 100, 200),  # zero width (x1 == x2)
+        _rect(100, 200, 300, 200),  # zero height (y1 == y2)
+        _rect(0, 0, 1000, 1414.5),  # y2 > height
+        _rect(0, 0, 10, 10, height=-5),
+        _rect(0, 0, 10, 10, width=float("inf")),
+        _rect("0", 0, 10, 10),  # strings are not numbers
+        _rect(0, 0, 10, 10, page=1.0),  # float page number
+        _rect(0, 0, 10, 10, page="1"),
+    ):
+        with pytest.raises(ValidationError):
+            AnnotationCreate(kind="area", page_number=1, position=ink_position(bounding_rect=bad))
+    # paths are checked against the rect's page size, not a fixed size
+    small = _rect(0, 0, 100, 100, width=100, height=100)
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="area", page_number=1, position=ink_position(bounding_rect=small, paths=["M 0 0 L 101 50"]))
+    AnnotationCreate(kind="area", page_number=1, position=ink_position(bounding_rect=small, paths=["M 0 0 L 100 100"]))
+
+
+def test_ink_points_counted_across_paths_and_q_counts_two():
+    # 5000 points split over two paths: OK; one more: rejected
+    half = "M 1 1 " + " ".join("L 2 2" for _ in range(2499))  # 2500 points
+    AnnotationCreate(kind="area", page_number=1, position=ink_position(paths=[half, half]))
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="area", page_number=1, position=ink_position(paths=[half, half + " L 3 3"]))
+    # a Q segment carries two points (control + end): 1 + 2 * 2500 = 5001
+    quads = "M 1 1 " + " ".join("Q 2 2 3 3" for _ in range(2500))
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="area", page_number=1, position=ink_position(paths=[quads]))
+
+
+@pytest.mark.parametrize("page", [0, -1])
+def test_page_number_must_be_positive(page):
+    pos = {"boundingRect": _rect(1, 1, 10, 10, page=1), "rects": []}
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="highlight", page_number=page, position=pos)
+
+
+def test_position_size_limit_boundary():
+    from app.schemas.annotation import MAX_POSITION_BYTES
+
+    base = {"boundingRect": _rect(1, 1, 10, 10), "rects": [], "pad": ""}
+    overhead = len(json.dumps(base, separators=(",", ":")).encode())
+    exact = {**base, "pad": "a" * (MAX_POSITION_BYTES - overhead)}
+    AnnotationCreate(kind="highlight", page_number=1, position=exact)
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="highlight", page_number=1, position={**base, "pad": "a" * (MAX_POSITION_BYTES - overhead + 1)})
+    # non-ASCII characters count by their encoded size, not as one character each
+    with pytest.raises(ValidationError):
+        AnnotationCreate(kind="highlight", page_number=1, position={**base, "pad": "あ" * (MAX_POSITION_BYTES // 3 + 1)})
+    with pytest.raises(ValidationError):
+        AnnotationPatch(position={**base, "pad": "a" * (MAX_POSITION_BYTES - overhead + 1)})
+
+
+async def test_ink_patch_without_ink_and_null_fields(login, resolver):
+    _, c = await login("ink3@example.com")
+    pid = (await c.post(f"{API}/papers/metadata-only", json={"title": "Ink 3"})).json()["id"]
+    r = await c.post(
+        f"{API}/papers/{pid}/annotations",
+        json={"kind": "area", "page_number": 3, "position": ink_position(page=3), "color": "#ef4444"},
+    )
+    assert r.status_code == 201, r.text
+    aurl = f"{API}/annotations/{r.json()['id']}"
+    # null color / position are ignored (non-nullable columns); comment can be cleared
+    p = await c.patch(aurl, json={"color": None, "position": None, "comment": None})
+    assert p.status_code == 200
+    assert p.json()["color"] == "#ef4444" and p.json()["position"]["ink"]["strokeWidth"] == 4
+    assert p.json()["comment"] is None and p.json()["page_number"] == 3
+    # ink on the wrong page via PATCH is refused and nothing changes
+    assert (await c.patch(aurl, json={"position": ink_position(page=1)})).status_code == 422
+    assert (await c.get(f"{API}/papers/{pid}/annotations")).json()[0]["position"]["boundingRect"]["pageNumber"] == 3
+    # a highlight on a page beyond int32 is a validation error, not a server error
+    big = {"kind": "highlight", "page_number": 2**31, "position": {"boundingRect": _rect(1, 1, 10, 10), "rects": []}}
+    assert (await c.post(f"{API}/papers/{pid}/annotations", json=big)).status_code == 422
+    top = await c.post(f"{API}/papers/{pid}/annotations", json={**big, "page_number": 2**31 - 1})
+    assert top.status_code == 201 and top.json()["page_number"] == 2**31 - 1

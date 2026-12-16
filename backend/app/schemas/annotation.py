@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.models.annotation import AnnotationKind
 
 MAX_POSITION_BYTES = 64 * 1024
+MAX_PAGE_NUMBER = 2**31 - 1  # annotations.page_number is INTEGER; larger values failed in the database (500)
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 
 INK_VERSION = 1
@@ -135,7 +136,7 @@ class AnnotationOut(BaseModel):
 
 class AnnotationCreate(BaseModel):
     kind: AnnotationKind
-    page_number: int = Field(ge=1)
+    page_number: int = Field(ge=1, le=MAX_PAGE_NUMBER)
     position: dict[str, Any]
     content_text: str | None = Field(default=None, max_length=20000)
     comment: str | None = Field(default=None, max_length=20000)

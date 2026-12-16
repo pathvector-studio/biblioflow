@@ -25,6 +25,8 @@ def normalize_isbn(value: str | None) -> str | None:
     if not value or len(value) > 64:
         return None
     s = _SEPARATORS.sub("", _PREFIX.sub("", value)).upper()
+    if not s.isascii():  # str.isdigit() also accepts full-width / Arabic-Indic / superscript digits
+        return None
     if len(s) == 13 and s.isdigit() and s[:3] in ("978", "979"):
         return s if _isbn13_check(s[:12]) == s[12] else None
     if len(s) == 10 and s[:9].isdigit() and (s[9].isdigit() or s[9] == "X"):
