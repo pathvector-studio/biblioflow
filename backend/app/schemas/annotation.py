@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.annotation import AnnotationKind
+from app.schemas.paper import reject_nul
 
 MAX_POSITION_BYTES = 64 * 1024
 MAX_PAGE_NUMBER = 2**31 - 1  # annotations.page_number is INTEGER; larger values failed in the database (500)
@@ -111,9 +112,25 @@ def _validate_ink_position(v: dict[str, Any]) -> None:
             raise ValueError(f"ink annotation exceeds maximum of {MAX_INK_POINTS} points")
 
 
+def _reject_nul_in_json(v: Any) -> None:
+    """jsonb cannot hold NUL (``\\u0000``) in any key or string value; reject it (422) instead of a database 500."""
+    stack = [v]
+    while stack:  # iterative: no recursion limit to hit on deeply nested input
+        item = stack.pop()
+        if isinstance(item, str):
+            reject_nul(item)
+        elif isinstance(item, dict):
+            for key, value in item.items():
+                reject_nul(key)
+                stack.append(value)
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
 def _check_position(v: dict[str, Any]) -> dict[str, Any]:
     if len(json.dumps(v, separators=(",", ":")).encode("utf-8")) > MAX_POSITION_BYTES:
         raise ValueError("position must be at most 64KB")
+    _reject_nul_in_json(v)  # after the size check, so the walk is bounded by 64KB
     if "ink" in v:
         _validate_ink_position(v)
     return v
@@ -141,6 +158,8 @@ class AnnotationCreate(BaseModel):
     content_text: str | None = Field(default=None, max_length=20000)
     comment: str | None = Field(default=None, max_length=20000)
     color: str | None = Field(default=None, pattern=COLOR_PATTERN)
+
+    _no_nul = field_validator("content_text", "comment")(reject_nul)
 
     @field_validator("position")
     @classmethod
@@ -181,6 +200,8 @@ class AnnotationPatch(BaseModel):
     comment: str | None = Field(default=None, max_length=20000)
     color: str | None = Field(default=None, pattern=COLOR_PATTERN)
     position: dict[str, Any] | None = None
+
+    _no_nul = field_validator("comment")(reject_nul)
 
     @field_validator("position")
     @classmethod

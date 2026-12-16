@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.paper import reject_nul
+
 # Event types a webhook can subscribe to. Removing one is a breaking change (scripts/openapi.py diffs `webhooks`).
 EVENT_TYPES: tuple[str, ...] = (
     "paper.created",
@@ -59,6 +61,8 @@ class WebhookCreate(BaseModel):
     description: str = Field(default="", max_length=200)
     events: list[EventType] = Field(default_factory=lambda: list(EVENT_TYPES), min_length=1)
 
+    _no_nul = field_validator("description")(reject_nul)  # the URL is refused by httpx (invalid URL, 422)
+
     @field_validator("events")
     @classmethod
     def _dedupe(cls, v: list[str]) -> list[str]:
@@ -70,6 +74,8 @@ class WebhookPatch(BaseModel):
     description: str | None = Field(default=None, max_length=200)
     events: list[EventType] | None = Field(default=None, min_length=1)
     enabled: bool | None = None
+
+    _no_nul = field_validator("description")(reject_nul)
 
     @field_validator("events")
     @classmethod
