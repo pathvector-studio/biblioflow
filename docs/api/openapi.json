@@ -43,6 +43,7 @@
             "$ref": "#/components/schemas/AnnotationKind"
           },
           "page_number": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Page Number",
             "type": "integer"
