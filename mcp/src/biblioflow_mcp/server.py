@@ -40,9 +40,9 @@ def _bbox_summary(bboxes: list[dict[str, Any]]) -> str:
         x1, y1 = min(b["x1"] for b in bboxes), min(b["y1"] for b in bboxes)
         x2, y2 = max(b["x2"] for b in bboxes), max(b["y2"] for b in bboxes)
         w, h = bboxes[0]["width"], bboxes[0]["height"]
-    except (KeyError, TypeError):
+        return f"region=({x1:g},{y1:g})-({x2:g},{y2:g}) pdf_points_origin_bottom_left page_size={w:g}x{h:g}"
+    except (KeyError, TypeError, ValueError):  # a null or non-numeric value must not fail the whole read_pages
         return ""
-    return f"region=({x1:g},{y1:g})-({x2:g},{y2:g}) pdf_points_origin_bottom_left page_size={w:g}x{h:g}"
 
 
 _DEGRADED_NOTES = {
