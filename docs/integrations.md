@@ -113,10 +113,11 @@ def verify(secret: str, timestamp: str, body: bytes, signature: str) -> bool:
     except ValueError:
         return False
     expected = "v1=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    return hmac.compare_digest(expected.encode(), signature.encode())
 ```
 
-Compute it over the **raw** body bytes as received (not re-serialized JSON) and compare in constant time.
+Compute it over the **raw** body bytes as received (not re-serialized JSON) and compare in constant time (as bytes:
+`compare_digest` raises on a `str` with non-ASCII characters).
 
 ### Destinations and the network
 
