@@ -338,3 +338,153 @@ async def test_empty_trash_purges_snapshots_and_epubs(login, resolver, storage):
     assert r.status_code == 200 and r.json() == {"deleted": 1}
     assert not (storage.library / "snapshots" / pid).exists()
     assert not (storage.library / "epubs" / pid).exists()
+
+
+# ------------------------------------------------------------------ boundary reinforcement
+
+
+def _attach_dummy(library, pid: str) -> None:
+    for folder in ("snapshots", "epubs"):
+        d = library / folder / pid
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "dummy.dat").write_bytes(b"data")
+
+
+def _has_attachments(library, pid: str) -> bool:
+    return all((library / folder / pid).exists() for folder in ("snapshots", "epubs"))
+
+
+async def test_permanent_delete_purges_only_that_papers_attachments(login, resolver, storage):
+    _, c = await login("a@example.com")
+    gone, trashed_kept, active = await add(c, "Purged"), await add(c, "Still trashed"), await add(c, "Active")
+    for pid in (gone, trashed_kept, active):
+        _attach_dummy(storage.library, pid)
+    for pid in (gone, trashed_kept):
+        assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
+
+    # a single permanent delete removes the attachments of that paper only
+    assert (await c.delete(f"{API}/papers/{gone}/permanent")).status_code == 204
+    assert not (storage.library / "snapshots" / gone).exists()
+    assert not (storage.library / "epubs" / gone).exists()
+    assert _has_attachments(storage.library, trashed_kept)
+    assert _has_attachments(storage.library, active)
+
+    # a rejected permanent delete (paper not in the trash, or someone else's) leaves the files alone
+    assert (await c.delete(f"{API}/papers/{active}/permanent")).status_code == 404
+    _, other = await login("b@example.com")
+    assert (await other.delete(f"{API}/papers/{trashed_kept}/permanent")).status_code == 404
+    assert (await other.delete(f"{API}/papers/trash")).json() == {"deleted": 0}
+    assert _has_attachments(storage.library, trashed_kept) and _has_attachments(storage.library, active)
+
+    # restoring keeps the attachments; emptying the trash afterwards has nothing to purge
+    assert (await c.post(f"{API}/papers/{trashed_kept}/restore")).status_code == 200
+    assert (await c.delete(f"{API}/papers/trash")).json() == {"deleted": 0}
+    assert _has_attachments(storage.library, trashed_kept) and _has_attachments(storage.library, active)
+
+
+async def test_restore_keeps_tags_collections_and_links_changed_while_in_trash(login, resolver):
+    _, c = await login("a@example.com")
+    ws = await personal_ws(c)
+    col = (await c.post(f"{API}/collections", json={"workspace_id": ws, "name": "C"})).json()["id"]
+    t = await add(c, "Trashed one", tags=["keep"])
+    partner, purged = await add(c, "Partner"), await add(c, "Purged partner")
+    assert (await c.patch(f"{API}/papers/{t}", json={"collection_ids": [col]})).status_code == 200
+    for other in (partner, purged):
+        assert (await c.put(f"{API}/papers/{t}/related/{other}")).status_code == 200
+
+    assert (await c.delete(f"{API}/papers/{t}")).status_code == 204
+    # while t is in the trash: the same tag is used elsewhere, and one linked partner is deleted for good
+    assert (await c.patch(f"{API}/papers/{partner}", json={"tags": ["keep"]})).status_code == 200
+    assert (await c.delete(f"{API}/papers/{purged}")).status_code == 204
+    assert (await c.delete(f"{API}/papers/{purged}/permanent")).status_code == 204
+    tags = (await c.get(f"{API}/tags", params={"workspace_id": ws})).json()
+    assert [(x["name"], x["paper_count"]) for x in tags] == [("keep", 1)]  # the trashed paper is not counted
+
+    r = await c.post(f"{API}/papers/{t}/restore")
+    assert r.status_code == 200, r.text
+    assert r.json()["tags"] == ["keep"] and r.json()["collection_ids"] == [col]
+    assert [p["id"] for p in (await c.get(f"{API}/papers/{t}/related")).json()] == [partner]
+    tags = (await c.get(f"{API}/tags", params={"workspace_id": ws})).json()
+    assert [(x["name"], x["paper_count"]) for x in tags] == [("keep", 2)]
+    assert set(await light_ids(c, tag="keep")) == {t, partner}
+
+
+async def test_merge_with_a_paper_already_in_the_trash_is_404_and_changes_nothing(login, resolver):
+    _, c = await login("a@example.com")
+    title = "A rather long title about Clos fabrics"
+    primary = await add(c, title, year=2024, tags=["p"])
+    dup = await add(c, title, year=2024, tags=["d"], venue="NSDI")
+    assert (await c.delete(f"{API}/papers/{dup}")).status_code == 204
+
+    for body in ({"primary_id": primary, "duplicate_id": dup}, {"primary_id": dup, "duplicate_id": primary}):
+        r = await c.post(f"{API}/papers/merge", json=body)
+        assert r.status_code == 404, r.text
+        r = await c.post(f"{API}/papers/merge", json={**body, "discard_duplicate_pdf": True})
+        assert r.status_code == 404, r.text
+    # nothing moved: the primary is untouched and the duplicate is still in the trash with its own data
+    p = (await c.get(f"{API}/papers/{primary}")).json()
+    assert p["tags"] == ["p"] and p["venue"] is None
+    item = (await trash(c)).json()[0]
+    assert item["id"] == dup and item["tags"] == ["d"]
+
+    # restoring makes the pair mergeable again; the merged duplicate is gone for good, not in the trash
+    assert (await c.post(f"{API}/papers/{dup}/restore")).status_code == 200
+    r = await c.post(f"{API}/papers/merge", json={"primary_id": primary, "duplicate_id": dup})
+    assert r.status_code == 200, r.text
+    assert sorted(r.json()["paper"]["tags"]) == ["d", "p"] and r.json()["paper"]["venue"] == "NSDI"
+    assert (await trash(c)).json() == []
+    assert (await c.post(f"{API}/papers/{dup}/restore")).status_code == 404
+    async with get_sessionmaker()() as db:
+        assert await db.get(Paper, uuid.UUID(dup)) is None
+
+
+async def test_merge_moves_links_to_trashed_papers_which_reappear_on_restore(login, resolver):
+    _, c = await login("a@example.com")
+    primary, dup, trashed = await add(c, "Primary"), await add(c, "Duplicate"), await add(c, "Trashed neighbour")
+    assert (await c.put(f"{API}/papers/{dup}/related/{trashed}")).status_code == 200
+    assert (await c.delete(f"{API}/papers/{trashed}")).status_code == 204
+
+    r = await c.post(f"{API}/papers/merge", json={"primary_id": primary, "duplicate_id": dup})
+    assert r.status_code == 200, r.text
+    assert (await c.get(f"{API}/papers/{primary}/related")).json() == []  # the neighbour is still in the trash
+
+    assert (await c.post(f"{API}/papers/{trashed}/restore")).status_code == 200
+    assert [p["id"] for p in (await c.get(f"{API}/papers/{primary}/related")).json()] == [trashed]
+    assert [p["id"] for p in (await c.get(f"{API}/papers/{trashed}/related")).json()] == [primary]
+
+
+async def test_viewer_cannot_act_on_trash_even_with_a_write_pat(login, resolver, pat_client, storage):
+    _, owner = await login("o@example.com")
+    viewer_user, viewer = await login("v@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
+    await join_workspace(owner, viewer, ws, "v@example.com", "viewer")
+    title = "A rather long title about Clos fabrics"
+    pid = await add(owner, title, workspace_id=ws, year=2024)
+    twin = await add(owner, title, workspace_id=ws, year=2024)
+    _attach_dummy(storage.library, pid)
+    assert (await owner.delete(f"{API}/papers/{pid}")).status_code == 204
+
+    # write scopes on the viewer's own PAT do not lift the role: every trash action is 404 and nothing changes
+    rw = await pat_client(viewer)
+    assert (await rw.get(f"{API}/papers/trash", params={"workspace_id": ws})).status_code == 200
+    assert (await rw.delete(f"{API}/papers/{twin}")).status_code == 404
+    assert (await rw.post(f"{API}/papers/{pid}/restore")).status_code == 404
+    assert (await rw.delete(f"{API}/papers/{pid}/permanent")).status_code == 404
+    assert (await rw.delete(f"{API}/papers/trash", params={"workspace_id": ws})).status_code == 404
+    merge = {"primary_id": twin, "duplicate_id": pid}
+    assert (await rw.post(f"{API}/papers/merge", json=merge)).status_code == 404
+    # the trashed paper itself is invisible to the viewer outside the trash list
+    assert (await viewer.get(f"{API}/papers/{pid}")).status_code == 404
+    assert pid not in await light_ids(viewer, workspace_id=ws)
+    assert [p["id"] for p in (await trash(owner, workspace_id=ws)).json()] == [pid]
+    assert _has_attachments(storage.library, pid)
+
+    # promoted to editor, the same PAT can restore
+    r = await owner.patch(f"{API}/workspaces/{ws}/members/{viewer_user.id}", json={"role": "editor"})
+    assert r.status_code == 200, r.text
+    assert (await rw.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    # removed from the workspace, the trash list is 404 as well
+    assert (await rw.delete(f"{API}/papers/{twin}")).status_code == 204
+    assert (await owner.delete(f"{API}/workspaces/{ws}/members/{viewer_user.id}")).status_code == 204
+    assert (await rw.get(f"{API}/papers/trash", params={"workspace_id": ws})).status_code == 404
+    assert (await rw.post(f"{API}/papers/{twin}/restore")).status_code == 404
