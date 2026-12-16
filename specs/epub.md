@@ -60,7 +60,7 @@ EPUB 内の HTML をブラウザへ直接配信せず、**ダウンロード専�
 - ブラウザ内での EPUB リーダー表示（HTML のインライン描画）
 - EPUB 本文の全文検索・RAG チャンク化・注釈機能
 - EPUB 単体からの新規文献レコード自動作成（既存文献への添付に絞る）
-- 重複統合時の EPUB 自動移動
+- 重複統合時の EPUB 自動移動（統合後に duplicate の添付が孤児になる件の扱いは未決。判断材料は `specs/duplicate-merge.md` の「未決: duplicate の Web スナップショット・EPUB 添付」）
 - Watch Folder・MCP ツール・ブラウザ拡張からの EPUB 取り込み
 - DB マイグレーション（既存テーブル・列の変更）
 
