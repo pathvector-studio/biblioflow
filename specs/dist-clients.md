@@ -1,13 +1,13 @@
 # v1 の基準 6: クライアントの配布準備（PyPI・Chrome Web Store・Firefox AMO）
 
-> 状態: **一部実装済み・承認待ち（2026-12-15 同期）**。リポジトリ側の準備のうち R1〜R4・R7・R9 は #134 で実装済み（2026-12-13）。#134 は `.github/workflows/publish-mcp.yml`（手動トリガー `workflow_dispatch` のみ）も足したが、R5 はワークフローと Action の承認・PyPI 側設定待ちのため未完了のまま。R8 は `web-ext lint` に警告が 2 件残る（`strict_min_version` を `128.0` のままにしたため）。`LOOP.md` の `dist-clients` 項目（状態 `waiting`）・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
+> 状態: **一部実装済み・承認待ち（2026-12-16 同期）**。リポジトリ側の準備のうち R1〜R4・R7・R9 は #134 で実装済み（2026-12-13）、R10（スクリーンショット・小プロモタイル）は #168 で実装済み、PyPI 公開前点検（#166；`zizmor` 再確認は #182 でマージ済み）・Chrome 提出用 zip 検証（#173）・R8 の `web-ext lint` 記録（#163）・R11 事前確認手順書（#179）もマージ済み。#134 は `.github/workflows/publish-mcp.yml`（手動トリガー `workflow_dispatch` のみ）も足したが、R5 はワークフローと Action の承認・PyPI 側設定待ちのため未完了のまま。R8 は `web-ext lint` に警告が 2 件残る（`strict_min_version` を `128.0` のままにしたため）。R11 の Firefox 実機確認は未実施。`LOOP.md` の `dist-clients` 項目（状態 `waiting`）・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
 
 ## 目的
 v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store と Firefox Add-ons (AMO) に公開されており、`biblioflow-mcp` が PyPI に公開されていること」。現状はいずれもリポジトリからの手動導入（`uvx --from git+...` / 開発者モードでの zip 読み込み）にとどまり、一般の利用者が 1 コマンド・1 クリックで導入できない。
 
 この spec では、保守者が安全に公開できる状態までリポジトリ側の準備を整える範囲と手順、公開時に保守者が行う判断・アカウント操作を整理する。
 
-## 現状の確認（リポジトリ内の状態、2026-12-15 確認）
+## 現状の確認（リポジトリ内の状態、2026-12-16 確認）
 
 ### `mcp/`（`biblioflow-mcp`）
 - `mcp/pyproject.toml`（#134 で整備済み）:
@@ -28,7 +28,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 - ストア提出資料（#134 で文案を整備済み）:
   - `extension/store/` に `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md` を配置済み（R9）。
   - `extension/store/screenshots/` にスクリーンショット 3 枚（`1280×800`）と小プロモタイル（`440×280`）を配置済み（R10）。
-  - **残っているもの**: `web-ext lint` の警告 0 確認（R8）、Firefox 実機での動作確認（R11）。
+  - **残っているもの**: `web-ext lint` の警告 0 確認（R8、`strict_min_version` の判断待ち）、Firefox 実機での動作確認（R11。事前確認手順書は #179 で本書に追加済み、実機確認は未実施）。
 - ビルドと供給網検査:
   - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
   - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`、`icons/icon-(16|48|96|128)\.png` を許可し `store/` は除外）を検証する。`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブも `readVersion()` を使うよう #134 で統一済み。
@@ -216,7 +216,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 - [x] `extension/manifest.mjs` にアイコン定義（16/48/128）、`homepage_url`、Firefox の `data_collection_permissions: { required: ["none"] }` が入り、`node --test 'extension/test/*.test.js'` が通る。
 - [x] `node extension/build.mjs` で Chrome / Firefox の zip が生成され、`node scripts/check-extension.mjs`（依存ゼロ・zip 内ファイルホワイトリスト、store 素材の混入なし）が通る。
 - [ ] Firefox 向けビルドに対して `web-ext lint` がエラー 0・警告 0 で通る。
-- [ ] `extension/store/` に EN/JA の掲載文面・プライバシー開示文案・審査担当者向けメモ・スクリーンショット（`1280×800`）が揃い、`scripts/check-private-info.py` が通る（個人情報・実ホスト名・トークンの写り込みなし）。
+- [x] `extension/store/` に EN/JA の掲載文面・プライバシー開示文案・審査担当者向けメモ・スクリーンショット（`1280×800`）が揃い、`scripts/check-private-info.py` が通る（個人情報・実ホスト名・トークンの写り込みなし）。
 - [ ] Firefox 実機での動作確認（ホスト権限許可・OA 論文の PDF つき保存・未購読論文の wishlist 保存）が完了し、記録されている。
 
 ### v1.0 基準 6 の達成条件（保守者による公開後）
