@@ -31,6 +31,7 @@ def _setup_deploy_fixture(
     up_exit: int = 0,
     curl_exit: int = 0,
     backup_script: str | None = None,
+    build_exit: int = 0,
 ) -> tuple[Path, dict[str, str], str, str]:
     """Create a bare origin, a clean clone with deploy.sh, and fake docker/curl on PATH."""
     origin = tmp_path / "origin.git"
@@ -80,6 +81,7 @@ printf ' ✓ snapshot %s/20261215T000000Z\\n' "${BACKUP_DIR:-./backups}"
         fake_bin / "docker",
         f"""#!/usr/bin/env bash
 set -euo pipefail
+printf '%s\\n' "$*" >> "{state}/docker.log"
 phase="$(cat "{state}/phase")"
 case "$*" in
   *"compose ps --status running --services"*|*"compose ps --services --status running"*)
@@ -97,7 +99,7 @@ case "$*" in
     fi
     ;;
   *"compose build"*)
-    exit 0
+    exit {build_exit}
     ;;
   *"compose up -d --wait"*)
     printf 'after' > "{state}/phase"
@@ -112,6 +114,7 @@ esac
     _make_executable(
         fake_bin / "curl",
         f"""#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "{state}/curl.log"
 exit {curl_exit}
 """,
     )
@@ -195,3 +198,160 @@ def test_deploy_success(tmp_path: Path) -> None:
     assert "deployed " in r.stdout
     head = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     assert head == target
+
+
+# --- boundaries: refusals happen before anything changes; failures leave a usable state ---------
+
+
+def _git(clone: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(clone), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _calls(tmp_path: Path, name: str) -> list[str]:
+    log = tmp_path / "state" / name
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def _deploy(clone: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["bash", "scripts/deploy.sh", *args], cwd=clone, env=env, capture_output=True, text=True)
+
+
+def test_deploy_refuses_without_env_file(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path)
+    (clone / ".env").unlink()
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert ".env not found" in r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+    assert _calls(tmp_path, "docker.log") == []
+    assert not (clone / "backups").exists()
+
+
+def test_deploy_refuses_a_dirty_tracked_file(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path)
+    (clone / "README.md").write_text("local edit\n")
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert "local changes" in r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+    assert (clone / "README.md").read_text() == "local edit\n"  # the edit is not thrown away
+    assert _calls(tmp_path, "docker.log") == []
+    assert not (clone / "backups").exists()
+
+
+def test_deploy_refuses_a_staged_change(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path)
+    (clone / "staged.txt").write_text("x\n")
+    _git(clone, "add", "staged.txt")
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert "local changes" in r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+
+
+def test_deploy_ignores_untracked_files(tmp_path: Path) -> None:
+    # .env, data/ and backups/ are untracked in a real clone; they must not block a deploy.
+    clone, env, _, target = _setup_deploy_fixture(tmp_path)
+    (clone / "untracked.txt").write_text("x\n")
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 0, r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == target
+    assert (clone / "untracked.txt").exists()
+
+
+@pytest.mark.parametrize("ref", ["no-such-branch", "v99.99.99", "0" * 40, "origin/main~5", "HEAD:README.md"])
+def test_deploy_unknown_ref_changes_nothing(tmp_path: Path, ref: str) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path)
+    r = _deploy(clone, env, ref)
+    assert r.returncode == 1
+    assert f"unknown ref: {ref}" in r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+    assert _calls(tmp_path, "docker.log") == []  # no backup, no build
+    assert not (clone / "backups").exists()
+
+
+def test_deploy_default_ref_is_origin_main(tmp_path: Path) -> None:
+    clone, env, _, target = _setup_deploy_fixture(tmp_path)
+    r = _deploy(clone, env)
+    assert r.returncode == 0, r.stderr
+    assert "deploying origin/main " in r.stdout
+    assert _git(clone, "rev-parse", "HEAD") == target
+
+
+def test_deploy_rolls_back_to_a_commit_hash(tmp_path: Path) -> None:
+    clone, env, before, target = _setup_deploy_fixture(tmp_path)
+    assert _deploy(clone, env, "origin/main").returncode == 0
+    assert _git(clone, "rev-parse", "HEAD") == target
+    r = _deploy(clone, env, before)
+    assert r.returncode == 0, r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+
+
+def test_deploy_stops_before_checkout_when_backup_fails(tmp_path: Path) -> None:
+    failing_backup = """#!/usr/bin/env bash
+printf ' ✗ pg_dump produced an empty file.\\n' >&2
+exit 1
+"""
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path, backup_script=failing_backup)
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode != 0
+    assert "pg_dump produced an empty file" in r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+    docker = _calls(tmp_path, "docker.log")
+    assert not any("build" in c or "up -d" in c for c in docker)
+    assert _calls(tmp_path, "curl.log") == []
+
+
+def test_deploy_without_running_stack_takes_no_backup(tmp_path: Path) -> None:
+    marker_backup = """#!/usr/bin/env bash
+touch "$(dirname "$0")/../backup-ran"
+"""
+    clone, env, _, target = _setup_deploy_fixture(tmp_path, db_running_before=False, backup_script=marker_backup)
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 0, r.stderr
+    assert "stack not running: no backup taken" in r.stdout
+    assert not (clone / "backup-ran").exists()
+    assert _git(clone, "rev-parse", "HEAD") == target
+
+
+def test_deploy_build_failure_does_not_start_containers(tmp_path: Path) -> None:
+    # A failed build exits before `up`, so the running containers stay on the old images. The checkout
+    # is already at the target; the previous commit is printed first so it can be deployed again.
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path, build_exit=1)
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode != 0
+    assert f"previous: {before[:7]}" in r.stdout
+    docker = _calls(tmp_path, "docker.log")
+    assert any("compose build" in c for c in docker)
+    assert not any("up -d" in c for c in docker)
+    assert _calls(tmp_path, "curl.log") == []
+
+
+@pytest.mark.parametrize(
+    ("env_text", "port"),
+    [
+        ("FRONTEND_PORT=3000\n", "3000"),
+        ("FRONTEND_PORT=8443\nFRONTEND_PORT=9443\n", "9443"),  # the last line wins, as for compose
+        ("OTHER=1\n", "3000"),
+        ("FRONTEND_PORT=\n", "3000"),
+        ("# FRONTEND_PORT=1111\nFRONTEND_PORT=4000\n", "4000"),
+    ],
+)
+def test_deploy_health_check_uses_frontend_port_from_env(tmp_path: Path, env_text: str, port: str) -> None:
+    clone, env, _, _ = _setup_deploy_fixture(tmp_path)
+    (clone / ".env").write_text(env_text)
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 0, r.stderr
+    assert _calls(tmp_path, "curl.log") == [f"-fsS http://127.0.0.1:{port}/api/v1/readyz"]
+
+
+def test_deploy_failure_without_snapshot_line_uses_placeholder(tmp_path: Path) -> None:
+    quiet_backup = """#!/usr/bin/env bash
+exit 0
+"""
+    clone, env, _, _ = _setup_deploy_fixture(
+        tmp_path, rev_before="0011", rev_after="0012", curl_exit=1, backup_script=quiet_backup
+    )
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode != 0
+    assert "scripts/restore.sh --yes <pre-deploy-backup>" in r.stderr

@@ -64,6 +64,8 @@ def check(tag: str | None) -> int:
 def set_version(version: str) -> int:
     if not SEMVER.match(version):
         sys.exit(f"{version!r} is not X.Y.Z or X.Y.Z-rc.N (no leading v)")
+    for path, pattern in COPIES:  # find every copy before writing any, so a miss leaves nothing half-bumped
+        found(path, pattern)
     (ROOT / "VERSION").write_text(version + "\n", encoding="utf-8")
     for path, pattern in COPIES:
         text, m = found(path, pattern)
