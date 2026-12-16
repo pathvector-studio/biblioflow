@@ -89,7 +89,8 @@ async def search(
     db: AsyncSession = Depends(get_db),
 ) -> list[SearchHit]:
     await enforce_rate_limit(get_redis(), "search", (str(principal.user.id),), SEARCH_RATE_LIMIT)
-    q = " ".join(q.split())
+    # PostgreSQL text cannot hold NUL (the query would fail with a 500); indexed chunks never contain one either.
+    q = " ".join(q.replace("\x00", " ").split())
     if len(q) < 2:
         return []
 
