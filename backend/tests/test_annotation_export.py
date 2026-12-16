@@ -287,3 +287,88 @@ async def test_export_author_me_empty_invalid_params_and_exact_size_cap(login, r
     assert (await owner.patch(f"{API}/papers/{pid}", json={"notes_md": exact_existing})).status_code == 200
     r_ok = await owner.post(f"{url}-to-notes", json={})
     assert r_ok.status_code == 200 and r_ok.json() == {"appended": True, "count": 1, "notes_length": 500_000}
+
+
+# ---------------------------------------------------------------- boundaries (#154)
+async def test_trashed_paper_hides_annotation_list_and_restore_keeps_them(login, resolver):
+    _, owner = await login("tr-owner@example.com")
+    vu, viewer = await login("tr-viewer@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Trash Lab"})).json()["id"]
+    await join_workspace(owner, viewer, ws, vu.email, "viewer")
+    pid = await add_paper(owner, ws)
+    await annotate(owner, pid, 1, 10, content_text="kept", comment="c")
+    url = f"{API}/papers/{pid}/annotations"
+    before = (await owner.get(url)).json()
+
+    assert (await owner.delete(f"{API}/papers/{pid}")).status_code == 204
+    for c in (owner, viewer):
+        assert (await c.get(url)).status_code == 404
+        assert (await c.get(f"{url}/export")).status_code == 404
+    assert (await owner.post(url, json={"kind": "highlight", "page_number": 1, "position": pos(1, 50)})).status_code == 404
+
+    assert (await owner.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    after = (await viewer.get(url)).json()
+    assert after == before  # same rows, same content, nothing touched by the round trip
+
+    # permanent delete removes the annotations with the paper
+    aid = before[0]["id"]
+    assert (await owner.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await owner.delete(f"{API}/papers/{pid}/permanent")).status_code == 204
+    assert (await owner.patch(f"{API}/annotations/{aid}", json={"comment": "x"})).status_code == 404
+    assert (await owner.delete(f"{API}/annotations/{aid}")).status_code == 404
+    assert (await owner.get(url)).status_code == 404
+
+
+async def test_annotation_roles_do_not_cross_workspaces(login, resolver):
+    ua, a = await login("xw-a@example.com")
+    ub, b = await login("xw-b@example.com")
+    ws_a = (await a.post(f"{API}/workspaces", json={"name": "A Lab"})).json()["id"]
+    ws_b = (await b.post(f"{API}/workspaces", json={"name": "B Lab"})).json()["id"]
+    # b owns B Lab but is only an editor in A Lab; a owns A Lab but is only a viewer in B Lab
+    await join_workspace(a, b, ws_a, ub.email, "editor")
+    await join_workspace(b, a, ws_b, ua.email, "viewer")
+    pa = await add_paper(a, ws_a)
+    pb = await add_paper(b, ws_b)
+    await annotate(a, pa, 1, 10, content_text="by a in A")
+    await annotate(b, pb, 1, 10, content_text="by b in B")
+    a_ann = (await a.get(f"{API}/papers/{pa}/annotations")).json()[0]["id"]
+    b_ann = (await b.get(f"{API}/papers/{pb}/annotations")).json()[0]["id"]
+
+    # being an owner elsewhere grants nothing here
+    assert (await b.patch(f"{API}/annotations/{a_ann}", json={"comment": "x"})).status_code == 403
+    assert (await b.delete(f"{API}/annotations/{a_ann}")).status_code == 403
+    assert (await a.patch(f"{API}/annotations/{b_ann}", json={"comment": "x"})).status_code == 403
+    assert (await a.delete(f"{API}/annotations/{b_ann}")).status_code == 403
+    body = {"kind": "highlight", "page_number": 1, "position": pos(1, 50)}
+    assert (await a.post(f"{API}/papers/{pb}/annotations", json=body)).status_code == 404
+
+    # personal workspaces are private to their owner
+    pp = await add_paper(a)
+    await annotate(a, pp, 1, 10, content_text="private")
+    p_ann = (await a.get(f"{API}/papers/{pp}/annotations")).json()[0]["id"]
+    assert (await b.get(f"{API}/papers/{pp}/annotations")).status_code == 404
+    assert (await b.get(f"{API}/papers/{pp}/annotations/export")).status_code == 404
+    assert (await b.patch(f"{API}/annotations/{p_ann}", json={"comment": "x"})).status_code == 404
+
+    # once removed from A Lab, b loses even their own annotations there (404), but they stay for A Lab
+    b_in_a = (await b.post(f"{API}/papers/{pa}/annotations", json=body)).json()["id"]
+    assert (await a.delete(f"{API}/workspaces/{ws_a}/members/{ub.id}")).status_code == 204
+    assert (await b.patch(f"{API}/annotations/{b_in_a}", json={"comment": "x"})).status_code == 404
+    assert (await b.delete(f"{API}/annotations/{b_in_a}")).status_code == 404
+    assert (await b.get(f"{API}/papers/{pa}/annotations")).status_code == 404
+    listed = (await a.get(f"{API}/papers/{pa}/annotations")).json()
+    assert b_in_a in {x["id"] for x in listed}
+    assert (await a.delete(f"{API}/annotations/{b_in_a}")).status_code == 204  # the owner can still clean up
+
+
+async def test_unknown_ids_are_404(login, resolver):
+    import uuid
+
+    _, a = await login("unk@example.com")
+    missing = uuid.uuid4()
+    body = {"kind": "highlight", "page_number": 1, "position": pos(1, 50)}
+    assert (await a.get(f"{API}/papers/{missing}/annotations")).status_code == 404
+    assert (await a.post(f"{API}/papers/{missing}/annotations", json=body)).status_code == 404
+    assert (await a.patch(f"{API}/annotations/{missing}", json={"comment": "x"})).status_code == 404
+    assert (await a.delete(f"{API}/annotations/{missing}")).status_code == 404
+    assert (await a.patch(f"{API}/annotations/not-a-uuid", json={"comment": "x"})).status_code == 422

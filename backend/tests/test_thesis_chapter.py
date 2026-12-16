@@ -434,3 +434,88 @@ async def test_api_thesis_and_chapter_lifecycle(login) -> None:
     assert ris.startswith("TY  - CHAP") and "T2  - Handbook of Verification" in ris
     csl = (await c.get(f"{API}/export", params={"format": "csljson"})).json()
     assert len(csl) == 1 and csl[0]["type"] == "chapter" and csl[0]["container-title"] == "Handbook of Verification"
+
+
+# ------------------------------------------------------------------ boundaries (#151)
+async def test_api_item_type_switch_back_to_paper_and_all_exports(login) -> None:
+    _, c = await login("thesis-switch@example.com")
+    r = await c.post(
+        f"{API}/papers/metadata-only",
+        json={"title": "Packet Parsing", "authors": [{"family": "Sato", "given": "Yumi"}], "year": 2024,
+              "venue": "Osaka University", "item_type": "mastersthesis"},
+    )
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    url = f"{API}/papers/{pid}"
+
+    bib = (await c.get(f"{API}/export", params={"format": "bibtex"})).text
+    assert bib.startswith("@mastersthesis{") and "school = {Osaka University}" in bib
+    ris = (await c.get(f"{API}/export", params={"format": "ris"})).text
+    assert ris.startswith("TY  - THES") and "PB  - Osaka University" in ris
+    (csl,) = (await c.get(f"{API}/export", params={"format": "csljson"})).json()
+    assert csl["type"] == "thesis" and csl["genre"] == "Master's thesis"
+
+    # a PATCH that does not touch bibliographic fields keeps the stored type
+    kept = (await c.patch(url, json={"tags": ["thesis"], "status": "reading"})).json()
+    assert kept["item_type"] == "mastersthesis" and kept["bibtex"].startswith("@mastersthesis{")
+    # same value again is a no-op on the type
+    same = (await c.patch(url, json={"item_type": "mastersthesis"})).json()
+    assert same["item_type"] == "mastersthesis" and same["bibtex"].startswith("@mastersthesis{")
+
+    # back to a plain paper: every export format follows (no leftover THES / thesis / school)
+    back = (await c.patch(url, json={"item_type": "paper"})).json()
+    assert back["item_type"] == "paper"
+    assert back["bibtex"].startswith("@article{") and "school =" not in back["bibtex"]
+    bib = (await c.get(f"{API}/export", params={"format": "bibtex"})).text
+    assert bib.startswith("@article{") and "journal = {Osaka University}" in bib and "school" not in bib
+    ris = (await c.get(f"{API}/export", params={"format": "ris"})).text
+    assert ris.startswith("TY  - JOUR") and "JO  - Osaka University" in ris
+    (csl,) = (await c.get(f"{API}/export", params={"format": "csljson"})).json()
+    assert csl["type"] == "article-journal" and "genre" not in csl
+    # and a later unrelated bibliographic PATCH does not resurrect the old type
+    again = (await c.patch(url, json={"title": "Packet Parsing Revisited"})).json()
+    assert again["item_type"] == "paper" and again["bibtex"].startswith("@article{")
+
+    # invalid values are rejected and leave the paper alone
+    for value in ("book", "thesis", "incollection", None, ""):
+        assert (await c.patch(url, json={"item_type": value})).status_code == 422, value
+    assert (await c.get(url)).json()["item_type"] == "paper"
+    for value in ("book", "thesis", ""):
+        r = await c.post(f"{API}/papers/metadata-only", json={"title": "Bad", "item_type": value})
+        assert r.status_code == 422, value
+
+
+async def test_api_chapter_without_venue_and_item_type_permissions(login) -> None:
+    from tests.helpers import join_workspace
+
+    _, owner = await login("chap-owner@example.com")
+    viewer_user, viewer = await login("chap-viewer@example.com")
+    _, outsider = await login("chap-outsider@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Chapter Lab"})).json()
+    await join_workspace(owner, viewer, ws["id"], viewer_user.email, "viewer")
+
+    r = await owner.post(
+        f"{API}/papers/metadata-only",
+        json={"title": "Lonely Chapter", "item_type": "chapter", "workspace_id": ws["id"]},
+    )
+    assert r.status_code == 201, r.text
+    chap = r.json()
+    assert chap["item_type"] == "chapter" and chap["bibtex"].startswith("@incollection{")
+    assert "booktitle" not in chap["bibtex"]
+    ris = (await owner.get(f"{API}/export", params={"format": "ris", "workspace_id": ws["id"]})).text
+    assert ris.startswith("TY  - CHAP") and "T2  -" not in ris
+    (csl,) = (await owner.get(f"{API}/export", params={"format": "csljson", "workspace_id": ws["id"]})).json()
+    assert csl["type"] == "chapter" and "container-title" not in csl
+
+    url = f"{API}/papers/{chap['id']}"
+    assert (await viewer.patch(url, json={"item_type": "phdthesis"})).status_code == 404
+    assert (await outsider.patch(url, json={"item_type": "phdthesis"})).status_code == 404
+    assert (await owner.get(url)).json()["item_type"] == "chapter"
+
+    # trashed: item_type cannot be switched, export skips it; restore keeps the type
+    assert (await owner.delete(url)).status_code == 204
+    assert (await owner.patch(url, json={"item_type": "phdthesis"})).status_code == 404
+    assert (await owner.get(f"{API}/export", params={"format": "csljson", "workspace_id": ws["id"]})).json() == []
+    restored = await owner.post(f"{url}/restore")
+    assert restored.status_code == 200 and restored.json()["item_type"] == "chapter"
+    assert restored.json()["bibtex"].startswith("@incollection{")
