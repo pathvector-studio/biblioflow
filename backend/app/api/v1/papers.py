@@ -190,11 +190,13 @@ def filter_conditions(
             matches.append(and_(Paper.identifier_type == IdentifierType.isbn, Paper.identifier == isbn))
         conds.append(or_(*matches))
     if tag:
+        # Stored tag names have their whitespace collapsed (ingest.normalize_tags) and cannot hold NUL.
+        wanted = " ".join(tag.replace("\x00", " ").split())
         conds.append(
             exists().where(
                 paper_tags.c.paper_id == Paper.id,
                 paper_tags.c.tag_id == Tag.id,
-                func.lower(Tag.name) == tag.strip().lower(),
+                func.lower(Tag.name) == wanted.lower(),
             )
         )
     if collection_id is not None:
