@@ -108,7 +108,7 @@
 
 ## 6. 進捗ステータス & 再開手順（エージェントはまずここを読むこと）
 
-> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`〔#188 まで同期済み。5-1 記録案 #177・5-2 復元リハーサル #184・6-1 zizmor 再確認 #182・6-3 R11 手順書 #179・境界テスト #189 等を反映、本番復元・公開は未実施〕、リリース前スモーク・MINOR 最終事前点検は `specs/release-smoke.md`〔#176・#186〕、code scanning 点検は `specs/security-baseline.md`〔#187〕、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
+> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`〔#193 まで同期済み。5-1 記録案 #177・5-2 復元リハーサル #184・6-1 zizmor 再確認 #182・6-3 R11 手順書 #179・重複統合添付孤児化の扱い案 #190・ドキュメント同期 #191・境界テスト #189/#192/#193 等を反映、本番復元・公開は未実施〕、リリース前スモーク・MINOR 最終事前点検は `specs/release-smoke.md`〔#176・#186〕、code scanning 点検は `specs/security-baseline.md`〔#187〕、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
 
 ### 6.1 フェーズ進捗
 | Phase | 状態 | 備考 |
@@ -119,7 +119,7 @@
 | 公開形態（LAN / Tailscale / Cloudflare Tunnel） | ✅ 完了 | PR #4・#6（旧リポジトリ）。設計詳細は `specs/deploy-modes.md`。Cloudflare Tunnel + Access は実環境で検証済み（2026-11-04） |
 | 3. PDF解析・RAG・マルチモーダル | ✅ 3c（MCP・キーワード検索）、3a/3b（embedding・ハイブリッド検索）、3d（チャット・矩形選択の Vision 解説の API）を実装済み。実プロバイダーでの確認（手動）は未実施 | `specs/phase3.md`、`specs/phase3d.md` |
 | ロードマップ（ブラウザ拡張・エクスポート/インポート・Zotero との機能差） | 進行中（A・B・C は完了。D はプラグイン段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec 承認制） | `specs/roadmap.md`、`specs/plugin-system.md`（#156・#169） |
-| B. ブラウザ拡張 | ✅ 実装済み（#42、Chromium で確認。Firefox・実際の出版社のサイトは未確認） | `specs/browser-extension.md` |
+| B. ブラウザ拡張 | ✅ 実装済み（#42、境界テスト強化 #193、Chromium で確認。Firefox・実際の出版社のサイトは未確認） | `specs/browser-extension.md` |
 | C. エクスポート・インポート | ✅ 完了（#41・#43〜#45） | `specs/export-import.md` |
 | D. Zotero との機能差 | 完了（プラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決） | `specs/roadmap.md`、`specs/plugin-system.md` |
 | 4b. AI 画面（チャット・引用ジャンプ・矩形選択の AI 解説） | ✅ 完了（#36〜#38、Ollama でブラウザ確認） | `specs/phase4b.md` |
@@ -150,7 +150,7 @@
 - ログインのレートリミットは IP+メール（10/分）、IP（30/分）に加え、メール単位（20/10 分、IP 非依存）。
 - Tailscale: `biblioflow-tailscale`（`profiles: ["tailscale"]`、`tailscale/tailscale` sidecar、userspace、`deploy/tailscale-serve.json` で `https://${TS_CERT_DOMAIN}` → `http://biblioflow-gateway:8082`）。`TS_AUTHKEY` は `:?` にしない。
 - ワークスペースのメンバー: 追加は**招待の承諾制**（`workspace_invitations`、メールに紐付け、期限 14 日）。`POST /workspaces/{id}/members` は、アカウントの有無にかかわらず同じ 202 を返す（存在確認に使わせない）。招待した本人が設定画面か `POST /invitations/{id}/accept` で承諾する。権限変更・削除・脱退あり。最後の owner は守る（409）。ワークスペースの作成・メンバー管理・招待は session 限定（PAT は 403）。設計は `specs/workspace-members.md`。
-- ゴミ箱（トラック D、`specs/trash-restore.md`）: `DELETE /papers/{id}` はソフトデリート（`papers.deleted_at` / `deleted_by`）。`get_paper_for_user` は既定でゴミ箱の論文を 404 にし（ゴミ箱の API だけ `trashed=True`）、一覧・エクスポート・検索・重複・タグ / コレクションの件数・埋め直しの cron は `deleted_at IS NULL` で絞る（`filter_conditions` に入っている）。論文を読む新しいクエリを書くときは必ずこの条件を付ける。識別子と citekey はゴミ箱でも予約し、同じ識別子の追加は 409 `paper_in_trash`。完全削除はゴミ箱からだけ（`/permanent`、`DELETE /papers/trash`）。重複の統合は従来どおり完全削除（なお #189 で、統合時に削除される duplicate 側の EPUB / Web スナップショット添付がディスク上に孤児として残る挙動が判明しており、扱いは保守者判断待ち）。自動の完全削除はしない。
+- ゴミ箱（トラック D、`specs/trash-restore.md`）: `DELETE /papers/{id}` はソフトデリート（`papers.deleted_at` / `deleted_by`）。`get_paper_for_user` は既定でゴミ箱の論文を 404 にし（ゴミ箱の API だけ `trashed=True`）、一覧・エクスポート・検索・重複・タグ / コレクションの件数・埋め直しの cron は `deleted_at IS NULL` で絞る（`filter_conditions` に入っている）。論文を読む新しいクエリを書くときは必ずこの条件を付ける。識別子と citekey はゴミ箱でも予約し、同じ識別子の追加は 409 `paper_in_trash`。完全削除はゴミ箱からだけ（`/permanent`、`DELETE /papers/trash`）。重複の統合は従来どおり完全削除（なお #189 で、統合時に削除される duplicate 側の EPUB / Web スナップショット添付がディスク上に孤児として残る挙動が判明しており、#190 で `specs/duplicate-merge.md` に扱い案を記録済み・決定は保守者判断待ち）。自動の完全削除はしない。
 - 保存した検索（トラック D、`specs/saved-searches.md`）: `saved_searches` はワークスペース単位（コレクション・タグと同じ。viewer は一覧、editor 以上が作成・削除。個人用は personal ワークスペースに保存する）。条件の列は `/papers/light` のクエリ名と同じで、再実行は条件をそのまま一覧に渡す（専用の実行 API は持たない）。`collection_id` は外部キーにしない。
 - 関連文献（トラック D、`specs/related-papers.md`）: `paper_relations` は向きのない 1 組 1 行（`paper_a_id < paper_b_id` の CHECK、両方 `ON DELETE CASCADE`）。同じワークスペースの論文どうしだけ（別のワークスペースは 422、見えない・ゴミ箱は 404）。ゴミ箱に入れても行は残し、一覧（`GET /papers/{id}/related`）でゴミ箱の相手を隠す。作成は冪等な `PUT /papers/{id}/related/{other_id}`。重複の統合はリンクを primary に移す。
 - 送信 webhook（プラグイン段階 1、`specs/plugin-system.md` 9 章、`docs/integrations.md`）: 設定はワークスペースの owner・session 限定（PAT は 403）。イベントは id だけの薄い形（タイトル・本文を入れない）。変更をコミットした**後**に `services/webhooks.emit` を呼ぶ（購読がなければ何も積まない。2 秒で打ち切り、例外を出さない）。配送は worker の `deliver_webhook` だけが行い、API は受け手に接続しない。宛先は https だけで、プライベートアドレスは `.env` の `WEBHOOK_ALLOWED_PRIVATE_HOSTS` にある場合だけ（ループバック・リンクローカルは常に拒否）。秘密は DB に平文（バックアップに入る）。イベントを出す箇所を足したら `tests/test_webhooks.py` の順番の検査も直し、種類を足したら `schemas/webhook.py` と `docs/integrations.md` に書く（削除は破壊的）。署名方式を変えたら `docs/examples/webhook_receiver.py` と `docs/integrations.md` の検証例も揃える（`tests/test_webhooks.py` が実署名で検査、#183）。
