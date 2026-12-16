@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.core.security import (
+    MAX_PASSWORD_LEN,
+    MIN_PASSWORD_LEN,
     PAT_PREFIX,
     TokenError,
     create_access_token,
@@ -222,3 +224,93 @@ async def test_security_headers():
     assert r.headers["x-frame-options"] == "DENY"
     assert "strict-transport-security" in r.headers
     assert r.headers["referrer-policy"]
+
+
+def test_password_policy_exact_boundaries():
+    with pytest.raises(ValueError):
+        validate_password("a" * (MIN_PASSWORD_LEN - 1))
+    assert validate_password("a" * MIN_PASSWORD_LEN) == "a" * MIN_PASSWORD_LEN
+    assert validate_password("a" * MAX_PASSWORD_LEN) == "a" * MAX_PASSWORD_LEN
+    with pytest.raises(ValueError):
+        validate_password("a" * (MAX_PASSWORD_LEN + 1))
+
+
+def test_jwt_missing_iat_and_typ_rejected():
+    now = int(time.time())
+    base = {"sub": str(uuid.uuid4()), "jti": "j", "iat": now, "exp": now + 100, "typ": "session"}
+    for missing in ("iat", "typ"):
+        claims = {k: v for k, v in base.items() if k != missing}
+        with pytest.raises(TokenError):
+            decode_access_token(jwt.encode(claims, SECRET, algorithm="HS256"), secret=SECRET)
+
+
+def test_origin_check_edge_cases():
+    allowed = ["https://app.example.com"]
+    # Empty Origin is still present (not None), so it must not fall back to Referer.
+    assert not request_origin_allowed("", "https://app.example.com/papers", allowed)
+    # Scheme and port mismatches are rejected.
+    assert not request_origin_allowed("http://app.example.com", None, allowed)
+    assert not request_origin_allowed("https://app.example.com:8443", None, allowed)
+    # Non-HTTP / relative Referers are rejected.
+    assert not request_origin_allowed(None, "javascript:alert(1)", allowed)
+    assert not request_origin_allowed(None, "data:text/html,hello", allowed)
+    assert not request_origin_allowed(None, "/relative/path", allowed)
+
+
+def test_settings_redacts_all_secret_fields(monkeypatch):
+    for k in list(__import__("os").environ):
+        if k.upper() in {
+            "DATABASE_URL",
+            "TEST_DATABASE_URL",
+            "REDIS_URL",
+            "JWT_SECRET",
+            "SEMANTIC_SCHOLAR_API_KEY",
+            "LLM_API_KEY",
+            "EMBEDDING_API_KEY",
+        }:
+            monkeypatch.delenv(k)
+    sentinels = {
+        "database_url": "postgresql+asyncpg://u:" + "d" * 24 + "@h/d",
+        "test_database_url": "postgresql+asyncpg://u:" + "t" * 24 + "@h/d",
+        "redis_url": "redis://:" + "r" * 24 + "@h:6379/0",
+        "jwt_secret": "j" * 40,
+        "semantic_scholar_api_key": "a" * 24,
+        "llm_api_key": "l" * 24,
+        "embedding_api_key": "e" * 24,
+    }
+    s = Settings(**sentinels)
+    rendered = repr(s) + "\n" + str(s)
+    for secret in sentinels.values():
+        assert secret not in rendered
+
+
+async def test_security_headers_http_omits_hsts():
+    async with AsyncClient(transport=ASGITransport(app=_echo_app(1000)), base_url="http://t") as c:
+        r = await c.post("/echo", content=b"x")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["cache-control"] == "no-store"
+    assert "strict-transport-security" not in r.headers
+
+
+@pytest.mark.parametrize("bad_cl", [b"not-a-number", b"-5"])
+async def test_body_limit_rejects_malformed_content_length(bad_cl):
+    mw = BodySizeLimitMiddleware(_echo_app(1000), max_bytes=1000)
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(msg):
+        sent.append(msg)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/echo",
+        "scheme": "http",
+        "headers": [(b"content-length", bad_cl)],
+    }
+    await mw(scope, receive, send)
+    assert sent[0]["status"] == 413

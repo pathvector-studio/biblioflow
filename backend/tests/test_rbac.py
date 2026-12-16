@@ -130,3 +130,102 @@ async def test_generated_columns_and_unique_identifier(login):
         db.add(Paper(workspace_id=ws, identifier="BF-ABC", identifier_type=IdentifierType.internal, title="dup"))
         with pytest.raises(IntegrityError):
             await db.commit()
+
+
+async def test_cross_workspace_paper_isolation_idor_404(login):
+    _, a = await login("iso-a@example.com")
+    _, b = await login("iso-b@example.com")
+    ws_shared = (await a.post(f"{API}/workspaces", json={"name": "A Lab"})).json()["id"]
+    p_personal = (await a.post(f"{API}/papers/metadata-only", json={"title": "A personal"})).json()["id"]
+    p_shared = (
+        await a.post(f"{API}/papers/metadata-only", json={"title": "A shared", "workspace_id": ws_shared})
+    ).json()["id"]
+    p_b = (await b.post(f"{API}/papers/metadata-only", json={"title": "B personal"})).json()["id"]
+
+    missing = await b.get(f"{API}/papers/{uuid.uuid4()}")
+    assert missing.status_code == 404
+    for pid in (p_personal, p_shared):
+        r_get = await b.get(f"{API}/papers/{pid}")
+        assert r_get.status_code == 404 and r_get.json() == missing.json()
+        assert (await b.patch(f"{API}/papers/{pid}", json={"title": "Hijacked"})).status_code == 404
+        assert (await b.delete(f"{API}/papers/{pid}")).status_code == 404
+
+    assert (await b.get(f"{API}/papers/light", params={"workspace_id": ws_shared})).status_code == 404
+    assert (await b.post(f"{API}/papers/metadata-only", json={"title": "Inject", "workspace_id": ws_shared})).status_code == 404
+    visible_ids = [p["id"] for p in (await b.get(f"{API}/papers/light")).json()]
+    assert visible_ids == [p_b]
+
+
+async def test_shared_workspace_paper_role_boundaries(login):
+    _, owner = await login("role-o@example.com")
+    _, editor = await login("role-e@example.com")
+    _, viewer = await login("role-v@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Shared"})).json()["id"]
+    await join_workspace(owner, editor, ws, "role-e@example.com", "editor")
+    await join_workspace(owner, viewer, ws, "role-v@example.com", "viewer")
+
+    p1 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Owner paper", "workspace_id": ws})).json()["id"]
+
+    # Viewer can read, but cannot create, update or delete (IDOR-safe 404).
+    assert (await viewer.get(f"{API}/papers/{p1}")).status_code == 200
+    assert [p["id"] for p in (await viewer.get(f"{API}/papers/light", params={"workspace_id": ws})).json()] == [p1]
+    assert (await viewer.post(f"{API}/papers/metadata-only", json={"title": "No", "workspace_id": ws})).status_code == 404
+    assert (await viewer.patch(f"{API}/papers/{p1}", json={"title": "No"})).status_code == 404
+    assert (await viewer.delete(f"{API}/papers/{p1}")).status_code == 404
+
+    # Editor can create, update and delete papers in the shared workspace.
+    created = await editor.post(f"{API}/papers/metadata-only", json={"title": "Editor paper", "workspace_id": ws})
+    assert created.status_code == 201
+    p2 = created.json()["id"]
+    assert (await editor.patch(f"{API}/papers/{p1}", json={"title": "Updated by editor"})).status_code == 200
+    assert (await editor.delete(f"{API}/papers/{p2}")).status_code == 204
+
+
+async def test_pat_scope_and_workspace_role_intersection(login, pat_client):
+    _, owner = await login("inter-o@example.com")
+    _, viewer = await login("inter-v@example.com")
+    _, outsider = await login("inter-x@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Inter Lab"})).json()["id"]
+    await join_workspace(owner, viewer, ws, "inter-v@example.com", "viewer")
+    p1 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Lab paper", "workspace_id": ws})).json()["id"]
+
+    # Viewer with write:papers PAT still gets 404 on writes (PAT scope cannot elevate workspace role).
+    viewer_rw = await pat_client(viewer, ("read:papers", "write:papers"))
+    assert (await viewer_rw.get(f"{API}/papers/{p1}")).status_code == 200
+    assert (await viewer_rw.post(f"{API}/papers/metadata-only", json={"title": "No", "workspace_id": ws})).status_code == 404
+    assert (await viewer_rw.patch(f"{API}/papers/{p1}", json={"title": "No"})).status_code == 404
+    assert (await viewer_rw.delete(f"{API}/papers/{p1}")).status_code == 404
+
+    # Owner with read:papers-only PAT gets 403 on writes (workspace role cannot bypass PAT scope).
+    owner_ro = await pat_client(owner, ("read:papers",))
+    assert (await owner_ro.get(f"{API}/papers/{p1}")).status_code == 200
+    assert (await owner_ro.post(f"{API}/papers/metadata-only", json={"title": "No", "workspace_id": ws})).status_code == 403
+    assert (await owner_ro.patch(f"{API}/papers/{p1}", json={"title": "No"})).status_code == 403
+    assert (await owner_ro.delete(f"{API}/papers/{p1}")).status_code == 403
+
+    # Outsider with full-scope PAT gets 404 on workspace and papers.
+    outsider_rw = await pat_client(outsider, ("read:papers", "write:papers"))
+    assert (await outsider_rw.get(f"{API}/workspaces/{ws}")).status_code == 404
+    assert (await outsider_rw.get(f"{API}/papers/{p1}")).status_code == 404
+    assert (await outsider_rw.patch(f"{API}/papers/{p1}", json={"title": "No"})).status_code == 404
+    assert (await outsider_rw.post(f"{API}/papers/metadata-only", json={"title": "No", "workspace_id": ws})).status_code == 404
+
+
+async def test_role_demotion_immediately_restricts_session_and_pat(login, pat_client):
+    _, owner = await login("dem-o@example.com")
+    member_user, member = await login("dem-m@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Demote Lab"})).json()["id"]
+    await join_workspace(owner, member, ws, "dem-m@example.com", "editor")
+    p1 = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Editable", "workspace_id": ws})).json()["id"]
+    member_pat = await pat_client(member, ("read:papers", "write:papers"))
+
+    assert (await member.patch(f"{API}/papers/{p1}", json={"title": "Edit 1"})).status_code == 200
+    assert (await member_pat.patch(f"{API}/papers/{p1}", json={"title": "Edit 2"})).status_code == 200
+
+    # Demote editor -> viewer: both existing session and PAT lose write access immediately.
+    assert (await owner.patch(f"{API}/workspaces/{ws}/members/{member_user.id}", json={"role": "viewer"})).status_code == 200
+    for client_ in (member, member_pat):
+        assert (await client_.get(f"{API}/papers/{p1}")).status_code == 200
+        assert (await client_.patch(f"{API}/papers/{p1}", json={"title": "Blocked"})).status_code == 404
+        assert (await client_.delete(f"{API}/papers/{p1}")).status_code == 404
+        assert (await client_.post(f"{API}/papers/metadata-only", json={"title": "Blocked", "workspace_id": ws})).status_code == 404

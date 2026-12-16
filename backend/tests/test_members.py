@@ -207,3 +207,92 @@ async def test_invite_rate_limit(login):
         assert (await _invite(a, ws, f"u{i}@example.com")).status_code == 202
     r = await _invite(a, ws, "u30@example.com")
     assert r.status_code == 429 and "retry-after" in r.headers
+
+
+async def test_removed_member_pat_and_session_immediately_lose_access(login, pat_client):
+    _, owner = await login("rm-o@example.com")
+    member_user, member = await login("rm-m@example.com")
+    ws = await _shared(owner)
+    await join_workspace(owner, member, ws, "rm-m@example.com", "editor")
+    p_shared = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Shared", "workspace_id": ws})).json()["id"]
+    p_own = (await member.post(f"{API}/papers/metadata-only", json={"title": "Own personal"})).json()["id"]
+    pat = await pat_client(member, ("read:papers", "write:papers"))
+
+    assert (await pat.get(f"{API}/papers/{p_shared}")).status_code == 200
+    assert (await pat.patch(f"{API}/papers/{p_shared}", json={"title": "Shared v2"})).status_code == 200
+
+    assert (await owner.delete(f"{API}/workspaces/{ws}/members/{member_user.id}")).status_code == 204
+
+    for client_ in (member, pat):
+        assert (await client_.get(f"{API}/workspaces/{ws}")).status_code == 404
+        assert (await client_.get(f"{API}/papers/{p_shared}")).status_code == 404
+        assert (await client_.patch(f"{API}/papers/{p_shared}", json={"title": "Blocked"})).status_code == 404
+        assert (await client_.delete(f"{API}/papers/{p_shared}")).status_code == 404
+        assert (await client_.get(f"{API}/papers/light", params={"workspace_id": ws})).status_code == 404
+        assert (await client_.post(f"{API}/papers/metadata-only", json={"title": "Blocked", "workspace_id": ws})).status_code == 404
+        assert [p["id"] for p in (await client_.get(f"{API}/papers/light")).json()] == [p_own]
+        assert (await client_.get(f"{API}/papers/{p_own}")).status_code == 200
+
+
+async def test_leaving_member_pat_and_session_lose_paper_access(login, pat_client):
+    _, owner = await login("lv-o@example.com")
+    member_user, member = await login("lv-m@example.com")
+    ws = await _shared(owner)
+    await join_workspace(owner, member, ws, "lv-m@example.com", "editor")
+    p_shared = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Shared", "workspace_id": ws})).json()["id"]
+    pat = await pat_client(member, ("read:papers", "write:papers"))
+
+    assert (await member.delete(f"{API}/workspaces/{ws}/members/{member_user.id}")).status_code == 204
+    for client_ in (member, pat):
+        assert (await client_.get(f"{API}/papers/{p_shared}")).status_code == 404
+        assert (await client_.patch(f"{API}/papers/{p_shared}", json={"title": "No"})).status_code == 404
+        assert (await client_.delete(f"{API}/papers/{p_shared}")).status_code == 404
+        assert (await client_.get(f"{API}/papers/light")).json() == []
+
+
+async def test_reinvite_removed_member_requires_acceptance(login):
+    _, owner = await login("re-o@example.com")
+    member_user, member = await login("re-m@example.com")
+    ws = await _shared(owner)
+    await join_workspace(owner, member, ws, "re-m@example.com", "viewer")
+    p_shared = (await owner.post(f"{API}/papers/metadata-only", json={"title": "Shared", "workspace_id": ws})).json()["id"]
+
+    assert (await owner.delete(f"{API}/workspaces/{ws}/members/{member_user.id}")).status_code == 204
+    assert (await _invite(owner, ws, "re-m@example.com", "editor")).status_code == 202
+
+    # Pending invitation does not grant access until accepted.
+    assert (await member.get(f"{API}/workspaces/{ws}")).status_code == 404
+    assert (await member.get(f"{API}/papers/{p_shared}")).status_code == 404
+
+    invs = await _my_invites(member)
+    assert len(invs) == 1
+    assert (await member.post(f"{API}/invitations/{invs[0]['id']}/accept")).status_code == 200
+    assert (await member.get(f"{API}/papers/{p_shared}")).status_code == 200
+
+
+async def test_cross_workspace_invitation_revoke_and_non_owner_boundaries(login):
+    _, owner_a = await login("cw-a@example.com")
+    _, owner_b = await login("cw-b@example.com")
+    _, editor = await login("cw-e@example.com")
+    _, viewer = await login("cw-v@example.com")
+    _, invitee_b = await login("cw-y@example.com")
+
+    ws1 = await _shared(owner_a)
+    ws2 = await _shared(owner_b)
+    await join_workspace(owner_a, editor, ws1, "cw-e@example.com", "editor")
+    await join_workspace(owner_a, viewer, ws1, "cw-v@example.com", "viewer")
+
+    assert (await _invite(owner_a, ws1, "cw-x@example.com")).status_code == 202
+    assert (await _invite(owner_b, ws2, "cw-y@example.com")).status_code == 202
+    inv1 = (await owner_a.get(f"{API}/workspaces/{ws1}/invitations")).json()[0]["id"]
+    inv2 = (await owner_b.get(f"{API}/workspaces/{ws2}/invitations")).json()[0]["id"]
+
+    # Non-owners (editor, viewer) cannot list or revoke invitations.
+    for non_owner in (editor, viewer):
+        assert (await non_owner.get(f"{API}/workspaces/{ws1}/invitations")).status_code == 404
+        assert (await non_owner.delete(f"{API}/workspaces/{ws1}/invitations/{inv1}")).status_code == 404
+
+    # Owner of ws1 cannot revoke ws2's invitation via ws1's URL.
+    assert (await owner_a.delete(f"{API}/workspaces/{ws1}/invitations/{inv2}")).status_code == 404
+    assert len((await owner_b.get(f"{API}/workspaces/{ws2}/invitations")).json()) == 1
+    assert len(await _my_invites(invitee_b)) == 1
