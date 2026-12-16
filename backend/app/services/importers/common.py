@@ -71,12 +71,13 @@ class ParseResult:
 
 
 def clean(text: str | None) -> str:
-    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or "")).strip()
+    # NUL can also arrive escaped (CSL JSON "\u0000"); PostgreSQL text cannot store it.
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", (text or "").replace("\x00", ""))).strip()
 
 
 def clean_block(text: str | None) -> str:
     """Trim and collapse runs of blank lines but keep line breaks (abstracts, notes)."""
-    lines = [ln.rstrip() for ln in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    lines = [ln.rstrip() for ln in (text or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 

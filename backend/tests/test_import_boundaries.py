@@ -136,15 +136,25 @@ async def test_nul_bytes_do_not_break_the_import(login):
     bib = b"@article{nul, title={Before\x00After}, doi={10.4005/nul}}\n@article{fine, title={Fine}, doi={10.4005/ok}}\n"
     pv = await ok(c, "/preview", bib)
     done = await ok(c, "", bib)
-    assert (pv["new"], pv["matched"], pv["unreadable"]) == (done["new"], done["matched"], done["unreadable"])
-    titles = {p["title"] for p in await papers(c)}
-    assert "Fine" in titles
-    assert all("\x00" not in t for t in titles)
+    assert (pv["new"], pv["matched"], pv["unreadable"]) == (done["new"], done["matched"], done["unreadable"]) == (2, 0, 0)
+    assert {p["title"] for p in await papers(c)} == {"BeforeAfter", "Fine"}
 
-    csl = b'[{"title": "Json\\u0000title", "DOI": "10.4005/json", "author": [{"family": "Nu\\u0000ll"}]}]'
+    csl = b'[{"title": "Json\\u0000title", "DOI": "10.4005/json", "author": [{"family": "Nu\\u0000ll"}], "note": "a\\u0000b"}]'
     pv = await ok(c, "/preview", csl, "x.json")
     done = await ok(c, "", csl, "x.json")
-    assert (pv["new"], pv["unreadable"]) == (done["new"], done["unreadable"])
+    assert (pv["new"], pv["unreadable"]) == (done["new"], done["unreadable"]) == (1, 0)
+    p = next(p for p in await papers(c) if p["identifier"] == "10.4005/json")
+    assert p["title"] == "Jsontitle" and p["authors"][0]["family"] == "Null"
+
+
+def test_parser_drops_nul_from_every_field():
+    from app.services.importers import parse_file
+
+    item = parse_file(b"@article{k, title={A\x00B}, author={Do\x00e, J}, abstract={x\x00y}, keywords={t\x00ag}}\n", "x.bib").items[0]
+    assert (item.title, item.authors[0].family, item.abstract, item.tags) == ("AB", "Doe", "xy", ["tag"])
+    assert "\x00" not in item.bibtex
+    (item,) = parse_file(b'[{"title": "T\\u0000", "abstract": "a\\u0000", "keyword": "k\\u0000"}]', "x.json").items
+    assert (item.title, item.abstract, item.tags) == ("T", "a", ["k"])
 
 
 async def test_invalid_utf8_falls_back_and_a_bom_is_ignored(login):

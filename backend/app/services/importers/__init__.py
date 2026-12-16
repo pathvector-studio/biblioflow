@@ -44,7 +44,8 @@ def detect_format(text: str, filename: str | None = None) -> str:
 
 
 def parse_file(data: bytes, filename: str | None = None) -> ParseResult:
-    text = decode(data)
+    # PostgreSQL text cannot hold NUL: drop it here (the original BibTeX entry text is stored as it was read).
+    text = decode(data).replace("\x00", "")
     fmt = detect_format(text, filename)
     if fmt == "bibtex":
         return bibtex.parse(text)
