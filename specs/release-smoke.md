@@ -2,6 +2,69 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-16: v0.5.0（MINOR）判定前の最終点検（読み取りのみ）
+
+- 対象: `main` = `78fef8c`（#177〜#181・#183〜#185 まで。#182 はオープンのままで未マージ）。リリース PR はまだないので、`RELEASING.md` の「On the merged release commit」の点検は、**リリース PR のマージ後のコミットでもう一度行う**前提の事前点検。
+- やったこと: GitHub の CI・code scanning・Dependabot の状態を `gh` で読み、手元で `scripts/version.py check` を実行し、`CHANGELOG.md` と `git` の履歴・タグを読んだ。一時インスタンスの起動・ブラウザ・本番・タグ・リリース・デプロイには触れていない。
+- 凡例: ✅ 充足 ／ ❌ 未充足 ／ ⏳ かおるの判断待ち ／ 🔁 リリースコミットで再確認
+
+### チェックリスト（`RELEASING.md` の 2 と条件付きリリースの前提）
+
+| # | 項目 | 確かめた方法 | 結果 |
+|---|---|---|---|
+| 1 | private-info | `78fef8c` の push の CI `private-info` ジョブ | ✅ success 🔁 |
+| 2 | CI 全 pass | `78fef8c` の push: CI（zizmor・compose・extension・mcp・version・private-info・frontend・installer・backend・upgrade）、API compatibility、Audit（licenses を含む 4 ジョブ）、CodeQL（actions・JS/TS・python）、Image scan（own 3・pinned 4・`pinned-all`） | CI の backend・upgrade は下の「CI の結果」。それ以外はすべて success 🔁 |
+| 3 | CodeQL の open high/critical | `code-scanning/alerts?state=open&tool_name=CodeQL` | ✅ 0 件（open の CodeQL アラート自体が 0） |
+| 4 | 自前イメージ（api・frontend・gateway）の open high/critical | `code-scanning/alerts?state=open&severity=high` / `critical` をカテゴリ別に集計 | ✅ 0 件（`image-backend` は medium 10・low 2・note 2、`image-gateway` は medium 6・note 7、`image-frontend` は open なし） |
+| 5 | 他者のイメージ（compose に固定）の high/critical | 同上 | ⏳ 報告のみ（ゲートではない）。下の「code scanning の残り」 |
+| 6 | Dependabot | オープン PR（`author:app/dependabot`）、`dependabot/alerts?state=open` | ✅ オープン PR 0・open アラート 0 |
+| 7 | `VERSION` と `scripts/version.py check` | `cat VERSION`、`python3 scripts/version.py check` | ✅ `0.4.0`、check は出力なしで終了コード 0（全コピーが一致）。0.5.0 への変更はリリース PR で `scripts/version.py set 0.5.0`（本 PR では変えていない） |
+| 8 | 新規インストール | 手動: 2026-12-15 の節（`bef68e3`）。自動: `78fef8c` の CI `installer`・`compose` | ✅ 自動は success。手動は `bef68e3` 以降の製品の差分が `backend/Dockerfile`（pip の除去 #175）と `services/{epubs,snapshots,webhooks}.py` の小さな修正（#171・#185）だけで、マイグレーション・`install.sh`・frontend・compose・Caddyfile の変更なし 🔁 |
+| 9 | アップグレード | 手動: 2026-12-15 の節（v0.4.0 → `bef68e3`）。自動: `78fef8c` の CI `upgrade`（v0.4.0 → `78fef8c`） | 下の「CI の結果」 🔁 |
+| 10 | 復元のチェック（`restore.sh --check`） | CI の `compose`・`upgrade` ジョブ、2026-12-15 の節、#184 のリハーサル | ✅（下の「復元」も参照） |
+| 11 | 手動のブラウザ確認（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示） | — | ❌ 未実施（2026-12-15 の節・#184 とも API だけ） |
+| 12 | API の変更と CHANGELOG の `### Breaking` | `api-compat.yml` の `78fef8c` の実行ログ、`git cat-file -e v0.4.0:docs/api/openapi.json` | ⏳ 自動の比較は**働いていない**（下の「#139」） |
+| 13 | CHANGELOG `[Unreleased]` が #182〜#185 を含むか | `CHANGELOG.md` を読んだ | ✅ #183（webhook の受け手の例、Fixed）・#184（復元リハーサル、Changed）・#185（EPUB / スナップショットの境界テスト、Changed）は載っている。#182 は未マージ（オープン）なので載っていないのが正しい。#182 は自分の PR の中で `[Unreleased]` に 1 行足している |
+| 14 | リリースノートとして読めるか | `[Unreleased]` を通読 | ⏳ Added 22・Changed 16・Fixed 6・Security 4・Upgrade notes 5 行。Changed の多くは文書・テストだけの記録（「documentation only」）で、利用者向けのリリースノートとしては長い。整理するかはリリース PR でかおるが決める |
+
+### CI の結果（`78fef8c` の push）
+
+- CI（run `49691068645`）: zizmor・compose・extension・mcp・version・private-info・frontend・installer・**upgrade**（v0.4.0 → `78fef8c`、`restore.sh --check` を含む）は success。backend は点検の時点で実行中（下の追記を参照）。
+- API compatibility・Audit・CodeQL・Image scan: すべて success。
+- 1 つ前のコミット `8dc587b`（#185）の push の実行は、`78fef8c` の push で取り消された（`cancelled`。concurrency の想定どおり）。その前の `975850b`（#183）は全ワークフロー success。
+
+### #139（ゴミ箱のソフトデリート）を Breaking に書くか — 未決定
+
+- **決めていない。かおるの判断待ち**（`STATUS.md`・`LOOP.md` にも判断待ちとして載っている）。
+- 事実: `DELETE /api/v1/papers/{id}` は v0.4.0 も今も `204`・`write:papers` で、パス・メソッド・状態コード・スコープは同じ（`backend/app/api/v1/papers.py`）。変わったのは意味で、v0.4.0 では論文・PDF・注釈が消えたが、今はゴミ箱に入るだけ（`deleted_at`）。完全削除は `DELETE /papers/{id}/permanent` か `DELETE /papers/trash`。
+- 既存のスクリプトから見える違い: (1) 削除しても識別子と citekey が予約されたままなので、**削除してから同じ識別子を足し直すと 409 `paper_in_trash`**（v0.4.0 では通った）。(2) 削除してもディスクの PDF とバックアップの件数（`MANIFEST` の `papers`）が減らない。
+- 自動の検査は判断の材料にならない: `api-compat.yml` は `VERSION` と同じタグ（今は `v0.4.0`）を除いて前のタグを選ぶので、main では `v0.3.0` と比べようとし、`v0.3.0 has no docs/api/openapi.json … comparison skipped` で終わっている。リリース PR で `VERSION` を 0.5.0 にすると比較の相手は `v0.4.0` になるが、`v0.4.0` にもスナップショットがない（`scripts/openapi.py` 自体が v0.4.0 にない）ので、**v0.5.0 では比較が行われない**。また意味の変更は OpenAPI の差分には出ない。
+- 選択肢（決めるのはかおる）: (A) `### Breaking` に 1 行足し、Upgrade notes に「削除はゴミ箱へ。完全に消すには `/permanent`」と書く（0.x なので版は MINOR のまま）。(B) 追加機能（Added の Trash の行）の説明で足りるとして Breaking にしない。
+- **次の一手**: かおるが A / B を決める。A ならリリース PR の前に CHANGELOG だけの PR を出す（`breaking-api` ラベルは OpenAPI の比較が走らないので要らない）。
+
+### 復元: #184 のリハーサルと本番の復元の違い
+
+- #184（`specs/prod-restore-runbook.md` 7 章）は、`BF_INSTANCE` を分けた**一時インスタンスと偽データ**で `restore.sh --check` → `--yes` を通したリハーサル。本番データでの `--yes` ではないので、v1.0 の基準 5-2 は**未充足のまま**（`specs/v1-remaining.md` 5-2）。
+- v0.5.0（MINOR）のリリース条件としての「復元チェック」は `restore.sh --check`（CI の `compose`・`upgrade` ジョブと 2026-12-15 の節）で満たす。本番での `--yes` は v0.5.0 のリリース条件ではない。
+- リハーサルで分かった注意（同じマシンに一時インスタンスを置くとき `biblioflow-gateway:local` のイメージを共有する）は、新規インストールやアップグレードの手動確認を再実施するときにも当てはまる。
+
+### code scanning の残り（他者のイメージ、ゲートではない）
+
+- 今のカテゴリ（最新の解析が `78fef8c`）: `image-pgvector-pgvector` に high 8（glibc 系 `libc6` ほか、CVE-2026-84243・CVE-2026-136270）、`image-cloudflare-cloudflared`（`2026.12.0`）に high 11（`libc6`・`libssl3t64`）。`image-tailscale-tailscale`（`v1.106.5`）・`image-valkey-valkey` は high 0。Dependabot から新しいタグの PR は出ていない。cloudflared・tailscale は profile を選んだときだけ起動する。
+- 古いカテゴリ（タグ入りの名前。最新の解析が `2f74965` で止まっていて、もう更新されない）: `image-caddy-2.11.9-alpine`（high 23・critical 1）、`image-cloudflare-cloudflared-2026.10.7`（high 14）、`image-tailscale-tailscale-v1.106.4`（high 21・critical 1）、`image-tailscale-tailscale-v1.104.4`（high 2）。カテゴリ名からタグを外した変更（CHANGELOG の Security）より前の解析の残りで、自動では閉じない。`RELEASING.md` の `gh api …severity=high` / `critical` をそのまま実行するとこれらが出るので、点検のたびに読み分けが要る。
+- **次の一手**: かおるが古いカテゴリのアラートを dismiss するか、古い解析を削除するかを決める（どちらも GitHub 側の状態を変えるので、エージェントはしていない）。pgvector・cloudflared は新しいタグが出たら Dependabot の PR で取り込む。
+
+### 未充足と次の一手（まとめ）
+
+| 項目 | 次の一手 | 誰が |
+|---|---|---|
+| 手動のブラウザ確認（11） | v0.4.0 でログインしたブラウザを用意し、一時インスタンスを `scripts/upgrade-test.sh` の手順でリリースコミットに上げ、ログインが続くこと・一覧・PDF ビューア・注釈・ゴミ箱・関連・Webhooks のタブを見る | かおる（ブラウザの操作）。一時インスタンスの準備はエージェントでも可 |
+| #139 の Breaking（12） | 上の A / B を決める | かおる |
+| リリースノートの長さ（14） | Changed の文書・テストだけの行をまとめるか決める | かおる（整理はリリース PR で） |
+| 古いカテゴリのアラート（5） | dismiss か解析の削除かを決める | かおる |
+| #182 | マージするかを決める（マージすると CHANGELOG に 1 行増える） | かおる |
+| リリースコミットでの再確認（🔁） | リリース PR のマージ後、`RELEASING.md` の 2 を上から通す（CI 全 pass・code scanning・`version.py check --tag` はタグの push で） | リリースを準備するセッション |
+
 ## 2026-12-15: v0.5.0（MINOR、12/17 ごろの予定）に向けた確認
 
 - 対象: `main` = `bef68e3`（#172 まで）。アップグレード元は `scripts/upgrade-test.sh prev-tag` が返す `v0.4.0`。
