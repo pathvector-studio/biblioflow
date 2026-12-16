@@ -1,6 +1,6 @@
 # ロードマップ
 
-> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec で承認制・Q4/Q5 未決。境界テスト・webhook 受け手例検証〔#180・#183・#185・#189・#192〔非 ASCII ISBN・注釈 `page_number` 上限の最小修正含む〕・#193・#194〔MCP・`read_pages` 不正 bbox の最小修正含む〕・#196〔インポート／エクスポート・NUL 文字の最小修正含む〕・#197〔認証・PAT・CSRF・権限〕；#189 で判明し #190 で `specs/duplicate-merge.md` に扱い案を記録した重複統合時の添付孤児化の扱いは保守者判断待ち〕と v1.0・リリース前準備記録〔#177・#179・#181・#182・#184・#186〜#188・#191・#195・#198〔gateway 新規 Go high 4 件の `.grype.yaml` ignore、再確認期限 2026-12-22〕〕を反映。v1.0 の残り準備は `specs/v1-remaining.md`、リリース前スモーク・最終事前点検は `specs/release-smoke.md`、code scanning 点検は `specs/security-baseline.md`）。順番と範囲はユーザーと合意済み。各項目は着手時に `specs/<name>.md` で要件を書いて承認をもらう。
+> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec で承認制・Q4/Q5 未決。境界テスト・webhook 受け手例検証〔#180・#183・#185・#189・#192〔非 ASCII ISBN・注釈 `page_number` 上限の最小修正含む〕・#193・#194〔MCP・`read_pages` 不正 bbox の最小修正含む〕・#196〔インポート／エクスポート・NUL 文字の最小修正含む〕・#197〔認証・PAT・CSRF・権限〕・#201〔検索・クエリ内 NUL 文字の空白扱い最小修正含む〕・#202〔メタデータ取得クライアント・識別子・SSRF〕；#189 で判明し #190 で `specs/duplicate-merge.md` に扱い案を記録した重複統合時の添付孤児化の扱いは保守者判断待ち〕と v1.0・リリース前準備記録・セキュリティ修正〔#177・#179・#181・#182・#184・#186〜#188・#191・#195・#198〔gateway 新規 Go high 4 件の `.grype.yaml` ignore、再確認期限 2026-12-22・扱いは保守者判断待ち〕・#199〔MCP `Config` 秘密マスク修正〕・#200〕を反映。v1.0 の残り準備は `specs/v1-remaining.md`、リリース前スモーク・最終事前点検は `specs/release-smoke.md`、code scanning 点検は `specs/security-baseline.md`）。順番と範囲はユーザーと合意済み。各項目は着手時に `specs/<name>.md` で要件を書いて承認をもらう。
 
 ## 目標
 1. **AI 連携は MCP と API の両方**: MCP サーバー（Claude Code などのクライアント側 LLM が推論する。API キー不要）と、アプリ内で LLM を呼ぶチャット（LiteLLM で多プロバイダー）。MCP が先。
@@ -10,7 +10,7 @@
 ## 進め方（並行トラック）
 | トラック | 内容 | 状態 |
 |---|---|---|
-| A. Phase 3（AI） | `specs/phase3.md`。3c MCP（キーワード検索）→ 3a embedding（bge-m3 既定）+ 3b ハイブリッド検索 → 3d アプリ内チャット・矩形選択の Vision 解説 → Phase 4b の画面 | ✅ 完了（2026-11-08。MCP 境界テスト強化・`read_pages` 不正 bbox 最小修正 #194 済み） |
+| A. Phase 3（AI） | `specs/phase3.md`。3c MCP（キーワード検索）→ 3a embedding（bge-m3 既定）+ 3b ハイブリッド検索 → 3d アプリ内チャット・矩形選択の Vision 解説 → Phase 4b の画面 | ✅ 完了（2026-11-08。MCP 境界テスト強化・`read_pages` 不正 bbox 最小修正 #194・MCP `Config` 秘密マスク修正 #199・検索境界テスト強化と NUL 文字最小修正 #201 済み） |
 | B. ブラウザ拡張 | 出版社のページから 1 クリックで保存。ページの DOI / arXiv / PII（`citation_*` メタタグ等）を拾って既存の API（PAT + Access のサービストークン）に送る。PDF はブラウザのセッションで取得して upload に送る。ブラウザが開いている PDF をそのまま送る経路も作る | ✅ 実装済み（2026-11-08、#42。`specs/browser-extension.md`。境界テスト強化 #193 済み。Firefox と実際の出版社のサイトは未確認） |
 | C. エクスポート・インポート | BibTeX / RIS / CSL JSON の一括出力（コレクション・タグ・検索結果単位）と、自動更新される出力ファイル（Better BibTeX 相当）。Zotero（RDF / SQLite + storage）・Mendeley・BibTeX / RIS からの移行（添付 PDF・タグ・コレクション・ノートを含む） | ✅ 完了（2026-11-09、#41・#43〜#45。`specs/export-import.md`。インポート／エクスポート境界テスト強化・NUL 文字最小修正 #196 済み。Zotero の SQLite は読まない） |
 | D. 残りの機能差 | 下の表の「中」「低」を順に | ✅ 完了（2026-12-15、#74・#135〜#154・#169。プラグインの仕組みは段階 0・1 の送信 webhook MVP まで完了、段階 2 以降は別 spec 承認制。境界テスト・受け手例検証 #171・#180・#183・#185・#189・#192 済み） |
