@@ -108,7 +108,7 @@
 
 ## 6. 進捗ステータス & 再開手順（エージェントはまずここを読むこと）
 
-> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`〔#193 まで同期済み。5-1 記録案 #177・5-2 復元リハーサル #184・6-1 zizmor 再確認 #182・6-3 R11 手順書 #179・重複統合添付孤児化の扱い案 #190・ドキュメント同期 #191・境界テスト #189/#192/#193 等を反映、本番復元・公開は未実施〕、リリース前スモーク・MINOR 最終事前点検は `specs/release-smoke.md`〔#176・#186〕、code scanning 点検は `specs/security-baseline.md`〔#187〕、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
+> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`〔#198 まで同期済み。5-1 記録案 #177・5-2 復元リハーサル #184・6-1 zizmor 再確認 #182・6-3 R11 手順書 #179・重複統合添付孤児化の扱い案 #190・ドキュメント同期 #191/#195・境界テスト #189/#192/#193/#194/#196/#197・gateway `.grype.yaml` ignore #198 等を反映、本番復元・公開は未実施〕、リリース前スモーク・MINOR 最終事前点検は `specs/release-smoke.md`〔#176・#186〕、code scanning 点検は `specs/security-baseline.md`〔#187〕、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
 
 ### 6.1 フェーズ進捗
 | Phase | 状態 | 備考 |
@@ -117,10 +117,10 @@
 | 2. 軽量メタデータAPI & 取り込み | ✅ 完了（CI green） | PR #2 `feat/phase2-ingest`（旧リポジトリ）。設計詳細は `specs/phase2.md` |
 | 4. Frontend Web UI（AI 以外） | ✅ 完了 | `specs/phase4.md` |
 | 公開形態（LAN / Tailscale / Cloudflare Tunnel） | ✅ 完了 | PR #4・#6（旧リポジトリ）。設計詳細は `specs/deploy-modes.md`。Cloudflare Tunnel + Access は実環境で検証済み（2026-11-04） |
-| 3. PDF解析・RAG・マルチモーダル | ✅ 3c（MCP・キーワード検索）、3a/3b（embedding・ハイブリッド検索）、3d（チャット・矩形選択の Vision 解説の API）を実装済み。実プロバイダーでの確認（手動）は未実施 | `specs/phase3.md`、`specs/phase3d.md` |
+| 3. PDF解析・RAG・マルチモーダル | ✅ 3c（MCP・キーワード検索、MCP 境界テスト強化 #194）、3a/3b（embedding・ハイブリッド検索）、3d（チャット・矩形選択の Vision 解説の API）を実装済み。実プロバイダーでの確認（手動）は未実施 | `specs/phase3.md`、`specs/phase3d.md` |
 | ロードマップ（ブラウザ拡張・エクスポート/インポート・Zotero との機能差） | 進行中（A・B・C は完了。D はプラグイン段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec 承認制） | `specs/roadmap.md`、`specs/plugin-system.md`（#156・#169） |
 | B. ブラウザ拡張 | ✅ 実装済み（#42、境界テスト強化 #193、Chromium で確認。Firefox・実際の出版社のサイトは未確認） | `specs/browser-extension.md` |
-| C. エクスポート・インポート | ✅ 完了（#41・#43〜#45） | `specs/export-import.md` |
+| C. エクスポート・インポート | ✅ 完了（#41・#43〜#45、インポート／エクスポート境界テスト強化 #196） | `specs/export-import.md` |
 | D. Zotero との機能差 | 完了（プラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決） | `specs/roadmap.md`、`specs/plugin-system.md` |
 | 4b. AI 画面（チャット・引用ジャンプ・矩形選択の AI 解説） | ✅ 完了（#36〜#38、Ollama でブラウザ確認） | `specs/phase4b.md` |
 
