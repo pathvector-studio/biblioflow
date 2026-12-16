@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.paper import PaperStatus
+from app.schemas.paper import reject_nul
 
 
 class SavedSearchCreate(BaseModel):
@@ -26,6 +27,8 @@ class SavedSearchCreate(BaseModel):
         if isinstance(v, str):
             return v.strip() or None
         return v
+
+    _no_nul = field_validator("name", "q", "tag")(reject_nul)
 
     @model_validator(mode="after")
     def _has_condition(self) -> "SavedSearchCreate":

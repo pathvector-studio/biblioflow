@@ -2,9 +2,10 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.paper import PaperStatus
+from app.schemas.paper import reject_nul
 from app.services.auto_export import ExportPathError, validate_filename
 
 
@@ -16,6 +17,8 @@ class AutoExportCreate(BaseModel):
     collection_id: uuid.UUID | None = None
     year: int | None = Field(default=None, ge=1, le=9999)
     status: PaperStatus | None = None
+
+    _no_nul = field_validator("q", "tag")(reject_nul)
 
     @model_validator(mode="after")
     def _check_filename(self) -> "AutoExportCreate":

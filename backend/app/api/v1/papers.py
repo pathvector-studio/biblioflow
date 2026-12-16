@@ -177,6 +177,8 @@ def filter_conditions(
     """The filter conditions shared by the list, export and auto-export queries (no access check).
     Papers in the trash are always left out."""
     conds: list[Any] = [Paper.deleted_at.is_(None)]
+    if q:
+        q = q.replace("\x00", " ")  # stored text cannot hold NUL; treat it like a space (as the tag filter does)
     if q and q.strip():
         pat = _like_pattern(q.strip())
         matches = [

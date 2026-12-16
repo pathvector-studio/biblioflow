@@ -95,6 +95,13 @@ def _check_tags(v: list[str] | None) -> list[str] | None:
     return v
 
 
+def _check_authors(v: list[Author] | None) -> list[Author] | None:
+    for a in v or []:
+        reject_nul(a.family)
+        reject_nul(a.given)
+    return v
+
+
 class PaperPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=1000)
     authors: list[Author] | None = Field(default=None, max_length=500)
@@ -110,6 +117,7 @@ class PaperPatch(BaseModel):
     collection_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
     _tags = field_validator("tags")(_check_tags)
+    _authors = field_validator("authors")(_check_authors)
     _no_nul = field_validator("title", "venue", "publisher", "abstract", "notes_md")(reject_nul)
 
     @model_validator(mode="after")
@@ -132,6 +140,8 @@ class MetadataOnlyIn(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
     _tags = field_validator("tags")(_check_tags)
+    _authors = field_validator("authors")(_check_authors)
+    _no_nul = field_validator("identifier", "title", "venue")(reject_nul)
 
     @field_validator("identifier", "title")
     @classmethod

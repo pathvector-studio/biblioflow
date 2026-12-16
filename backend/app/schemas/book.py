@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.models.paper import PaperStatus
 from app.schemas.metadata import Author
-from app.schemas.paper import _check_tags
+from app.schemas.paper import _check_authors, _check_tags, reject_nul
 
 BookLookupOutcome = Literal["found", "not_found", "failed"]
 BookLookupReason = Literal["lookup_failed", "blocked", "timeout"]
@@ -51,6 +51,8 @@ class BookIn(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
     _tags = field_validator("tags")(_check_tags)
+    _authors = field_validator("authors")(_check_authors)
+    _no_nul = field_validator("isbn", "title", "publisher")(reject_nul)
 
     @field_validator("title")
     @classmethod
