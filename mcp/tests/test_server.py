@@ -637,9 +637,11 @@ def test_config_rejects_blank_values_and_normalizes():
 def test_config_repr_and_str_hide_secrets():
     cfg = Config.from_env({"BIBLIOFLOW_URL": "https://bf.example.com", "BIBLIOFLOW_TOKEN": "bf_pat_secret",
                            "CF_ACCESS_CLIENT_ID": "cf-id.access", "CF_ACCESS_CLIENT_SECRET": "cf-shh-secret"})
+    expected = "Config(url='https://bf.example.com', cf_client_id='cf-id.access')"
+    assert repr(cfg) == expected
     for text in (repr(cfg), str(cfg), f"{cfg}", f"{cfg!r}", repr([cfg]), repr({"config": cfg})):
         assert_no_secrets(text)
-        assert "https://bf.example.com" in text and "cf-id.access" in text
+        assert expected in text
     # The values themselves are untouched and still compare by value.
     assert (cfg.token, cfg.cf_client_secret) == ("bf_pat_secret", "cf-shh-secret")
     assert cfg == Config(url="https://bf.example.com", token="bf_pat_secret",
