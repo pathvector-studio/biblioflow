@@ -98,6 +98,7 @@
 - **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md`・`mcp/README.md` の導入はまだ `git+`（#164 で統一）。
   - 2026-12-15 の公開前点検（#166）: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
   - 中身とワークフロー確認（#166）: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
+  - 2026-12-16 の `zizmor` 再確認と全ワークフロー読み取り点検: 既存 CI の `zizmor` ジョブ（`.github/workflows/ci.yml`、`uvx zizmor@1.31.1 --format github .github/workflows`）が直近 `main`（`963406f`、CI run `49686545333` / job `153049348436`）で成功し、`publish-mcp.yml` を含む全 8 ワークフローを検査して指摘 0・`zizmor: ignore` 0・設定ファイルによる抑止なしを確認（ローカルに `zizmor` 未導入のため新規インストールは行わず、直近 `main` の CI オンライン監査結果と全ワークフローの読み取り点検で代替確認）。全 8 ワークフロー（`api-compat.yml` / `audit.yml` / `changelog.yml` / `ci.yml` / `codeql.yml` / `image-scan.yml` / `model-artifact.yml` / `publish-mcp.yml`）の点検でも、最小権限（`publish-mcp.yml` は top-level `{}`・`build` が `contents: read`・`publish` が `id-token: write` + `environment: pypi`、他も読み取り専用または最小限の書き込み権限。`model-artifact.yml` は手動単一ジョブで top-level 宣言）、全 40 件の Action `uses:` が 40 桁コミット SHA 固定・全 21 件の `actions/checkout` が `persist-credentials: false`、`pull_request_target` なし、カスタム秘密なし（`publish-mcp.yml` は OIDC Trusted Publishing のみ、`ci.yml` / `model-artifact.yml` は標準トークンのみ）を確認し、**問題なし**。
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
@@ -107,7 +108,7 @@
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。
 - **うみ・エージェントで準備可**:
   - （点検済み #166）公開前の点検: `uv build --directory mcp` と `scripts/check-mcp-dist.py` をローカルで通し、sdist / wheel の中身（秘密・個人情報・不要ファイルがないこと）と `publish-mcp.yml` を確認済み。
-  - `publish-mcp.yml` が `zizmor` を通っていることの再確認。
+  - （確認済み 2026-12-16）`publish-mcp.yml` が `zizmor` を通っていることの再確認と、全 8 ワークフローの権限・SHA 固定・`pull_request_target`・秘密の扱いの読み取り点検。
   - 公開後の R6: `README.md`・`mcp/README.md` の MCP 導入を `uvx biblioflow-mcp` に変え、`git+` を「未リリースの main を試す」として残す PR。`RELEASING.md` に PyPI 公開の手順と基準 6 の状態を足す PR（公開の後で）。
 - **次の一手**: かおるが PyPI のアカウントと Pending Publisher を用意する。
 

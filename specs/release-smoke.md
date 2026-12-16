@@ -4,7 +4,7 @@
 
 ## 2026-12-16: v0.5.0（MINOR）判定前の最終点検（読み取りのみ）
 
-- 対象: `main` = `78fef8c`（#177〜#181・#183〜#185 まで。#182 はオープンのままで未マージ）。リリース PR はまだないので、`RELEASING.md` の「On the merged release commit」の点検は、**リリース PR のマージ後のコミットでもう一度行う**前提の事前点検。
+- 対象: `main` = `78fef8c`（#177〜#181・#183〜#185 まで。点検時点では #182 はオープンで未マージだったが、その後 #182 は `6130079` でマージ済み）。リリース PR はまだないので、`RELEASING.md` の「On the merged release commit」の点検は、**リリース PR のマージ後のコミットでもう一度行う**前提の事前点検。
 - やったこと: GitHub の CI・code scanning・Dependabot の状態を `gh` で読み、手元で `scripts/version.py check` を実行し、`CHANGELOG.md` と `git` の履歴・タグを読んだ。一時インスタンスの起動・ブラウザ・本番・タグ・リリース・デプロイには触れていない。
 - 凡例: ✅ 充足 ／ ❌ 未充足 ／ ⏳ かおるの判断待ち ／ 🔁 リリースコミットで再確認
 
@@ -24,7 +24,7 @@
 | 10 | 復元のチェック（`restore.sh --check`） | CI の `compose`・`upgrade` ジョブ、2026-12-15 の節、#184 のリハーサル | ✅（下の「復元」も参照） |
 | 11 | 手動のブラウザ確認（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示） | — | ❌ 未実施（2026-12-15 の節・#184 とも API だけ） |
 | 12 | API の変更と CHANGELOG の `### Breaking` | `api-compat.yml` の `78fef8c` の実行ログ、`git cat-file -e v0.4.0:docs/api/openapi.json` | ⏳ 自動の比較は**働いていない**（下の「#139」） |
-| 13 | CHANGELOG `[Unreleased]` が #182〜#185 を含むか | `CHANGELOG.md` を読んだ | ✅ #183（webhook の受け手の例、Fixed）・#184（復元リハーサル、Changed）・#185（EPUB / スナップショットの境界テスト、Changed）は載っている。#182 は未マージ（オープン）なので載っていないのが正しい。#182 は自分の PR の中で `[Unreleased]` に 1 行足している |
+| 13 | CHANGELOG `[Unreleased]` が #182〜#185 を含むか | `CHANGELOG.md` を読んだ | ✅ #183（webhook の受け手の例、Fixed）・#184（復元リハーサル、Changed）・#185（EPUB / スナップショットの境界テスト、Changed）は載っている。#182 は点検後にマージされ、その `[Unreleased]` の 1 行も入った |
 | 14 | リリースノートとして読めるか | `[Unreleased]` を通読 | ⏳ Added 22・Changed 16・Fixed 6・Security 4・Upgrade notes 5 行。Changed の多くは文書・テストだけの記録（「documentation only」）で、利用者向けのリリースノートとしては長い。整理するかはリリース PR でかおるが決める |
 
 ### CI の結果（`78fef8c` の push）
@@ -62,7 +62,7 @@
 | #139 の Breaking（12） | 上の A / B を決める | かおる |
 | リリースノートの長さ（14） | Changed の文書・テストだけの行をまとめるか決める | かおる（整理はリリース PR で） |
 | 古いカテゴリのアラート（5） | dismiss か解析の削除かを決める | かおる |
-| #182 | マージするかを決める（マージすると CHANGELOG に 1 行増える） | かおる |
+| #182 | 点検後にマージ済み（`6130079`） | — |
 | リリースコミットでの再確認（🔁） | リリース PR のマージ後、`RELEASING.md` の 2 を上から通す（CI 全 pass・code scanning・`version.py check --tag` はタグの push で） | リリースを準備するセッション |
 
 ## 2026-12-15: v0.5.0（MINOR、12/17 ごろの予定）に向けた確認
