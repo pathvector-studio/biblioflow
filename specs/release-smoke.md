@@ -13,14 +13,14 @@
 | # | 項目 | 確かめた方法 | 結果 |
 |---|---|---|---|
 | 1 | private-info | `78fef8c` の push の CI `private-info` ジョブ | ✅ success 🔁 |
-| 2 | CI 全 pass | `78fef8c` の push: CI（zizmor・compose・extension・mcp・version・private-info・frontend・installer・backend・upgrade）、API compatibility、Audit（licenses を含む 4 ジョブ）、CodeQL（actions・JS/TS・python）、Image scan（own 3・pinned 4・`pinned-all`） | CI の backend・upgrade は下の「CI の結果」。それ以外はすべて success 🔁 |
+| 2 | CI 全 pass | `78fef8c` の push: CI（zizmor・compose・extension・mcp・version・private-info・frontend・installer・backend・upgrade）、API compatibility、Audit（licenses を含む 4 ジョブ）、CodeQL（actions・JS/TS・python）、Image scan（own 3・pinned 4・`pinned-all`） | ✅ すべて success（下の「CI の結果」） 🔁 |
 | 3 | CodeQL の open high/critical | `code-scanning/alerts?state=open&tool_name=CodeQL` | ✅ 0 件（open の CodeQL アラート自体が 0） |
 | 4 | 自前イメージ（api・frontend・gateway）の open high/critical | `code-scanning/alerts?state=open&severity=high` / `critical` をカテゴリ別に集計 | ✅ 0 件（`image-backend` は medium 10・low 2・note 2、`image-gateway` は medium 6・note 7、`image-frontend` は open なし） |
 | 5 | 他者のイメージ（compose に固定）の high/critical | 同上 | ⏳ 報告のみ（ゲートではない）。下の「code scanning の残り」 |
 | 6 | Dependabot | オープン PR（`author:app/dependabot`）、`dependabot/alerts?state=open` | ✅ オープン PR 0・open アラート 0 |
 | 7 | `VERSION` と `scripts/version.py check` | `cat VERSION`、`python3 scripts/version.py check` | ✅ `0.4.0`、check は出力なしで終了コード 0（全コピーが一致）。0.5.0 への変更はリリース PR で `scripts/version.py set 0.5.0`（本 PR では変えていない） |
 | 8 | 新規インストール | 手動: 2026-12-15 の節（`bef68e3`）。自動: `78fef8c` の CI `installer`・`compose` | ✅ 自動は success。手動は `bef68e3` 以降の製品の差分が `backend/Dockerfile`（pip の除去 #175）と `services/{epubs,snapshots,webhooks}.py` の小さな修正（#171・#185）だけで、マイグレーション・`install.sh`・frontend・compose・Caddyfile の変更なし 🔁 |
-| 9 | アップグレード | 手動: 2026-12-15 の節（v0.4.0 → `bef68e3`）。自動: `78fef8c` の CI `upgrade`（v0.4.0 → `78fef8c`） | 下の「CI の結果」 🔁 |
+| 9 | アップグレード | 手動: 2026-12-15 の節（v0.4.0 → `bef68e3`）。自動: `78fef8c` の CI `upgrade`（v0.4.0 → `78fef8c`） | ✅ CI の `upgrade` は success。手動は v0.4.0 → `bef68e3`（ブラウザは 11） 🔁 |
 | 10 | 復元のチェック（`restore.sh --check`） | CI の `compose`・`upgrade` ジョブ、2026-12-15 の節、#184 のリハーサル | ✅（下の「復元」も参照） |
 | 11 | 手動のブラウザ確認（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示） | — | ❌ 未実施（2026-12-15 の節・#184 とも API だけ） |
 | 12 | API の変更と CHANGELOG の `### Breaking` | `api-compat.yml` の `78fef8c` の実行ログ、`git cat-file -e v0.4.0:docs/api/openapi.json` | ⏳ 自動の比較は**働いていない**（下の「#139」） |
@@ -29,7 +29,7 @@
 
 ### CI の結果（`78fef8c` の push）
 
-- CI（run `49691068645`）: zizmor・compose・extension・mcp・version・private-info・frontend・installer・**upgrade**（v0.4.0 → `78fef8c`、`restore.sh --check` を含む）は success。backend は点検の時点で実行中（下の追記を参照）。
+- CI（run `49691068645`）: 全ジョブ success（zizmor・compose・extension・mcp・version・private-info・frontend・installer・backend・**upgrade**〔v0.4.0 → `78fef8c`、`restore.sh --check` を含む〕）。
 - API compatibility・Audit・CodeQL・Image scan: すべて success。
 - 1 つ前のコミット `8dc587b`（#185）の push の実行は、`78fef8c` の push で取り消された（`cancelled`。concurrency の想定どおり）。その前の `975850b`（#183）は全ワークフロー success。
 
