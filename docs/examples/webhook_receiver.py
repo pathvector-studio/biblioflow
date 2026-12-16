@@ -31,7 +31,7 @@ def verify(secret: str, timestamp: str, body: bytes, signature: str, *, now: flo
     if abs((time.time() if now is None else now) - sent_at) > TOLERANCE_SECONDS:
         return False
     expected = "v1=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    return hmac.compare_digest(expected.encode(), signature.encode())  # bytes: str with non-ASCII would raise
 
 
 SEEN: set[str] = set()  # use a database or a cache with expiry in real code
@@ -39,9 +39,12 @@ SEEN: set[str] = set()  # use a database or a cache with expiry in real code
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802 (http.server naming)
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
-            self.send_response(413)
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            length = -1
+        if not 0 <= length <= MAX_BODY:  # missing, not a number, negative (would read to the end) or too large
+            self.send_response(413 if length > MAX_BODY else 400)
             self.end_headers()
             return
         body = self.rfile.read(length)
