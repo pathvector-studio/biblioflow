@@ -284,3 +284,177 @@ async def test_backend_raises_connect_error_on_empty_dns(monkeypatch) -> None:
     backend = SafeNetworkBackend()
     with pytest.raises(httpcore.ConnectError):
         await backend.connect_tcp("empty.test", 443)
+
+
+async def test_safe_get_bytes_status_timeouts_content_length_and_secret_non_leakage() -> None:
+    from app.core.net import UpstreamHTTPError, safe_get_json
+
+    secret_param = "secret-query-param-123"
+    secret_header = \"x\" * 16
+
+    # 429 raises UpstreamHTTPError with status_code and never leaks params/headers
+    async with _mock_client(lambda req: httpx.Response(429, content=b"rate limited")) as c:
+        with pytest.raises(UpstreamHTTPError) as exc_info:
+            await safe_get_bytes(
+                c,
+                "https://example.com/api",
+                max_bytes=1024,
+                params={"api_key": secret_param},
+                headers={"x-api-key": secret_header},
+            )
+        assert exc_info.value.status_code == 429
+        assert secret_param not in str(exc_info.value) and secret_header not in str(exc_info.value)
+
+    # ReadTimeout / ConnectTimeout map to UpstreamError without leaking URL or secrets
+    for exc_cls in (httpx.ReadTimeout, httpx.ConnectTimeout):
+        def _boom(req: httpx.Request, cls=exc_cls):
+            raise cls(f"timed out requesting https://example.com/?key={secret_param}")
+
+        async with _mock_client(_boom) as c:
+            with pytest.raises(UpstreamError) as exc_info:
+                await safe_get_bytes(
+                    c,
+                    "https://example.com/api",
+                    max_bytes=1024,
+                    params={"key": secret_param},
+                )
+            assert str(exc_info.value) == f"upstream request failed: {exc_cls.__name__}"
+            assert secret_param not in str(exc_info.value)
+
+    # Declared Content-Length over max_bytes aborts before reading stream
+    read_chunks = 0
+
+    async def tracked_stream():
+        nonlocal read_chunks
+        read_chunks += 1
+        yield b"x" * 10
+
+    async with _mock_client(
+        lambda req: httpx.Response(200, headers={"content-length": "999"}, content=tracked_stream())
+    ) as c:
+        with pytest.raises(UpstreamError, match="too large"):
+            await safe_get_bytes(c, "https://example.com/", max_bytes=100)
+    assert read_chunks == 0
+
+    # Non-numeric Content-Length is ignored and streaming cap still enforced
+    async with _mock_client(
+        lambda req: httpx.Response(200, headers={"content-length": "not-a-number"}, content=b"a" * 50)
+    ) as c:
+        _, body = await safe_get_bytes(c, "https://example.com/", max_bytes=50)
+        assert len(body) == 50
+        with pytest.raises(UpstreamError, match="too large"):
+            await safe_get_bytes(c, "https://example.com/", max_bytes=49)
+
+    # Invalid URL raises BlockedDestination
+    async with _mock_client(lambda req: httpx.Response(200)) as c:
+        with pytest.raises(BlockedDestination, match="invalid URL"):
+            await safe_get_bytes(c, "http://[::1", max_bytes=10)
+
+    # safe_get_json valid / invalid / oversized
+    async with _mock_client(lambda req: httpx.Response(200, content=b'{"ok":true}')) as c:
+        assert await safe_get_json(c, "https://example.com/", max_bytes=64) == {"ok": True}
+        with pytest.raises(UpstreamError, match="too large"):
+            await safe_get_json(c, "https://example.com/", max_bytes=5)
+    async with _mock_client(lambda req: httpx.Response(200, content=b"{bad")) as c:
+        with pytest.raises(UpstreamError, match="invalid JSON"):
+            await safe_get_json(c, "https://example.com/", max_bytes=64)
+
+
+async def test_safe_stream_redirect_hop_edges_post_to_get_and_invalid_target() -> None:
+    # max_redirects=0 rejects any redirect
+    async with _mock_client(lambda req: httpx.Response(302, headers={"location": "/next"})) as c:
+        with pytest.raises(BlockedDestination, match="too many redirects"):
+            async with safe_stream(c, "https://example.com/start", max_redirects=0):
+                pass
+
+    # Exact 3 hops succeed; 4th hop fails
+    def hop_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/h0":
+            return httpx.Response(302, headers={"location": "/h1"})
+        if req.url.path == "/h1":
+            return httpx.Response(302, headers={"location": "/h2"})
+        if req.url.path == "/h2":
+            return httpx.Response(302, headers={"location": "/h3"})
+        return httpx.Response(200, content=b"done")
+
+    async with _mock_client(hop_handler) as c:
+        async with safe_stream(c, "https://example.com/h0", max_redirects=3) as r:
+            assert r.url.path == "/h3" and await r.aread() == b"done"
+        with pytest.raises(BlockedDestination, match="too many redirects"):
+            async with safe_stream(c, "https://example.com/h0", max_redirects=2):
+                pass
+
+    # POST switches to GET after redirect
+    methods: list[str] = []
+
+    def post_redir(req: httpx.Request) -> httpx.Response:
+        methods.append(req.method)
+        if req.url.path == "/submit":
+            return httpx.Response(303, headers={"location": "/done"})
+        return httpx.Response(200, content=b"ok")
+
+    async with _mock_client(post_redir) as c:
+        async with safe_stream(c, "https://example.com/submit", method="POST") as r:
+            assert await r.aread() == b"ok"
+    assert methods == ["POST", "GET"]
+
+    # Invalid redirect Location raises RemoteProtocolError in safe_stream and UpstreamError in safe_get_bytes
+    async with _mock_client(lambda req: httpx.Response(302, headers={"location": "http://[::1"})) as c:
+        with pytest.raises(httpx.RemoteProtocolError):
+            async with safe_stream(c, "https://example.com/start"):
+                pass
+        with pytest.raises(UpstreamError, match="RemoteProtocolError"):
+            await safe_get_bytes(c, "https://example.com/start", max_bytes=64)
+
+    # Off-host redirect blocked by allowlist never delivers sensitive headers to target host
+    seen_hosts: list[str] = []
+
+    def off_host(req: httpx.Request) -> httpx.Response:
+        seen_hosts.append(req.url.host)
+        return httpx.Response(302, headers={"location": "https://evil.test/steal"})
+
+    async with _mock_client(off_host, {"api.semanticscholar.org"}) as c:
+        with pytest.raises(BlockedDestination):
+            async with safe_stream(c, "https://api.semanticscholar.org/x", headers={"x-api-key": "top-secret"}):
+                pass
+    assert seen_hosts == ["api.semanticscholar.org"]
+
+
+async def test_backend_dns_oserror_and_public_ip_fallback(monkeypatch) -> None:
+    import httpcore
+
+    loop = asyncio.get_running_loop()
+
+    async def fail_dns(host, port, **kw):
+        raise socket.gaierror("NXDOMAIN")
+
+    monkeypatch.setattr(loop, "getaddrinfo", fail_dns)
+    backend = SafeNetworkBackend()
+    with pytest.raises(httpcore.ConnectError, match="cannot resolve"):
+        await backend.connect_tcp("nxdomain.test", 443)
+
+    # Multiple public IPs: first ConnectError falls back to second public IP
+    monkeypatch.setattr(loop, "getaddrinfo", _fake_getaddrinfo({"multi.test": ["8.8.8.8", "1.1.1.1"]}))
+    attempted: list[str] = []
+    sentinel = object()
+
+    async def fake_connect(host, port, **kw):
+        attempted.append(host)
+        if host == "8.8.8.8":
+            raise httpcore.ConnectError("first unreachable")
+        return sentinel
+
+    monkeypatch.setattr(backend._inner, "connect_tcp", fake_connect)
+    stream = await backend.connect_tcp("multi.test", 443)
+    assert stream is sentinel
+    assert attempted == ["8.8.8.8", "1.1.1.1"]
+
+
+def test_safe_client_ignores_env_proxy_and_includes_mailto(monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9999")
+    monkeypatch.setattr(get_settings(), "crossref_mailto", "lab@example.org")
+    c = safe_client()
+    assert "mailto:lab@example.org" in c.headers["user-agent"]
+    assert c._mounts == {}

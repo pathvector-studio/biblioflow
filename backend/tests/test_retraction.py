@@ -423,3 +423,73 @@ async def test_editor_permissions_trash_dismiss_none_redirect_and_rate_limit(
     monkeypatch.setattr(retraction_api, "USER_RATE_LIMIT", 1)
     assert (await owner.post(f"{API}/papers/{pid}/retraction-check")).status_code == 200
     assert (await owner.post(f"{API}/papers/{pid}/retraction-check")).status_code == 429
+
+
+async def test_lookup_crossref_unit_429_timeout_oversize_malformed_and_mailto():
+    assert retraction.crossref_work_url("10.1000/a b?c#d") == "https://api.crossref.org/works/10.1000/a%20b%3Fc%23d"
+
+    seen: list[httpx.Request] = []
+
+    def ok(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return work_response({"DOI": DOI})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(ok)) as c:
+        await retraction.lookup_crossref(c, DOI, mailto="   ")
+        await retraction.lookup_crossref(c, DOI, mailto="  lab@example.org  ")
+    assert "mailto" not in seen[0].url.params
+    assert seen[1].url.params["mailto"] == "lab@example.org"
+
+    secret_mailto = "secret-mailto@example.org"
+    for outcome in (
+        httpx.Response(429, content=b"too many requests"),
+        httpx.Response(502, content=b"bad gateway"),
+        httpx.Response(200, content=b"not json"),
+        httpx.Response(200, json=["not-a-dict"]),
+        httpx.Response(200, json={"message": "not-a-dict"}),
+        httpx.Response(200, headers={"content-length": str(retraction.MAX_LOOKUP_BYTES + 1)}, content=b"{}"),
+        httpx.ReadTimeout("slow"),
+        httpx.Response(302, headers={"location": "https://evil.example.com/x"}),
+    ):
+        hosts: list[str] = []
+
+        def _h(req: httpx.Request, o=outcome) -> httpx.Response:
+            hosts.append(req.url.host)
+            if isinstance(o, Exception):
+                raise o
+            return o
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_h)) as c:
+            with pytest.raises(retraction.LookupFailed) as exc_info:
+                await retraction.lookup_crossref(c, DOI, mailto=secret_mailto)
+        assert secret_mailto not in str(exc_info.value)
+        assert hosts == [retraction.CROSSREF_HOST]
+
+
+def test_parse_crossref_message_malformed_shapes_truncation_and_case_dedup():
+    assert retraction.parse_crossref_message({"updated-by": "bad", "relation": "bad"}) == ("none", [])
+    assert retraction.parse_crossref_message({"relation": {"is-retracted-by": ["bad", 123]}}) == ("none", [])
+
+    long_label = "Retraction " + ("x" * 300)
+    status, notices = retraction.parse_crossref_message(
+        {
+            "updated-by": [
+                {
+                    "DOI": "10.1/DUP",
+                    "type": "Retraction",
+                    "label": f"  {long_label}\n\tmore  ",
+                    "updated": {"date-parts": [[3001]], "date-time": "2025-07-08T00:00:00Z"},
+                },
+                {
+                    "DOI": "10.1/dup",
+                    "type": "retraction",
+                    "label": "Retraction duplicate different case",
+                },
+            ]
+        }
+    )
+    assert status == "retracted"
+    assert len(notices) == 1
+    assert len(notices[0].label or "") == retraction.MAX_FIELD_LEN
+    assert "\n" not in (notices[0].label or "")
+    assert notices[0].date == "2025-07-08"

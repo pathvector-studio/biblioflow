@@ -68,3 +68,39 @@ def test_find_in_text() -> None:
     doi, ax = find_identifiers_in_text("https://doi.org/10.1145/3651890), arXiv:hep-th/9901001v2")
     assert (doi, ax) == ("10.1145/3651890", "hep-th/9901001")
     assert find_identifiers_in_text("nothing here 2024.1") == (None, None)
+
+
+@pytest.mark.parametrize(
+    "q,expected",
+    [
+        ("https://www.doi.org/10.1145/3651890", ("doi", "10.1145/3651890")),
+        ("HTTPS://DOI.ORG/10.1000/FOO%2FBAR", ("doi", "10.1000/foo/bar")),
+        ("https://www.arxiv.org/abs/2405.12345/", ("arxiv", "2405.12345")),
+        ("https://export.arxiv.org/pdf/2405.12345v2.pdf/", ("arxiv", "2405.12345")),
+        ("ARXIV:  2405.12345V2", ("arxiv", "2405.12345")),
+        ("DOI:  10.1145/3651890;]", ("doi", "10.1145/3651890")),
+        ("10.1002/(SICI)1097-4571).", ("doi", "10.1002/(sici)1097-4571")),
+        ("10.48550/arXiv.hep-th/9901001v2", ("arxiv", "hep-th/9901001")),
+        ("10.48550/arXiv.notanid", ("doi", "10.48550/arxiv.notanid")),
+        ("s0142-0615(25)00387-x", ("pii", "S014206152500387X")),
+        ("https://evilarxiv.org/abs/2405.12345", ("title", "https://evilarxiv.org/abs/2405.12345")),
+        ("https://arxiv.org.evil.test/abs/2405.12345", ("title", "https://arxiv.org.evil.test/abs/2405.12345")),
+        ("https://evildoi.org/10.1145/3651890", ("title", "https://evildoi.org/10.1145/3651890")),
+        ("https://example.com/paper?pii=not-a-pii", ("title", "https://example.com/paper?pii=not-a-pii")),
+        ("http://[::1", ("title", "http://[::1")),
+    ],
+)
+def test_parse_query_normalization_and_host_boundaries(q: str, expected: tuple[str, str]) -> None:
+    p = parse_query(q)
+    assert (p.kind, p.value) == expected
+
+
+def test_find_identifiers_in_text_boundaries() -> None:
+    # arXiv DOI in text converts to arxiv_id with doi=None
+    assert find_identifiers_in_text("Available at 10.48550/arXiv.2405.12345v1.") == (None, "2405.12345")
+    # Explicit arXiv stamp wins over a later arXiv DOI, and arXiv DOI is not returned as doi
+    assert find_identifiers_in_text("arXiv:2405.12345 see also 10.48550/arXiv.9999.99999") == (None, "2405.12345")
+    # Bare DOI without prefix
+    assert find_identifiers_in_text("Published 10.1145/3651890; all rights reserved") == ("10.1145/3651890", None)
+    # Prefixed DOI takes precedence over an earlier bare DOI
+    assert find_identifiers_in_text("Ref 10.1000/cited.1 ... doi: 10.1000/own.2") == ("10.1000/own.2", None)
