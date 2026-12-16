@@ -290,7 +290,7 @@ async def test_safe_get_bytes_status_timeouts_content_length_and_secret_non_leak
     from app.core.net import UpstreamHTTPError, safe_get_json
 
     secret_param = "secret-query-param-123"
-    secret_header = \"x\" * 16
+    secret_header = "x" * 16
 
     # 429 raises UpstreamHTTPError with status_code and never leaks params/headers
     async with _mock_client(lambda req: httpx.Response(429, content=b"rate limited")) as c:
