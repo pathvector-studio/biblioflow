@@ -106,3 +106,78 @@ async def test_nul_in_auto_export_filters_is_rejected(login, resolver):
         assert r.status_code == 422, (body, r.status_code, r.text)
     r = await c.get(url)
     assert r.status_code == 200 and r.json() == []
+
+
+async def test_nul_in_annotation_text_and_position_is_rejected(login, resolver):
+    _, c = await login("a@example.com")
+    pid = await add(c, "Annotated")
+    url = f"{API}/papers/{pid}/annotations"
+    base = {"kind": "highlight", "page_number": 1, "position": {"a": 1}}
+    bad = f"a{NUL}b"
+    for body in (
+        {**base, "content_text": bad},
+        {**base, "comment": bad},
+        {**base, "position": {"label": bad}},  # jsonb cannot hold NUL either, in values or keys, at any depth
+        {**base, "position": {bad: 1}},
+        {**base, "position": {"rects": [{"note": [bad]}]}},
+    ):
+        r = await c.post(url, json=body)
+        assert r.status_code == 422, (body, r.status_code, r.text)
+    assert (await c.get(url)).json() == []
+
+    r = await c.post(url, json={**base, "comment": "keep"})
+    assert r.status_code == 201, r.text
+    aurl = f"{API}/annotations/{r.json()['id']}"
+    for body in ({"comment": bad}, {"position": {"label": bad}}, {"position": {bad: 1}}):
+        r = await c.patch(aurl, json=body)
+        assert r.status_code == 422, (body, r.status_code, r.text)
+    [ann] = (await c.get(url)).json()
+    assert ann["comment"] == "keep" and ann["position"] == {"a": 1}
+
+
+async def test_nul_in_token_name_is_rejected(login):
+    _, c = await login("a@example.com")
+    r = await c.post(f"{API}/tokens", json={"name": f"a{NUL}b", "scopes": ["read:papers"]})
+    assert r.status_code == 422, r.text
+    assert (await c.get(f"{API}/tokens")).json() == []
+
+
+async def test_nul_in_registered_display_name_is_rejected(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "allow_registration", True)
+    body = {"email": "new@example.com", "password": "correct-horse-battery", "display_name": f"a{NUL}b"}
+    r = await client.post(f"{API}/auth/register", json=body)
+    assert r.status_code == 422, r.text
+    # nothing was created: the same email can still register
+    r = await client.post(f"{API}/auth/register", json={**body, "display_name": "New"})
+    assert r.status_code == 201, r.text
+
+
+async def test_nul_in_webhook_fields_is_rejected(login, monkeypatch):
+    from app.services import webhooks as svc
+
+    async def fake_dns(host, port):  # registration-time DNS without the network
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr(svc, "_getaddrinfo", fake_dns)
+    _, c = await login("a@example.com")
+    ws = await personal_ws(c)
+    url = f"{API}/workspaces/{ws}/webhooks"
+    hook_url = "https://hooks.example.com/h"
+    for body in (
+        {"url": hook_url, "description": f"a{NUL}b"},
+        {"url": f"https://hooks.example.com/a{NUL}b"},  # already refused by httpx before anything is stored
+    ):
+        r = await c.post(url, json=body)
+        assert r.status_code == 422, (body, r.status_code, r.text)
+    assert (await c.get(url)).json() == []
+
+    r = await c.post(url, json={"url": hook_url, "description": "keep"})
+    assert r.status_code == 201, r.text
+    hurl = f"{url}/{r.json()['id']}"
+    for body in ({"description": f"a{NUL}b"}, {"url": f"https://hooks.example.com/a{NUL}b"}):
+        r = await c.patch(hurl, json=body)
+        assert r.status_code == 422, (body, r.status_code, r.text)
+    [hook] = (await c.get(url)).json()
+    assert hook["description"] == "keep"
