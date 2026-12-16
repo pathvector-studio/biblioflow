@@ -20,7 +20,7 @@
 | v1-compat | v1 の基準 3（互換性の約束）: リリースごとに OpenAPI（`openapi.json`）を Release に添えて公開し、API の破壊的変更を検出する（前のタグとの差分）。CI で前のリリースタグを入れてから今の版にアップグレードし、`restore.sh --check` まで通す | done | #131（R1〜R4）・#136（R5〜R7）。`specs/v1-compat.md` |
 | dep-pypdf7 | pypdf 6 → 7（Dependabot #61） | done | #128（pypdf 7.1.0） |
 | dep-bibtexparser2 | bibtexparser 1.x → 2（Dependabot #62） | done | #128（bibtexparser 2.1.0） |
-| dist-clients | v1 の基準 6（クライアントの配布）の準備: biblioflow-mcp を PyPI に出せる形にする（パッケージの中身・版・trusted publishing の手順）と、拡張のストア掲載の文面・スクリーンショット・権限の説明。公開そのものはしない | waiting | spec のドラフト（#133）とリポジトリ側の準備 R1〜R4・R7・R9（#134）、R8 の `web-ext lint` 記録（#163）、spec / `mcp/README.md` 同期（#164）、PyPI 公開前点検（#166；`zizmor` 再確認は PR #182 マージ待ち）、R10 スクリーンショット（#168）、Chrome 提出用 zip 検証記録（#173）、Firefox R11 事前確認手順書（#179）は済み。spec の承認（「承認時に決めること」）、#134 で足した `publish-mcp.yml` の承認、R5・R6・R8（`strict_min_version` の判断）・R11 の実機確認は保守者の判断・操作待ち。公開・新しいワークフロー・アカウントの作成は毎回ユーザーの承認 |
+| dist-clients | v1 の基準 6（クライアントの配布）の準備: biblioflow-mcp を PyPI に出せる形にする（パッケージの中身・版・trusted publishing の手順）と、拡張のストア掲載の文面・スクリーンショット・権限の説明。公開そのものはしない | waiting | spec のドラフト（#133）とリポジトリ側の準備 R1〜R4・R7・R9（#134）、R8 の `web-ext lint` 記録（#163）、spec / `mcp/README.md` 同期（#164）、PyPI 公開前点検（#166；`zizmor` 再確認は #182 でマージ済み）、R10 スクリーンショット（#168）、Chrome 提出用 zip 検証記録（#173）、Firefox R11 事前確認手順書（#179）は済み。spec の承認（「承認時に決めること」）、#134 で足した `publish-mcp.yml` の承認、R5・R6・R8（`strict_min_version` の判断）・R11 の実機確認は保守者の判断・操作待ち。公開・新しいワークフロー・アカウントの作成は毎回ユーザーの承認 |
 | d-rest | トラック D の残り（重複・OA の PDF・注釈の書き出し・ゴミ箱・保存した検索・下線・撤回の警告・本（ISBN）・関連文献・モバイル・RSS・Web のスナップショット・学位論文と章・EPUB・手書き） | done | #135・#137〜#139・#141〜#147・#149・#151・#153・#154。プラグインの仕組みは設計 spec（#156）と段階 0・段階 1（送信 webhook MVP、#169）まで完了。段階 2 以降と Q4・Q5 は下の「ユーザー待ち」 |
 
 ## ユーザー待ち（ループの対象外）

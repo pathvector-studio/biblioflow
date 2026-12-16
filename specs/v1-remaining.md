@@ -1,6 +1,6 @@
 # v1.0 の残り: 基準 5（本番での常用）と基準 6（クライアントの配布）のチェックリスト
 
-> 作成: 2026-12-15（最終同期: 2026-12-16、`main` = `78fef8c`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-1 記録案とデプロイ論点整理（#177）・5-2 手順書（#167）と一時インスタンスでの復元リハーサル記録（#184、本番復元ではない）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166；`publish-mcp.yml` の `zizmor` 再確認は PR #182 でマージ待ち）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）と R11 事前確認手順書（#179）・`dist-clients` 同期（#164）・リリース前スモーク記録（`specs/release-smoke.md`、#176）・CHANGELOG 棚卸し（#181）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・リリースはいずれも未実施。
+> 作成: 2026-12-15（最終同期: 2026-12-16、`main` = `78fef8c`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-1 記録案とデプロイ論点整理（#177）・5-2 手順書（#167）と一時インスタンスでの復元リハーサル記録（#184、本番復元ではない）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）と R11 事前確認手順書（#179）・`dist-clients` 同期（#164）・リリース前スモーク記録（`specs/release-smoke.md`、#176）・CHANGELOG 棚卸し（#181）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・リリースはいずれも未実施。
 
 担当の区別:
 - **かおる必須**: 保守者のアカウント・本番データ・公開の判断が要るもの。エージェントは実施しない（`AGENTS.md` 6.2「体制」: タグ・リリース・デプロイ・秘密・外部への送信は毎回承認）。
@@ -11,7 +11,7 @@
 - `STATUS.md`（最終更新 2026-12-15 夕）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
 - `LOOP.md`: `dist-clients` は状態 `waiting`（#155 で同期済み）。基準 5 は「ユーザーの運用（ループの対象外）」。
 - `specs/dist-clients.md`: #164 で「一部実装済み・承認待ち」に同期済み。準備の PR #134（`43f13e6`）に加え、#163・#164・#166・#168・#173・#179 がマージ済み。実ファイルで以下を確認した:
-  - `mcp/LICENSE`、`mcp/pyproject.toml` の `license-files`・`authors`・`classifiers`・`[project.urls]`・sdist の対象、`mcp/README.md`（PyPI 公開前のため #164 で `git+` 導入コマンドに統一）、`scripts/check-mcp-dist.py`、`ci.yml` の sdist / wheel のビルドと隔離環境での起動確認（R1〜R4）、2026-12-15 の公開前点検記録（#166；`publish-mcp.yml` の `zizmor` 再確認は PR #182 でマージ待ち）
+  - `mcp/LICENSE`、`mcp/pyproject.toml` の `license-files`・`authors`・`classifiers`・`[project.urls]`・sdist の対象、`mcp/README.md`（PyPI 公開前のため #164 で `git+` 導入コマンドに統一）、`scripts/check-mcp-dist.py`、`ci.yml` の sdist / wheel のビルドと隔離環境での起動確認（R1〜R4）、2026-12-15 の公開前点検記録（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）
   - `.github/workflows/publish-mcp.yml`（`workflow_dispatch` のみ、`vX.Y.Z` 以外は拒否。spec の R5 の承認と PyPI / GitHub Environment `pypi` の設定は未）
   - `extension/icons/icon-{16,48,96,128}.png`、`manifest.mjs` の `icons`・`homepage_url`・Firefox の `data_collection_permissions: { required: ["none"] }`（`strict_min_version` は `128.0`）（R7）
   - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/`（R10）は #168 でマージ済み、Chrome 提出用 zip（0.4.0）のビルドと検証は #173 で記録済み
@@ -99,6 +99,7 @@
 - **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md`・`mcp/README.md` の導入はまだ `git+`（#164 で統一）。
   - 2026-12-15 の公開前点検（#166）: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
   - 中身とワークフロー確認（#166）: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
+  - 2026-12-16 の `zizmor` 再確認と全ワークフロー読み取り点検: 既存 CI の `zizmor` ジョブ（`.github/workflows/ci.yml`、`uvx zizmor@1.31.1 --format github .github/workflows`）が直近 `main`（`963406f`、CI run `49686545333` / job `153049348436`）で成功し、`publish-mcp.yml` を含む全 8 ワークフローを検査して指摘 0・`zizmor: ignore` 0・設定ファイルによる抑止なしを確認（ローカルに `zizmor` 未導入のため新規インストールは行わず、直近 `main` の CI オンライン監査結果と全ワークフローの読み取り点検で代替確認）。全 8 ワークフロー（`api-compat.yml` / `audit.yml` / `changelog.yml` / `ci.yml` / `codeql.yml` / `image-scan.yml` / `model-artifact.yml` / `publish-mcp.yml`）の点検でも、最小権限（`publish-mcp.yml` は top-level `{}`・`build` が `contents: read`・`publish` が `id-token: write` + `environment: pypi`、他も読み取り専用または最小限の書き込み権限。`model-artifact.yml` は手動単一ジョブで top-level 宣言）、全 40 件の Action `uses:` が 40 桁コミット SHA 固定・全 21 件の `actions/checkout` が `persist-credentials: false`、`pull_request_target` なし、カスタム秘密なし（`publish-mcp.yml` は OIDC Trusted Publishing のみ、`ci.yml` / `model-artifact.yml` は標準トークンのみ）を確認し、**問題なし**。
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
@@ -108,7 +109,7 @@
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。
 - **うみ・エージェントで準備可**:
   - （点検済み #166）公開前の点検: `uv build --directory mcp` と `scripts/check-mcp-dist.py` をローカルで通し、sdist / wheel の中身（秘密・個人情報・不要ファイルがないこと）と `publish-mcp.yml` を確認済み。
-  - `publish-mcp.yml` が `zizmor` を通っていることの再確認。
+  - （確認済み 2026-12-16）`publish-mcp.yml` が `zizmor` を通っていることの再確認と、全 8 ワークフローの権限・SHA 固定・`pull_request_target`・秘密の扱いの読み取り点検。
   - 公開後の R6: `README.md`・`mcp/README.md` の MCP 導入を `uvx biblioflow-mcp` に変え、`git+` を「未リリースの main を試す」として残す PR。`RELEASING.md` に PyPI 公開の手順と基準 6 の状態を足す PR（公開の後で）。
 - **次の一手**: かおるが PyPI のアカウントと Pending Publisher を用意する。
 
@@ -142,7 +143,7 @@
 
 ## 順番の提案
 1. かおる: 6-0 の 5 項目の決定、5-1 の起点の日付、5-3 の「利用者」の定義（どれも判断だけで、すぐ決められる）。
-2. うみ・エージェント（並行）: 5-1 の記録案・デプロイ論点整理（#177 済み）、5-2 の手順書（#167 済み）と一時インスタンス事前リハーサル（#184 済み）、5-3 の初回導入・報告経路点検（#174 済み）、6-1 の公開前点検（#166 済み；`zizmor` 再確認は PR #182 マージ待ち）、6-2 の R10（#168 済み）と zip 検証（#173 済み）、6-3 の R8（#163 済み）と R11 事前確認手順書（#179 済み）。リポジトリ側で事前に準備できる主な項目はほぼ完了しており、残りは保守者の判断・操作待ち（6-3 の R11 の一時インスタンス＋自動ブラウザ疎通などの任意準備を除く）。
+2. うみ・エージェント（並行）: 5-1 の記録案・デプロイ論点整理（#177 済み）、5-2 の手順書（#167 済み）と一時インスタンス事前リハーサル（#184 済み）、5-3 の初回導入・報告経路点検（#174 済み）、6-1 の公開前点検（#166 済み；`zizmor` 再確認は #182 でマージ済み）、6-2 の R10（#168 済み）と zip 検証（#173 済み）、6-3 の R8（#163 済み）と R11 事前確認手順書（#179 済み）。リポジトリ側で事前に準備できる主な項目はほぼ完了しており、残りは保守者の判断・操作待ち（6-3 の R11 の一時インスタンス＋自動ブラウザ疎通などの任意準備を除く）。
 3. かおる: PyPI の Pending Publisher → 公開。続けて CWS・AMO の登録と提出（審査に日数がかかるので早めに）。
 4. かおる: 5-2 の本番での復元（常用期間の中で 1 回）。
 5. 4 週間の経過と外部利用者 3 人がそろったら、`RELEASING.md` の基準 5・6 の Status を更新する PR → 1.0.0 のリリース PR。
