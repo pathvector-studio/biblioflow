@@ -3,7 +3,17 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { extract, normalizeArxiv, normalizeDoi } from "../src/extract.js";
+import {
+  arxivFromUrl,
+  doiFromUrl,
+  extract,
+  ieeeMetas,
+  normalizeArxiv,
+  normalizeDoi,
+  parseYear,
+  piiFromUrl,
+  splitJoinedName,
+} from "../src/extract.js";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
@@ -175,4 +185,190 @@ test("splitJoinedName leaves ordinary names alone", async () => {
   assert.equal(splitJoinedName("Carol Tester"), "Carol Tester");
   assert.equal(splitJoinedName("Tester, Carol"), "Tester, Carol");
   assert.equal(splitJoinedName("山田太郎"), "山田太郎");
+});
+
+// ---- boundary tests: malformed/missing values, host checks, fallbacks, caps
+
+test("normalizeDoi: empty, malformed encoding, punctuation, registrant bounds", () => {
+  for (const bad of [null, undefined, "", "   ", "%ZZ", "10.123/short", "10.1234567890/toolong"]) {
+    assert.equal(normalizeDoi(bad), null, String(bad));
+  }
+  assert.equal(normalizeDoi("10.1234/min-prefix"), "10.1234/min-prefix");
+  assert.equal(normalizeDoi("10.123456789/max-prefix"), "10.123456789/max-prefix");
+  assert.equal(normalizeDoi("http://dx.doi.org/10.1145/3651890"), "10.1145/3651890");
+  assert.equal(normalizeDoi("10.1145/3651890.,;:)]"), "10.1145/3651890");
+  assert.equal(normalizeDoi("10.1145/3651890.PDF."), "10.1145/3651890");
+  assert.equal(normalizeDoi("10.1145/3651890?ref=1#top"), "10.1145/3651890");
+  // Malformed percent-encoding falls back to raw string without throwing.
+  assert.equal(normalizeDoi("10.1145/3651890%E0%A4%A"), "10.1145/3651890%e0%a4%a");
+});
+
+test("normalizeArxiv and arxivFromUrl: formats, subdomains, look-alike hosts", () => {
+  for (const bad of [null, undefined, "", "   ", "123.456", "2405.123456"]) {
+    assert.equal(normalizeArxiv(bad), null, String(bad));
+  }
+  assert.equal(normalizeArxiv("2405.1234"), "2405.1234");
+  assert.equal(normalizeArxiv("ARXIV: 2405.12345v1"), "2405.12345");
+  assert.equal(normalizeArxiv("math.AG/0601001v3"), "math.AG/0601001");
+  assert.equal(normalizeArxiv("hep-th/9901001"), "hep-th/9901001");
+
+  assert.equal(arxivFromUrl("https://arxiv.org/html/2405.12345v1"), "2405.12345");
+  assert.equal(arxivFromUrl("https://arxiv.org/abs/2405.12345/"), "2405.12345");
+  assert.equal(arxivFromUrl("https://export.arxiv.org/abs/2405.12345"), "2405.12345");
+  assert.equal(arxivFromUrl("https://evilarxiv.org/abs/2405.12345"), null);
+  assert.equal(arxivFromUrl("https://arxiv.org/list/cs.AI/recent"), null);
+  assert.equal(arxivFromUrl("not a url"), null);
+});
+
+test("piiFromUrl and doiFromUrl: host boundaries, lengths, generic paths", () => {
+  assert.equal(piiFromUrl("https://www.sciencedirect.com/science/article/pii/s014067362030183x"), "S014067362030183X");
+  assert.equal(piiFromUrl("https://www.sciencedirect.com/science/article/pii/S01406736203018351"), "S01406736203018351");
+  assert.equal(piiFromUrl("https://www.sciencedirect.com/science/article/pii/S014067362030183"), null);
+  assert.equal(piiFromUrl("https://evilsciencedirect.com/science/article/pii/S0140673620301835"), null);
+  assert.equal(piiFromUrl("not a url"), null);
+
+  assert.equal(doiFromUrl("https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0000001"), "10.1371/journal.pone.0000001");
+  assert.equal(doiFromUrl("https://journals.plos.org/plosone/article"), null);
+  assert.equal(doiFromUrl("https://nature.com/articles/d41586-024-00001-0"), "10.1038/d41586-024-00001-0");
+  assert.equal(doiFromUrl("https://www.nature.com/articles/editorial-note"), null);
+  assert.equal(doiFromUrl("https://link.springer.com/chapter/10.1007/978-3-030-00001-1_2"), "10.1007/978-3-030-00001-1_2");
+  assert.equal(doiFromUrl("https://onlinelibrary.wiley.com/doi/full/10.1002/abc.12345"), "10.1002/abc.12345");
+  assert.equal(doiFromUrl("https://link.springer.com/article/10.1007/s00000-020-0001-2"), "10.1007/s00000-020-0001-2");
+  assert.equal(doiFromUrl("https://example.com/blog/10.1145/3651890"), null);
+  assert.equal(doiFromUrl("not a url"), null);
+});
+
+test("parseYear: bounds and formats", () => {
+  for (const bad of [null, undefined, "", "n.d.", "1499", "2100", 1499, 2100]) {
+    assert.equal(parseYear(bad), null, String(bad));
+  }
+  assert.equal(parseYear("1500"), 1500);
+  assert.equal(parseYear("2099"), 2099);
+  assert.equal(parseYear("2024/05/12"), 2024);
+  assert.equal(parseYear("2024-05-12T00:00:00Z"), 2024);
+  assert.equal(parseYear("May 2020"), 2020);
+  assert.equal(parseYear(2024), 2024);
+});
+
+test("extract: missing/malformed metas, fallbacks, priorities, and author cap", () => {
+  const empty = extract({ url: "https://example.com/empty" });
+  assert.equal(empty.found, false);
+  assert.equal(empty.title, null);
+  assert.deepEqual(empty.authors, []);
+  assert.equal(empty.identifier, null);
+
+  // Malformed meta entries are ignored without throwing; identifier-only still sets found=true.
+  const idOnly = extract({
+    url: "https://example.com/p",
+    metas: [
+      { name: "", content: "ignored" },
+      { name: "citation_title", content: "   " },
+      { name: "citation_title", content: null },
+      { name: "citation_title", content: 123 },
+      { name: "citation_pii", content: "s0140673620301835" },
+    ],
+  });
+  assert.equal(idOnly.found, true);
+  assert.equal(idOnly.title, null);
+  assert.equal(idOnly.pii, "S0140673620301835");
+  assert.equal(idOnly.identifier, "S0140673620301835");
+
+  // Identifier priority: arXiv > DOI > PII; relative PDF URL resolved against page URL; venue fallback.
+  const prio = extract({
+    url: "https://journal.example/article/1",
+    metas: [
+      { name: "citation_title", content: "Priority Paper" },
+      { name: "citation_doi", content: "10.1145/3651890" },
+      { name: "citation_arxiv_id", content: "2405.12345v2" },
+      { name: "citation_pii", content: "S0140673620301835" },
+      { name: "citation_pdf_url", content: "/content/paper.pdf" },
+      { name: "citation_conference_title", content: "SIGCOMM" },
+    ],
+  });
+  assert.equal(prio.identifier, "2405.12345");
+  assert.equal(prio.doi, "10.1145/3651890");
+  assert.equal(prio.pii, "S0140673620301835");
+  assert.equal(prio.pdfUrl, "https://journal.example/content/paper.pdf");
+  assert.equal(prio.venue, "SIGCOMM");
+
+  // arXiv ID discovered from citation_abstract_html_url does not auto-derive pdfUrl off arxiv.org.
+  const fromAbstract = extract({
+    url: "https://mirror.example/paper",
+    metas: [{ name: "citation_abstract_html_url", content: "https://arxiv.org/abs/2405.12345" }],
+  });
+  assert.equal(fromAbstract.arxivId, "2405.12345");
+  assert.equal(fromAbstract.pdfUrl, null);
+
+  // Non-http(s) citation_pdf_url schemes are rejected.
+  for (const badPdf of ["data:application/pdf,abc", "file:///tmp/a.pdf", "ftp://example.com/a.pdf"]) {
+    const r = extract({ url: "https://example.com/p", metas: [{ name: "citation_pdf_url", content: badPdf }] });
+    assert.equal(r.pdfUrl, null, badPdf);
+  }
+
+  // Semicolon-separated authors are split, deduplicated, and capped at 100.
+  const many = Array.from({ length: 105 }, (_, i) => `Author ${i}`);
+  const rAuthors = extract({
+    url: "https://example.com/p",
+    metas: [
+      { name: "citation_authors", content: "Doe, Jane; ; Roe, Richard; Doe, Jane" },
+    ],
+  });
+  assert.deepEqual(rAuthors.authors, ["Doe, Jane", "Roe, Richard"]);
+  const rCap = extract({
+    url: "https://example.com/p",
+    metas: many.map((name) => ({ name: "citation_author", content: name })),
+  });
+  assert.equal(rCap.authors.length, 100);
+  assert.equal(rCap.authors[0], "Author 0");
+  assert.equal(rCap.authors[99], "Author 99");
+});
+
+test("ieeeMetas and splitJoinedName: edge cases and host scoping", () => {
+  assert.deepEqual(ieeeMetas(null), []);
+  assert.deepEqual(ieeeMetas("var x = 1;"), []);
+  assert.deepEqual(ieeeMetas("xplGlobal.document.metadata = 42;"), []);
+
+  // displayDocTitle / displayPublicationTitle fallbacks, 12-digit vs 13-digit articleNumber, >100 authors cap.
+  const manyAuthors = Array.from({ length: 105 }, (_, i) => ({ name: `A${i}` }));
+  const rec12 = {
+    displayDocTitle: "Fallback Title",
+    displayPublicationTitle: "Fallback Venue",
+    articleNumber: 123456789012,
+    authors: manyAuthors,
+  };
+  const metas12 = ieeeMetas(`xplGlobal.document.metadata=${JSON.stringify(rec12)};`);
+  assert.equal(metas12.find((m) => m.name === "citation_title")?.content, "Fallback Title");
+  assert.equal(metas12.find((m) => m.name === "citation_journal_title")?.content, "Fallback Venue");
+  assert.equal(
+    metas12.find((m) => m.name === "citation_pdf_url")?.content,
+    "https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=123456789012&ref=",
+  );
+  assert.equal(metas12.filter((m) => m.name === "citation_author").length, 100);
+
+  const rec13 = { title: "T", articleNumber: "1234567890123", authors: "not-an-array" };
+  const metas13 = ieeeMetas(`xplGlobal.document.metadata=${JSON.stringify(rec13)};`);
+  assert.equal(metas13.find((m) => m.name === "citation_pdf_url"), undefined);
+
+  // Real <meta> tags win over embedded record; look-alike host is ignored.
+  const embedded = 'xplGlobal.document.metadata={"doi":"10.1109/EMB.1","title":"Embedded Title"};';
+  const wins = extract({
+    url: "https://ieeexplore.ieee.org/document/1",
+    metas: [{ name: "citation_title", content: "Meta Title" }],
+    embedded,
+  });
+  assert.equal(wins.title, "Meta Title");
+  assert.equal(wins.doi, "10.1109/emb.1");
+  assert.equal(extract({ url: "https://evilieeexplore.ieee.org/document/1", metas: [], embedded }).doi, null);
+
+  // splitJoinedName Unicode & host scoping (only dl.acm.org).
+  assert.equal(splitJoinedName(""), "");
+  assert.equal(splitJoinedName("MüllerHans"), "Müller, Hans");
+  assert.equal(splitJoinedName("SMITH"), "SMITH");
+  assert.equal(splitJoinedName("smith"), "smith");
+  const offAcm = extract({
+    url: "https://evildl.acm.org/doi/10.1145/3065386",
+    metas: [{ name: "dc.Creator", content: "HintonGeoffrey" }],
+  });
+  assert.deepEqual(offAcm.authors, ["HintonGeoffrey"]);
+  assert.equal(offAcm.pdfUrl, null);
 });
