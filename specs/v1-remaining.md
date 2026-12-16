@@ -1,12 +1,12 @@
 # v1.0 の残り: 基準 5（本番での常用）と基準 6（クライアントの配布）のチェックリスト
 
-> 作成: 2026-12-15（最終同期: 2026-12-16、`main` = `89646a1`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-1 記録案とデプロイ論点整理（#177）・5-2 手順書（#167）と一時インスタンスでの復元リハーサル記録（#184、本番復元ではない）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）と R11 事前確認手順書（#179）・`dist-clients` 同期（#164）・リリース前スモーク記録と次 MINOR リリース最終事前点検（`specs/release-smoke.md`、#176・#186）・code scanning 読み取り点検（`specs/security-baseline.md`、#187）・CHANGELOG 棚卸し（#181）・ドキュメント同期（#188）・境界テスト強化（#180・#183・#185・#189）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・手動ブラウザ確認・リリースはいずれも未実施。
+> 作成: 2026-12-15（最終同期: 2026-12-16、`main` = `7b9443e`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-1 記録案とデプロイ論点整理（#177）・5-2 手順書（#167）と一時インスタンスでの復元リハーサル記録（#184、本番復元ではない）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）と R11 事前確認手順書（#179）・`dist-clients` 同期（#164）・リリース前スモーク記録と次 MINOR リリース最終事前点検（`specs/release-smoke.md`、#176・#186）・code scanning 読み取り点検（`specs/security-baseline.md`、#187）・CHANGELOG 棚卸し（#181）・重複統合の添付孤児化の扱い案（`specs/duplicate-merge.md`、#190；保守者判断待ち）・ドキュメント同期（#188・#191）・境界テスト強化（#180・#183・#185・#189・#192〔非 ASCII ISBN と注釈 `page_number` 上限の最小修正含む〕・#193）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・手動ブラウザ確認・リリースはいずれも未実施。
 
 担当の区別:
 - **かおる必須**: 保守者のアカウント・本番データ・公開の判断が要るもの。エージェントは実施しない（`AGENTS.md` 6.2「体制」: タグ・リリース・デプロイ・秘密・外部への送信は毎回承認）。
 - **うみ・エージェントで準備可**: リポジトリ内の作業（文書・CI・テスト・検証の手順）で、公開や外部アカウントを伴わないもの。PR までで、公開系のマージ判断は従来どおり。
 
-## 裏取りした現状（2026-12-16、`main` = `89646a1`）
+## 裏取りした現状（2026-12-16、`main` = `7b9443e`）
 - `RELEASING.md`: 基準 5・6 とも Status は「Not yet」。基準 5 の確認方法は「`STATUS.md` に記録、復元は本番データで `scripts/restore.sh --yes`」、基準 6 は「ストアと PyPI のページ」。
 - `STATUS.md`（最終更新 2026-12-15 夕）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
 - `LOOP.md`: `dist-clients` は状態 `waiting`（#155 で同期済み）。基準 5 は「ユーザーの運用（ループの対象外）」。
@@ -19,7 +19,7 @@
 - 基準 5-3 の初回導入・報告経路の読み取り点検（#174）: 壊れたリンク・矛盾した手順・テンプレート欠落がないことを確認・記録済み（公開文面・運用判断に関わる論点は未修正のまま）。
 - `specs/release-smoke.md`（#176・#186）: 次リリース（v0.5.0 予定）に向けた一時インスタンスでの新規インストールと v0.4.0 からのアップグレード（`0010`〜`0016`、`restore.sh --check`、#176）、および `main` の MINOR 最終事前点検（CI・code scanning・Dependabot・`version.py check`・`[Unreleased]`、#186）を記録済み。手動ブラウザ確認・モデル取得・LLM は未実施、#139（ゴミ箱）の `Breaking` 扱い・旧カテゴリアラート整理は保守者判断待ち。また backend 実行イメージから `pip` を除去済み（#175、image-scan alert 272 解消）。
 - `specs/security-baseline.md`（#187）: 2026-12-16 の code scanning 読み取り専用点検と gateway `.grype.yaml` ignore 再確認（期限 2026-12-22 前に上流 Caddy `v2.11.9` 後継未公開）を記録済み。CodeQL・自前イメージの open high/critical は 0 件でリリース条件を充足。残る他者イメージ（pinned 系）および旧タグ付きカテゴリアラート（111 件）の整理は保守者判断待ち。
-- リリース前の文書・テスト点検: `CHANGELOG.md` `[Unreleased]` 棚卸し（#181）、ドキュメント現状同期（#188）、関連文献・保存した検索の境界テスト（#180）、webhook 受け手例の実署名検証テストと堅牢性修正（#183）、EPUB・Web スナップショットの境界テストと symlink チェック修正（#185）、ワークスペース RSS/Atom フィードとゴミ箱・重複統合の境界テスト（#189）がマージ済み。なお #189 の点検で、重複統合時に削除される duplicate 論文の EPUB / Web スナップショット添付がディスク上に孤児として残る挙動が判明しており、その扱い（primary へ移すか削除するか）は保守者判断待ち。
+- リリース前の文書・テスト点検: `CHANGELOG.md` `[Unreleased]` 棚卸し（#181）、ドキュメント現状同期（#188・#191）、関連文献・保存した検索の境界テスト（#180）、webhook 受け手例の実署名検証テストと堅牢性修正（#183）、EPUB・Web スナップショットの境界テストと symlink チェック修正（#185）、ワークスペース RSS/Atom フィードとゴミ箱・重複統合の境界テスト（#189）、本（ISBN）・学位論文/章・手書き/通常注釈の境界テストと最小修正（非 ASCII 数字 ISBN の 422 拒否・注釈 `page_number` 上限の 422 化、#192）、ブラウザ拡張（extract・flow・manifest・zip 再現性・ロケール整合）の境界テスト（#193）がマージ済み。なお #189 の点検で判明した、重複統合時に削除される duplicate 論文の EPUB / Web スナップショット添付がディスク上に孤児として残る挙動については、#190 で `specs/duplicate-merge.md` に扱い案（選択肢 A〜D とデータ損失リスク）を記録済みで、決定は保守者判断待ち。
 - Firefox `web-ext lint`（#163、`specs/dist-clients.md` R8）: `data_collection_permissions` 宣言後にエラー 0・通知 0・警告 2（`strict_min_version` 128 によるもの）を記録済み。R11 の事前確認手順書（自動化／手動の切り分け・手順・記録テンプレート）は `specs/dist-clients.md` に整理済み（#179）。Firefox 実機での動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未実施）。
 - `README.md`・`mcp/README.md` の MCP 導入はどちらも `git+` 形式（#164 で統一済み。PyPI 公開後に R6 で `uvx biblioflow-mcp` へ切替）。
 
@@ -116,7 +116,7 @@
 
 ### 6-2. Chrome Web Store（BiblioFlow Clipper）
 - **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。R10 のスクリーンショット（`1280×800` PNG 3 枚）と小プロモタイル（`440×280` PNG）は #168 でマージ済み。ストアのアカウント・提出はしていない。
-  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`、#173）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
+  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`、#173）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功；その後 #193 で extract・flow・manifest の境界テストを追加済み）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
 - **未充足**: プライバシーポリシーの公開 URL、デベロッパー登録、提出と審査の通過。
 - **かおる必須**:
   - Chrome Web Store のデベロッパー登録（初回の登録料・本人確認・EU DSA の Trader 区分の選択）。
