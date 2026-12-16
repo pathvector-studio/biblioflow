@@ -108,14 +108,14 @@
 
 ## 6. 進捗ステータス & 再開手順（エージェントはまずここを読むこと）
 
-> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`〔#202 まで同期済み。5-1 記録案 #177・5-2 復元リハーサル #184・6-1 zizmor 再確認 #182・6-3 R11 手順書 #179・重複統合添付孤児化の扱い案 #190・ドキュメント同期 #191/#195/#200・境界テスト #189/#192/#193/#194/#196/#197/#201/#202・gateway `.grype.yaml` ignore #198・MCP `Config` 秘密マスク修正 #199 等を反映、本番復元・公開は未実施〕、リリース前スモーク・MINOR 最終事前点検は `specs/release-smoke.md`〔#176・#186〕、code scanning 点検は `specs/security-baseline.md`〔#187〕、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
+> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで実装済み、段階 2 以降は別 spec 承認制・Q4/Q5 未決。PDF 選択テキストの翻訳は #76 で完了。v1.0 の残り状況は `specs/v1-remaining.md`〔#206 まで同期済み。5-1 記録案 #177・5-2 復元リハーサル #184・6-1 zizmor 再確認 #182・6-3 R11 手順書 #179・重複統合添付孤児化の扱い案 #190・ドキュメント同期 #191/#195/#200/#203・境界テスト #189/#192/#193/#194/#196/#197/#201/#202/#204/#205/#206・gateway `.grype.yaml` ignore #198・MCP `Config` 秘密マスク修正 #199 等を反映、最上位コレクション同名の扱い等の未決定事項・本番復元・公開は未実施〕、リリース前スモーク・MINOR 最終事前点検は `specs/release-smoke.md`〔#176・#186〕、code scanning 点検は `specs/security-baseline.md`〔#187〕、進行中の作業は `STATUS.md`、全体の順番は `specs/roadmap.md`）
 
 ### 6.1 フェーズ進捗
 | Phase | 状態 | 備考 |
 |---|---|---|
-| 1. インフラ・DBスキーマ・セキュリティ基盤 | ✅ 完了（CI green） | PR #1 `feat/phase1-foundation`（旧リポジトリ）。設計詳細は `specs/phase1.md` |
-| 2. 軽量メタデータAPI & 取り込み | ✅ 完了（CI green、メタデータ取得クライアント・識別子・SSRF 境界テスト強化 #202） | PR #2 `feat/phase2-ingest`（旧リポジトリ）。設計詳細は `specs/phase2.md` |
-| 4. Frontend Web UI（AI 以外） | ✅ 完了 | `specs/phase4.md` |
+| 1. インフラ・DBスキーマ・セキュリティ基盤 | ✅ 完了（CI green、運用スクリプト境界テスト強化・`backup.sh`/`version.py` 最小修正 #204） | PR #1 `feat/phase1-foundation`（旧リポジトリ）。設計詳細は `specs/phase1.md` |
+| 2. 軽量メタデータAPI & 取り込み | ✅ 完了（CI green、メタデータ取得クライアント・識別子・SSRF 境界テスト強化 #202、ノート・タグ・コレクション境界テスト強化・NUL 500/タグ大小文字双子最小修正 #206） | PR #2 `feat/phase2-ingest`（旧リポジトリ）。設計詳細は `specs/phase2.md` |
+| 4. Frontend Web UI（AI 以外） | ✅ 完了（フロントエンド境界テスト強化・CI への `npm test` 追加 #205） | `specs/phase4.md` |
 | 公開形態（LAN / Tailscale / Cloudflare Tunnel） | ✅ 完了 | PR #4・#6（旧リポジトリ）。設計詳細は `specs/deploy-modes.md`。Cloudflare Tunnel + Access は実環境で検証済み（2026-11-04） |
 | 3. PDF解析・RAG・マルチモーダル | ✅ 3c（MCP・キーワード検索、MCP 境界テスト強化 #194・MCP `Config` 秘密マスク修正 #199）、3a/3b（embedding・ハイブリッド検索、検索境界テスト強化 #201）、3d（チャット・矩形選択の Vision 解説の API）を実装済み。実プロバイダーでの確認（手動）は未実施 | `specs/phase3.md`、`specs/phase3d.md` |
 | ロードマップ（ブラウザ拡張・エクスポート/インポート・Zotero との機能差） | 進行中（A・B・C は完了。D はプラグイン段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec 承認制） | `specs/roadmap.md`、`specs/plugin-system.md`（#156・#169） |
@@ -188,7 +188,7 @@ gh auth status                          # 切れていれば `gh auth login`
 ```
 - ローカル環境に固有のこと（`.env` のポートと公開範囲、開発用ホスト名、テスト用ユーザー、同じマシンのほかのサービス）は **`AGENTS.local.md`**（git に入らない。実体は `~/.config/biblioflow/AGENTS.local.md`）にある。作業を始めたら読むこと。ない場合はユーザーに聞く。ブラウザで開く URL はすべて `CORS_ALLOWED_ORIGINS` に登録する（ないとブラウザからの書き込みが CSRF で 403）。
 - テストイメージは `INSTALL_DEV=true docker compose build biblioflow-api` でビルドする。
-- CI: `.github/workflows/ci.yml`（backend は統合テストが skip されたら失敗扱い、frontend lint / typecheck / build、compose スモークテスト〔ゲートウェイ経由、公開ポートがゲートウェイだけであることも検査〕）。
+- CI: `.github/workflows/ci.yml`（backend は統合テストが skip されたら失敗扱い、frontend lint / typecheck / test / build、compose スモークテスト〔ゲートウェイ経由、公開ポートがゲートウェイだけであることも検査〕）。
 - **公開リポジトリに書かないもの**（ファイル・コミットメッセージ・PR 本文・issue のすべて）: LAN の IP、`*.local` のホスト名、`/Users/...` などのホームのパス、個人のメールアドレス、tailnet 名、開発用ホスト名、同じマシンのほかのプロジェクトやサービスの名前。例には `192.168.1.10`、`papers.example.com`、`you@example.com`、`<host>.<tailnet>.ts.net` を使い、手元の情報は `AGENTS.local.md` に書く。`scripts/check-private-info.py` が CI（全ファイル + PR のコミット、main への push では全履歴のメールとメッセージ。gitleaks も全履歴に）と git フック（gitleaks が入っていれば staged も検査）（`git config core.hooksPath .githooks`。clone したら最初に設定する）で検査する。例外を足すときは、そのスクリプトの許可リストに理由をつけて足す。
 - リポジトリは 2026-11-05 に作り直した（履歴から個人のメールアドレスと開発機のホスト名・LAN アドレスを除くため）。それ以前の PR #1〜#49 の議論は private の `pathvector-studio/biblioflow-archive` にあり、コミットメッセージの `(#N)` はその番号を指す。新しいリポジトリでは secret scanning と push protection を有効にしてある。コミットのメールは GitHub の noreply アドレスを使う。
 - インストーラ: `install.sh`（リポジトリ直下）。サイト（https://biblioflow.pathvector.dev/install.sh）はこのファイルを配信する（サイト側を直接編集しない）。既定では最新のリリースタグ（`vX.Y.Z`、`-rc` などは除く。タグがなければ `main`）を入れるので、利用者に届くのはタグを打った版だけ。告知やサイトの説明はタグの版に合わせる。CI の `installer` ジョブで shellcheck、`BIBLIOFLOW_NO_START=1` の準備、既定のタグの選び方を検査する。compose の `name: biblioflow` が固定なので、**開発機で `.env` を分けずに実行すると、開発環境のコンテナを置き換えてしまう**（インストーラは同じプロジェクトが別のディレクトリで動いていれば止まるが、試すときは `BF_INSTANCE` / `COMPOSE_PROJECT_NAME` / `FRONTEND_PORT` を分けた `.env` を先に置く）。
