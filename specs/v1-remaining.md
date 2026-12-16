@@ -1,12 +1,12 @@
 # v1.0 の残り: 基準 5（本番での常用）と基準 6（クライアントの配布）のチェックリスト
 
-> 作成: 2026-12-15（最終同期: 2026-12-16、`main` = `78fef8c`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-1 記録案とデプロイ論点整理（#177）・5-2 手順書（#167）と一時インスタンスでの復元リハーサル記録（#184、本番復元ではない）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）と R11 事前確認手順書（#179）・`dist-clients` 同期（#164）・リリース前スモーク記録（`specs/release-smoke.md`、#176）・CHANGELOG 棚卸し（#181）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・リリースはいずれも未実施。
+> 作成: 2026-12-15（最終同期: 2026-12-16、`main` = `89646a1`）。基準の定義は `RELEASING.md` の「1.0.0 when all of these hold」、基準 6 の設計は `specs/dist-clients.md`。基準 1〜4 は `RELEASING.md` で Done。5-1 記録案とデプロイ論点整理（#177）・5-2 手順書（#167）と一時インスタンスでの復元リハーサル記録（#184、本番復元ではない）・5-3 初回利用者点検（#174）・6-1 公開前点検（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）・6-2 R10 スクリーンショット（#168）と zip 検証（#173）・6-3 R8 検証（#163）と R11 事前確認手順書（#179）・`dist-clients` 同期（#164）・リリース前スモーク記録と次 MINOR リリース最終事前点検（`specs/release-smoke.md`、#176・#186）・code scanning 読み取り点検（`specs/security-baseline.md`、#187）・CHANGELOG 棚卸し（#181）・ドキュメント同期（#188）・境界テスト強化（#180・#183・#185・#189）はマージ済み。本番復元の実施・PyPI 公開・ストア申請・手動ブラウザ確認・リリースはいずれも未実施。
 
 担当の区別:
 - **かおる必須**: 保守者のアカウント・本番データ・公開の判断が要るもの。エージェントは実施しない（`AGENTS.md` 6.2「体制」: タグ・リリース・デプロイ・秘密・外部への送信は毎回承認）。
 - **うみ・エージェントで準備可**: リポジトリ内の作業（文書・CI・テスト・検証の手順）で、公開や外部アカウントを伴わないもの。PR までで、公開系のマージ判断は従来どおり。
 
-## 裏取りした現状（2026-12-16、`main` = `78fef8c`）
+## 裏取りした現状（2026-12-16、`main` = `89646a1`）
 - `RELEASING.md`: 基準 5・6 とも Status は「Not yet」。基準 5 の確認方法は「`STATUS.md` に記録、復元は本番データで `scripts/restore.sh --yes`」、基準 6 は「ストアと PyPI のページ」。
 - `STATUS.md`（最終更新 2026-12-15 夕）: v0.4.0 のリリースと本番への反映（2026-12-10）が完了。基準 5 の常用日数・復元・外部利用者の記録はまだない。「予定」に基準 5・6 が残りとして書かれている。
 - `LOOP.md`: `dist-clients` は状態 `waiting`（#155 で同期済み）。基準 5 は「ユーザーの運用（ループの対象外）」。
@@ -17,8 +17,9 @@
   - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/`（R10）は #168 でマージ済み、Chrome 提出用 zip（0.4.0）のビルドと検証は #173 で記録済み
 - `specs/prod-restore-runbook.md`（#167・#184）: 基準 5-2 の本番復元手順書を追加済み（#167）。一時インスタンス（偽データ）での復元リハーサル（`restore.sh --check` → `--yes`、API 確認まで）は実施・記録済み（#184、7 章）。本番データでの `restore.sh --yes` とブラウザ確認は未実施。
 - 基準 5-3 の初回導入・報告経路の読み取り点検（#174）: 壊れたリンク・矛盾した手順・テンプレート欠落がないことを確認・記録済み（公開文面・運用判断に関わる論点は未修正のまま）。
-- `specs/release-smoke.md`（#176）: 次リリース（v0.5.0 予定）に向けた一時インスタンスでの新規インストールと v0.4.0 からのアップグレード（`0010`〜`0016`、`restore.sh --check`）を記録済み。手動ブラウザ確認・モデル取得・LLM は未実施。また backend 実行イメージから `pip` を除去済み（#175、image-scan alert 272 解消）。
-- リリース前の文書・テスト点検: `CHANGELOG.md` `[Unreleased]` 棚卸し（#181）、関連文献・保存した検索の境界テスト（#180）、webhook 受け手例の実署名検証テストと堅牢性修正（#183）、EPUB・Web スナップショットの境界テストと symlink チェック修正（#185）がマージ済み。
+- `specs/release-smoke.md`（#176・#186）: 次リリース（v0.5.0 予定）に向けた一時インスタンスでの新規インストールと v0.4.0 からのアップグレード（`0010`〜`0016`、`restore.sh --check`、#176）、および `main` の MINOR 最終事前点検（CI・code scanning・Dependabot・`version.py check`・`[Unreleased]`、#186）を記録済み。手動ブラウザ確認・モデル取得・LLM は未実施、#139（ゴミ箱）の `Breaking` 扱い・旧カテゴリアラート整理は保守者判断待ち。また backend 実行イメージから `pip` を除去済み（#175、image-scan alert 272 解消）。
+- `specs/security-baseline.md`（#187）: 2026-12-16 の code scanning 読み取り専用点検と gateway `.grype.yaml` ignore 再確認（期限 2026-12-22 前に上流 Caddy `v2.11.9` 後継未公開）を記録済み。CodeQL・自前イメージの open high/critical は 0 件でリリース条件を充足。残る他者イメージ（pinned 系）および旧タグ付きカテゴリアラート（111 件）の整理は保守者判断待ち。
+- リリース前の文書・テスト点検: `CHANGELOG.md` `[Unreleased]` 棚卸し（#181）、ドキュメント現状同期（#188）、関連文献・保存した検索の境界テスト（#180）、webhook 受け手例の実署名検証テストと堅牢性修正（#183）、EPUB・Web スナップショットの境界テストと symlink チェック修正（#185）、ワークスペース RSS/Atom フィードとゴミ箱・重複統合の境界テスト（#189）がマージ済み。なお #189 の点検で、重複統合時に削除される duplicate 論文の EPUB / Web スナップショット添付がディスク上に孤児として残る挙動が判明しており、その扱い（primary へ移すか削除するか）は保守者判断待ち。
 - Firefox `web-ext lint`（#163、`specs/dist-clients.md` R8）: `data_collection_permissions` 宣言後にエラー 0・通知 0・警告 2（`strict_min_version` 128 によるもの）を記録済み。R11 の事前確認手順書（自動化／手動の切り分け・手順・記録テンプレート）は `specs/dist-clients.md` に整理済み（#179）。Firefox 実機での動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未実施）。
 - `README.md`・`mcp/README.md` の MCP 導入はどちらも `git+` 形式（#164 で統一済み。PyPI 公開後に R6 で `uvx biblioflow-mcp` へ切替）。
 
@@ -99,7 +100,7 @@
 - **現状**: パッケージの中身・CI のビルド検査（R1〜R4）と `publish-mcp.yml`（手動起動のみ）はリポジトリにある。PyPI 側の登録と公開はしていない。`README.md`・`mcp/README.md` の導入はまだ `git+`（#164 で統一）。
   - 2026-12-15 の公開前点検（#166）: `uv build --directory mcp`、`python3 scripts/check-mcp-dist.py`、`python3 scripts/version.py check`、`python3 -m tarfile -l` / `python3 -m zipfile -l` を実施し、**問題なし**（版は `VERSION` = `0.4.0` と一致）。
   - 中身とワークフロー確認（#166）: sdist（10 ファイル: `src/biblioflow_mcp/*.py`、`LICENSE`、`README.md`、`pyproject.toml`、`PKG-INFO`、hatchling 既定の `.gitignore`。`uv.lock`・`tests/` なし）と wheel（10 ファイル: `biblioflow_mcp/*.py`、`dist-info/{METADATA,WHEEL,entry_points.txt,licenses/LICENSE,RECORD}`）に秘密・個人情報・不要ファイルはなし。`.github/workflows/publish-mcp.yml` も手動トリガー（`workflow_dispatch`）のみ・最小権限・全 5 Action の SHA 固定を再確認した。
-  - 2026-12-16 の `zizmor` 再確認と全ワークフロー読み取り点検: 既存 CI の `zizmor` ジョブ（`.github/workflows/ci.yml`、`uvx zizmor@1.31.1 --format github .github/workflows`）が直近 `main`（`963406f`、CI run `49686545333` / job `153049348436`）で成功し、`publish-mcp.yml` を含む全 8 ワークフローを検査して指摘 0・`zizmor: ignore` 0・設定ファイルによる抑止なしを確認（ローカルに `zizmor` 未導入のため新規インストールは行わず、直近 `main` の CI オンライン監査結果と全ワークフローの読み取り点検で代替確認）。全 8 ワークフロー（`api-compat.yml` / `audit.yml` / `changelog.yml` / `ci.yml` / `codeql.yml` / `image-scan.yml` / `model-artifact.yml` / `publish-mcp.yml`）の点検でも、最小権限（`publish-mcp.yml` は top-level `{}`・`build` が `contents: read`・`publish` が `id-token: write` + `environment: pypi`、他も読み取り専用または最小限の書き込み権限。`model-artifact.yml` は手動単一ジョブで top-level 宣言）、全 40 件の Action `uses:` が 40 桁コミット SHA 固定・全 21 件の `actions/checkout` が `persist-credentials: false`、`pull_request_target` なし、カスタム秘密なし（`publish-mcp.yml` は OIDC Trusted Publishing のみ、`ci.yml` / `model-artifact.yml` は標準トークンのみ）を確認し、**問題なし**。
+  - 2026-12-16 の `zizmor` 再確認と全ワークフロー読み取り点検（#182）: 既存 CI の `zizmor` ジョブ（`.github/workflows/ci.yml`、`uvx zizmor@1.31.1 --format github .github/workflows`）が直近 `main`（`963406f`、CI run `49686545333` / job `153049348436`）で成功し、`publish-mcp.yml` を含む全 8 ワークフローを検査して指摘 0・`zizmor: ignore` 0・設定ファイルによる抑止なしを確認（ローカルに `zizmor` 未導入のため新規インストールは行わず、直近 `main` の CI オンライン監査結果と全ワークフローの読み取り点検で代替確認）。全 8 ワークフロー（`api-compat.yml` / `audit.yml` / `changelog.yml` / `ci.yml` / `codeql.yml` / `image-scan.yml` / `model-artifact.yml` / `publish-mcp.yml`）の点検でも、最小権限（`publish-mcp.yml` は top-level `{}`・`build` が `contents: read`・`publish` が `id-token: write` + `environment: pypi`、他も読み取り専用または最小限の書き込み権限。`model-artifact.yml` は手動単一ジョブで top-level 宣言）、全 40 件の Action `uses:` が 40 桁コミット SHA 固定・全 21 件の `actions/checkout` が `persist-credentials: false`、`pull_request_target` なし、カスタム秘密なし（`publish-mcp.yml` は OIDC Trusted Publishing のみ、`ci.yml` / `model-artifact.yml` は標準トークンのみ）を確認し、**問題なし**。
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
@@ -109,7 +110,7 @@
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。
 - **うみ・エージェントで準備可**:
   - （点検済み #166）公開前の点検: `uv build --directory mcp` と `scripts/check-mcp-dist.py` をローカルで通し、sdist / wheel の中身（秘密・個人情報・不要ファイルがないこと）と `publish-mcp.yml` を確認済み。
-  - （確認済み 2026-12-16）`publish-mcp.yml` が `zizmor` を通っていることの再確認と、全 8 ワークフローの権限・SHA 固定・`pull_request_target`・秘密の扱いの読み取り点検。
+  - （確認済み #182）`publish-mcp.yml` が `zizmor` を通っていることの再確認と、全 8 ワークフローの権限・SHA 固定・`pull_request_target`・秘密の扱いの読み取り点検。
   - 公開後の R6: `README.md`・`mcp/README.md` の MCP 導入を `uvx biblioflow-mcp` に変え、`git+` を「未リリースの main を試す」として残す PR。`RELEASING.md` に PyPI 公開の手順と基準 6 の状態を足す PR（公開の後で）。
 - **次の一手**: かおるが PyPI のアカウントと Pending Publisher を用意する。
 
