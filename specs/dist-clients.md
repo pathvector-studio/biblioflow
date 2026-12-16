@@ -86,7 +86,76 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - ストアアイコン（`128×128`）は `extension/icons/icon-128.png` をそのまま使う。
   - `scripts/check-private-info.py` は `*.png` を検査しない（`SKIP_FILES`）ため、画像は目視で確認した（写るのは `http://localhost:3190`、ワークスペース名 `Personal`、arXiv の公開情報だけ）。PNG にテキストのチャンクがないことも確かめた。
 - [ ] R11: **公開前の実機動作確認（未確認項目の解消）**:
-  - `specs/browser-extension.md` で未確認となっていた **Firefox 実機での動作**（`optional_host_permissions` の許可ダイアログ、arXiv / PLOS 等の OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）を確認し、結果を記録する。
+  - `specs/browser-extension.md` で未確認となっていた **Firefox 実機での動作**（`optional_host_permissions` の許可ダイアログ、arXiv / PLOS 等の OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）を確認し、結果を記録する（切り分け・手順・記録テンプレートは下の「Firefox R11 事前確認の手順」を参照）。
+
+---
+
+## Firefox R11 事前確認の手順（自動化／手動の切り分け）
+
+v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自動検証できる範囲と Firefox 実機での手動確認が必須な範囲を切り分け、手動確認の手順と記録の形をまとめる。AMO への提出・アカウント操作は含まない。
+
+### 自動化できる部分と手動でしかできない部分の切り分け
+
+| 観点 | 自動化できる部分（既存コマンド・CI） | 手動でしかできない部分（Firefox 実機） |
+|---|---|---|
+| manifest・権限境界・秘密隔離・配布 zip | `node --test 'extension/test/*.test.js'`（30 件: MV3、`permissions`、インストール時 `host_permissions` なし、Firefox の `gecko.id` / `data_collection_permissions`、PAT 非露出、抽出・保存フロー）、`node extension/build.mjs`、`node scripts/check-extension.mjs`（依存ゼロ・zip 内 20 ファイルのホワイトリスト検査） | — |
+| AMO 静的検証（R8） | `npx -y web-ext@10.10.0 lint --source-dir extension/dist/firefox`（依存を足さない一時実行） | — |
+| ホスト権限ダイアログ（`optional_host_permissions`） | `options.js` で `permissions.request` を呼ぶ構造・manifest 宣言のみ | 実機 Firefox で許可ダイアログが対象 1 オリジンだけで出ること、拒否時に保存・通信せずエラー表示になること、許可後に通信できること |
+| 接続テスト | API クライアントの正常・エラー分類テスト（`flow.test.js`）。一時インスタンス＋自動ブラウザでも一部疎通は可 | 実機 Firefox のオプション画面から「接続を試す」で正常 PAT / 誤った PAT（必要なら Cloudflare Access Cookie）を確認すること |
+| OA 論文の PDF つき保存 | fixtures によるメタタグ抽出・保存ロジック（`extract.test.js` / `flow.test.js`） | 実機 Firefox のツールバーポップアップから arXiv / PLOS 等の実ページで PDF を取得し、`/api/v1/papers/upload` で保存して閲覧できること |
+| 未購読ページの wishlist 保存 | PDF 取得失敗時の `metadata-only` フォールバック（`flow.test.js`） | 実機 Firefox で未購読の出版社ページを開き、PDF 取得失敗時に wishlist 保存＋理由表示になること |
+
+### 手動確認の手順（Firefox 実機）
+
+#### 前提
+- リポジトリルートで以下がすべて通っており、`extension/dist/firefox/manifest.json` が生成されていること:
+  - `node --test 'extension/test/*.test.js'`
+  - `node extension/build.mjs`
+  - `node scripts/check-extension.mjs`
+- 検証用の BiblioFlow インスタンス（ローカルまたは `BF_INSTANCE` を分けた一時インスタンス、例: `http://127.0.0.1:<FRONTEND_PORT>`。本番データは使わない）が稼働しており、検証用ユーザーの PAT（スコープ `read:papers`・`write:papers`、短い有効期限）を発行済みであること。
+- 実機の Firefox（できれば拡張未導入のプロファイル。確認に使った Firefox の版を控える）。
+
+#### 操作と期待結果
+1. **一時アドオンの読み込み**
+   - 操作: Firefox で `about:debugging#/runtime/this-firefox` を開き、「一時的なアドオンを読み込む…」から `extension/dist/firefox/manifest.json` を選択する。
+   - 期待結果: エラーなく「BiblioFlow Clipper」が読み込まれ、読み込み時点でサイトアクセス権限のダイアログは出ない。
+2. **ホスト権限ダイアログ（拒否 → 許可）と設定保存**
+   - 操作: 拡張の設定画面（`options.html`）を開き、検証用 BiblioFlow の URL と PAT を入力して「設定を保存」を押す。1 回目は権限ダイアログを**拒否**し、2 回目は**許可**する。
+   - 期待結果:
+     - ダイアログは入力した 1 オリジンのみのアクセス権限を求める。
+     - 拒否時は「このサーバーへの通信が許可されませんでした。」（EN: `Permission to contact this server was not granted.`）が出て設定は保存されない。
+     - 許可時は「保存しました。」（EN: `Saved.`）が出て、PAT 入力欄は空になり保存済みプレースホルダへ切り替わる。
+3. **接続テスト（正常系・異常系）**
+   - 操作: 設定画面で「接続を試す」を押す。次に誤った PAT を一時的に入力して「接続を試す」を押し、確認後に正しい PAT で再保存する。
+   - 期待結果:
+     - 正しい PAT で「接続できました。見えるワークスペースは N 件です。」（EN: `Connected. N workspace(s) visible.`）が出る。
+     - 誤った PAT で「API トークンが拒否されました。」（EN: `The API token was rejected...`）が出る。
+4. **OA 論文の PDF つき保存**
+   - 操作: arXiv のアブストラクトページ（例: `https://arxiv.org/abs/1706.03762`）または PLOS 等の公開 OA 論文ページを開き、ツールバーボタンから検出情報（タイトル・著者・年・識別子・PDF 候補）と保存先ワークスペースを確認して「保存」を押す。
+   - 期待結果: 「新しい論文として保存しました。」（EN: `Saved as a new paper.`）と「BiblioFlow で開く」リンクが出て、リンク先の BiblioFlow で PDF が表示できる。
+5. **未購読ページの wishlist 保存**
+   - 操作: 購読していない出版社の論文ページ（DOI メタタグはあるが PDF が取得できないページ）を開き、ツールバーボタンから「保存」を押す。
+   - 期待結果: 識別子が抽出され、「読みたいリストに保存しました。 PDF は取れませんでした（…）。」（EN: `Saved to your wishlist. The PDF could not be fetched (...).`）と「BiblioFlow で開く」リンクが出て、リンク先で wishlist として登録されている。
+6. **任意確認（環境がある場合）**
+   - 既存 wishlist 論文の PDF 取得可能ページから保存し、「ライブラリにある論文と一致したので、PDF を紐付けました。」（`result_matched`）になること。
+   - Cloudflare Access の内側にある環境を使う場合、Access にログイン済みの Firefox タブからそのまま接続テスト・保存が通ること。
+
+#### 記録の形（個人情報・秘密値なし）
+
+実施後、以下を埋めて本書の R11（および必要に応じ `specs/browser-extension.md` の「結果」）へ記録する。**実ホスト名・LAN IP・メールアドレス・PAT・本番データの情報は書かないこと。**
+
+```markdown
+- R11 実施記録（YYYY-MM-DD）:
+  - 環境: Firefox <版> / <OS>、BiblioFlow Clipper <VERSION>（`extension/dist/firefox`）、接続先: ローカル一時インスタンス（または Cloudflare Access 検証環境）
+  - ホスト権限ダイアログ: 1 オリジンのみ要求 / 拒否時エラー確認 / 許可後保存 OK
+  - 接続テスト: 正しい PAT OK（ワークスペース N 件）/ 誤った PAT 拒否 OK
+  - OA 論文の PDF つき保存: <サイト種別例: arXiv / PLOS> OK（PDF 閲覧確認）
+  - 未購読ページの wishlist 保存: <サイト種別> OK（理由表示確認）
+  - 所見・問題: なし（あれば個人情報・ホスト名を除いて記載）
+```
+
+### 残っている論点（未決定）
+- **`strict_min_version` の判断（R8 / 「承認時に決めること」3）**: `extension/manifest.mjs` の `browser_specific_settings.gecko.strict_min_version` は現在 `"128.0"` のまま。`data_collection_permissions` に対する `web-ext lint` の警告 2 件（Firefox 140 未満・Firefox for Android 142 未満）を許容して `128.0`（ESR 128 互換）を維持するか、`140.0` 以上（Android の警告も含めて 0 にするなら `142.0`）へ引き上げるかは保守者の判断待ちであり、本手順書では決定しない。
 
 ---
 
