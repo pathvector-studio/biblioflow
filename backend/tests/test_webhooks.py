@@ -5,8 +5,11 @@ import importlib.util
 import ipaddress
 import json
 import logging
+import socket
+import threading
 import time
 import uuid
+from http.server import HTTPServer
 from pathlib import Path
 
 import httpx
@@ -202,27 +205,136 @@ async def test_connect_time_check_uses_the_policy():
 
 
 # ------------------------------------------------------------------ signing
-def _receiver_example():
-    path = Path(__file__).resolve().parents[2] / "docs" / "examples" / "webhook_receiver.py"
+def _docs_file(relative: str) -> Path:
+    path = Path(__file__).resolve().parents[2] / "docs" / relative
     if not path.exists():  # the docker test run mounts only backend/; CI runs from the checkout
-        pytest.skip("docs/examples is not in this checkout")
-    spec = importlib.util.spec_from_file_location("webhook_receiver", path)
+        pytest.skip("docs/ is not in this checkout")
+    return path
+
+
+def _receiver_example():
+    spec = importlib.util.spec_from_file_location("webhook_receiver", _docs_file("examples/webhook_receiver.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-def test_signature_matches_the_documented_receiver():
+def _documented_snippet_verify():
+    """The ``verify`` shown inline under "Verifying in the receiver" in docs/integrations.md, run as written."""
+    text = _docs_file("integrations.md").read_text(encoding="utf-8")
+    section = text.split("### Verifying in the receiver", 1)[1]
+    code = section.split("```python\n", 1)[1].split("\n```", 1)[0]
+    namespace: dict = {}
+    exec(compile(code, "docs/integrations.md", "exec"), namespace)  # noqa: S102 - our own documentation
+    return namespace["verify"]
+
+
+@pytest.mark.parametrize("source", ["examples/webhook_receiver.py", "integrations.md"])
+def test_documented_verify_accepts_only_biblioflow_signatures(source):
+    verify = _receiver_example().verify if source.startswith("examples/") else _documented_snippet_verify()
+    secret = svc.generate_secret()
+    body = svc.encode_event(svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4()))
+    ts = str(int(time.time()))
+    sig = svc.sign(secret, ts, body)
+    assert verify(secret, ts, body, sig) is True
+
+    refused = [
+        (secret, ts, body.replace(b"paper.created", b"paper.trashed"), sig),  # tampered body
+        (secret, ts, body + b" ", sig),
+        (svc.generate_secret(), ts, body, sig),  # wrong secret
+        (secret, str(int(ts) - 1), body, sig),  # the timestamp is part of what is signed
+        (secret, ts, body, sig.upper()),
+        (secret, ts, body, sig.removeprefix("v1=")),
+        (secret, ts, body, ""),
+        (secret, ts, body, "v1=ÿ" * 21),  # non-ASCII header value: refused, not an exception
+        (secret, "", body, sig),
+        (secret, "abc", body, sig),
+        (secret, "1e9", body, sig),
+    ]
+    for skew in (-3600, -301, 301):  # older or newer than the 5-minute window, even when correctly signed
+        other = str(int(ts) + skew)
+        refused.append((secret, other, body, svc.sign(secret, other, body)))
+    for args in refused:
+        assert verify(*args) is False, args[1:]
+
+
+@pytest.fixture
+def example_server(monkeypatch):
+    """docs/examples/webhook_receiver.py's ``Handler`` on a loopback port; ``post`` sends raw requests to it."""
     receiver = _receiver_example()
+    server = HTTPServer(("127.0.0.1", 0), receiver.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    def post(headers: dict[str, str | bytes], body: bytes = b"") -> int:
+        head = b"POST /hook HTTP/1.1\r\nHost: receiver.example\r\n"
+        for name, value in headers.items():
+            head += name.encode() + b": " + (value if isinstance(value, bytes) else value.encode()) + b"\r\n"
+        with socket.create_connection(server.server_address, timeout=5) as s:
+            s.sendall(head + b"\r\n" + body)
+            s.shutdown(socket.SHUT_WR)
+            answer = b""
+            while chunk := s.recv(4096):
+                answer += chunk
+        assert answer, "the receiver closed the connection without answering"
+        return int(answer.split(b" ", 2)[1])
+
+    try:
+        yield monkeypatch, post
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_documented_receiver_handler_refuses_bad_requests(example_server, capsys):
+    monkeypatch, post = example_server
     secret = svc.generate_secret()
     event = svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4())
     body = svc.encode_event(event)
     ts = str(int(time.time()))
-    sig = svc.sign(secret, ts, body)
-    assert receiver.verify(secret, ts, body, sig)
-    assert not receiver.verify(secret, ts, body + b" ", sig)
-    assert not receiver.verify(svc.generate_secret(), ts, body, sig)
-    assert not receiver.verify(secret, str(int(ts) - 3600), body, svc.sign(secret, str(int(ts) - 3600), body))
+    headers = {
+        "Content-Type": "application/json",
+        svc.SIGNATURE_HEADER: svc.sign(secret, ts, body),
+        svc.TIMESTAMP_HEADER: ts,
+        svc.EVENT_ID_HEADER: event["id"],
+        svc.EVENT_TYPE_HEADER: event["type"],
+    }
+
+    monkeypatch.setenv("BIBLIOFLOW_WEBHOOK_SECRET", secret)
+    assert post({**headers, "Content-Length": str(len(body))}, body) == 204
+    assert post({**headers, "Content-Length": str(len(body))}, body) == 204  # a retry: accepted, handled once
+    assert capsys.readouterr().out.count(event["subject_id"]) == 1
+
+    tampered = body.replace(b"paper.created", b"paper.trashed")
+    assert post({**headers, "Content-Length": str(len(tampered))}, tampered) == 401
+    bad_sig = {**headers, svc.SIGNATURE_HEADER: b"v1=" + b"\xff" * 64, "Content-Length": str(len(body))}
+    assert post(bad_sig, body) == 401  # http.server decodes it as Latin-1: must not crash the handler
+    for length in ("abc", "-1", ""):  # -1 would make it read until the sender stops, past MAX_BODY
+        assert post({**headers, "Content-Length": length}, body) == 400, length
+    assert post(headers, body) == 400  # no Content-Length
+    assert post({**headers, "Content-Length": str(64 * 1024 + 1)}) == 413
+
+    monkeypatch.setenv("BIBLIOFLOW_WEBHOOK_SECRET", svc.generate_secret())  # rotated or wrong secret
+    assert post({**headers, "Content-Length": str(len(body))}, body) == 401
+
+
+async def test_documented_receiver_accepts_a_real_delivery(login, example_server, capsys):
+    """The request ``deliver`` actually sends (headers and body as on the wire) passes the example receiver."""
+    monkeypatch, post = example_server
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hid, secret = await _hook_row(ws)
+    sent = Receiver(204)
+    event, result = await _deliver(hid, sent, ws=ws)
+    assert result.outcome == "success"
+    (req,) = sent.requests
+    headers = {k: v for k, v in req.headers.items() if k.lower() != "host"}
+
+    monkeypatch.setenv("BIBLIOFLOW_WEBHOOK_SECRET", secret)
+    assert post(headers, req.content) == 204
+    assert event["subject_id"] in capsys.readouterr().out
+    monkeypatch.setenv("BIBLIOFLOW_WEBHOOK_SECRET", svc.generate_secret())
+    assert post(headers, req.content) == 401
 
 
 # ------------------------------------------------------------------ delivery
