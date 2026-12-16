@@ -175,7 +175,7 @@ def _to_line(runs: list[_Run]) -> Line | None:
             parts.append(run.text)
             prev = run
         text = " ".join(compact_letter_spacing("".join(parts)).split())
-    text = _CONTROL.sub("", text)
+    text = " ".join(_CONTROL.sub("", text).split())
     if not text:
         return None
     size = max(r.size for r in runs)
