@@ -3,9 +3,10 @@ from __future__ import annotations
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.paper import IndexStatus
+from app.schemas.paper import reject_nul
 
 
 class ChunkOut(BaseModel):
@@ -44,6 +45,8 @@ class SearchHit(BaseModel):
 
 class NoteAppendIn(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
+
+    _no_nul = field_validator("text")(reject_nul)
 
 
 class NoteAppendOut(BaseModel):
