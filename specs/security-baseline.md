@@ -40,3 +40,30 @@ v1 の基準 4（`RELEASING.md`）を満たすため。脆弱性の報告先と�
 - **更新の通知は既定オフ**: 自己ホストの利用者に、黙って外へ通信させないため（embedding・LLM と同じ「設定すること自体が同意」の方針）。
 - **SECURITY.md の目安（7 日・30 日）**: 個人の保守なので、守れる数字にする。
 - 対象の版は最新の minor だけ（0.x の間は古い minor に修正を戻さない）。
+
+## 点検記録
+
+### 2026-12-16 読み取り専用点検（`main` = `78fef8c`）
+`gh api` で GitHub code scanning の open アラート（全 224 件、最新解析 `2026-12-16`）をカテゴリ別・severity 別に集計し、`RELEASING.md` のリリース条件と `.grype.yaml` の再確認期限を確認した（読み取り専用のため dismiss・修正・ignore 変更は実施していない）。
+
+- **リリース条件の判定**: **充足**（CodeQL および自前イメージに open の high / critical は 0 件）。
+- **カテゴリ別・severity 別の open 件数**:
+  - **CodeQL**（`/language:python`・`/language:javascript-typescript`・`/language:actions`）: **0 件**（critical 0 / high 0 / medium 0 / low 0 / note 0）
+  - **自前イメージ**（小計 **27 件**: critical 0 / high 0 / medium 16 / low 2 / note 9）:
+    - `image-backend`: 14 件（medium 10 / low 2 / note 2）
+    - `image-frontend`: 0 件
+    - `image-gateway`: 13 件（medium 6 / note 7。`.grype.yaml` で上流 Caddy バイナリ由来の 3 エントリを期限付き除外中）
+  - **他者イメージ（現行 pinned 系）**（小計 **86 件**: critical 0 / high 19 / medium 26 / low 12 / note 29）:
+    - `image-pgvector-pgvector`（`pgvector/pgvector:pg16`）: 36 件（high 8 / medium 18 / low 10）
+    - `image-valkey-valkey`（`valkey/valkey:9-alpine`）: 0 件
+    - `image-cloudflare-cloudflared`（`cloudflare/cloudflared:2026.12.0`）: 28 件（high 11 / medium 8 / low 2 / note 7）
+    - `image-tailscale-tailscale`（`tailscale/tailscale:v1.106.5`）: 22 件（note 22）
+  - **旧カテゴリ（過去のタグ付き SARIF カテゴリ残存分）**（小計 **111 件**: critical 2 / high 60 / medium 42 / low 6 / note 1）:
+    - `image-caddy-2.11.9-alpine`: 36 件（critical 1 / high 23 / medium 12）
+    - `image-cloudflare-cloudflared-2026.10.7`: 42 件（high 14 / medium 21 / low 6 / note 1）
+    - `image-tailscale-tailscale-v1.104.4`: 5 件（high 2 / medium 3）
+    - `image-tailscale-tailscale-v1.106.4`: 28 件（critical 1 / high 21 / medium 6）
+    - 補足: 現行 `image-scan.yml` はタグなしカテゴリへ移行済みだが、旧カテゴリのアラートが未解消のまま残っているため、リリース確認時に `severity=high` / `critical` を一括取得する場合はカテゴリで絞り込む必要がある。
+- **gateway の `.grype.yaml` ignore 再確認（期限: 2026-12-22）**:
+  - 対象: `gateway/Dockerfile` のベース `caddy:2.11.9-alpine` バイナリ組み込み Go モジュール（`golang.org/x/net`・`github.com/klauspost/compress`）に関する 3 エントリ。
+  - 確認結果: 上流 `caddyserver/caddy` の最新リリース・タグは `v2.11.9`（2026-11-05 公開）のまま後継版は未公開。Docker Hub の `caddy:2.11.9-alpine`（linux/amd64）の最終 push も 2026-11-05 のままで、修正版は出ていない。`.grype.yaml` は変更せず維持し、2026-12-22 または Dependabot による新 `caddy` タグ提案時に再確認する。
