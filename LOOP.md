@@ -29,6 +29,6 @@
 - Dependabot の minor・patch は自動マージ（保守者の判断 2026-12-08）。メジャー更新はユーザーの承認が要る
 - Dependabot のメジャー更新（TypeScript 7、tailwind-merge 3、Tailwind 4、mcp SDK 2.x、eslint 10〔#129、上流のプラグイン待ち〕）: v1 の基準を終えてから 1 つずつ spec（ユーザー判断 2026-11-12）
 - v1 の基準 5（本番での常用 4 週間・実際の復元・外の利用者 3 人）はユーザーの運用（5-1 の記録案・デプロイ論点は #177 で整理済み・起点と定義は判断待ち、5-2 の復元手順書 `specs/prod-restore-runbook.md` は #167 で用意・一時インスタンスのリハーサル記録は #184 で済み・本番での実施日と実施は未、5-3 の初回導入・報告経路点検は #174 で済み・外部利用者は未）
-- 次リリース（v0.5.0 予定）とサイト公開に向けた判断・確認待ち: #139（ゴミ箱）の CHANGELOG `Breaking` 扱い（CHANGELOG 棚卸しは #181 で済み）、`specs/release-smoke.md`（#176）で未実施の手動ブラウザ確認、`biblioflow-web` #6 のマージ判断
+- 次リリース（v0.5.0 予定）とサイト公開に向けた判断・確認待ち: #139（ゴミ箱）の CHANGELOG `Breaking` 扱い（CHANGELOG 棚卸しは #181、MINOR 最終事前点検は #186 で済み）、`specs/release-smoke.md`（#176・#186）で未実施の手動ブラウザ確認、`specs/security-baseline.md`（#187）で記録した旧カテゴリアラート（タグ付き SARIF 残存分）の整理、#189 で判明した重複統合時の添付（EPUB / Web スナップショット）孤児化の扱い、`biblioflow-web` #6 のマージ判断
 - 開発環境の `EMBEDDING_PROVIDER`
 - トラック D の「プラグインの仕組み」（`specs/roadmap.md`、`specs/plugin-system.md`）: 段階 0・段階 1（送信 webhook MVP）は #169 で完了。未決の論点 Q4・Q5 と、段階 2 以降（別 spec 承認制）をキューに入れるかはユーザーの判断
