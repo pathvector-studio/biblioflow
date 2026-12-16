@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.paper import reject_nul
+
 
 class ChatStatus(BaseModel):
     enabled: bool
@@ -51,6 +53,8 @@ class ChatRequest(BaseModel):
             raise ValueError("message must not be blank")
         return v
 
+    _no_nul = field_validator("message")(reject_nul)  # stored as the question (and the conversation title)
+
 
 class Rect(BaseModel):
     """A selected region in PDF points (origin bottom-left), with the page size it refers to."""
@@ -71,6 +75,8 @@ class ExplainRegionRequest(BaseModel):
     image: str = Field(min_length=1, max_length=2_200_000)  # data URL; the exact limits are checked after parsing
     question: str | None = Field(default=None, max_length=1000)
     conversation_id: uuid.UUID | None = None
+
+    _no_nul = field_validator("question")(reject_nul)  # stored as the question
 
 
 class TranslateRequest(BaseModel):
