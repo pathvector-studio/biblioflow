@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import timedelta
 
 import jwt
@@ -209,3 +210,116 @@ async def test_cli_create_user_service_makes_workspace(create_user):
     async with get_sessionmaker()() as db:
         ws = (await db.execute(select(Workspace).where(Workspace.owner_id == user.id))).scalars().all()
     assert len(ws) == 1 and ws[0].slug.startswith("personal-")
+
+
+async def test_csrf_origin_and_referer_boundaries(login, make_client):
+    _, c = await login("csrf@example.com")
+    session_cookie = c.cookies.get("bf_session")
+    assert session_cookie
+    paper_id = (await c.post(f"{API}/papers/metadata-only", json={"title": "CSRF target"})).json()["id"]
+
+    # Unauthenticated unsafe request with evil Origin gets 401 (auth runs before CSRF).
+    anon = make_client(origin="https://evil.example")
+    assert (await anon.post(f"{API}/auth/logout")).status_code == 401
+
+    bare = make_client(origin=None)
+    bare.cookies.set("bf_session", session_cookie)
+
+    # Safe methods are exempt from Origin/Referer checks.
+    assert (await bare.get(f"{API}/auth/me")).status_code == 200
+    assert (await bare.get(f"{API}/workspaces", headers={"Origin": "https://evil.example"})).status_code == 200
+
+    # Unsafe methods (POST / PATCH / DELETE) fail with 403 when Origin/Referer are missing or disallowed.
+    bad_header_sets = [
+        {},
+        {"Origin": "null"},
+        {"Origin": "https://evil.example", "Referer": f"{ORIGIN}/papers"},
+        {"Referer": f"{ORIGIN}.evil.io/papers"},
+    ]
+    for headers in bad_header_sets:
+        assert (await bare.post(f"{API}/papers/metadata-only", json={"title": "Blocked"}, headers=headers)).status_code == 403
+        assert (await bare.patch(f"{API}/papers/{paper_id}", json={"title": "Blocked"}, headers=headers)).status_code == 403
+        assert (await bare.delete(f"{API}/papers/{paper_id}", headers=headers)).status_code == 403
+        assert (await bare.post(f"{API}/auth/logout", headers=headers)).status_code == 403
+
+    # Allowed Referer without Origin succeeds for unsafe methods.
+    ref_ok = {"Referer": f"{ORIGIN}/papers/new"}
+    created = await bare.post(f"{API}/papers/metadata-only", json={"title": "Referer ok"}, headers=ref_ok)
+    assert created.status_code == 201
+    new_id = created.json()["id"]
+    assert (await bare.patch(f"{API}/papers/{new_id}", json={"title": "Referer patched"}, headers=ref_ok)).status_code == 200
+    assert (await bare.delete(f"{API}/papers/{new_id}", headers=ref_ok)).status_code == 204
+
+
+async def test_existing_session_revoked_when_user_deactivated(login):
+    user, c = await login("deact@example.com")
+    assert (await c.get(f"{API}/auth/me")).status_code == 200
+    async with get_sessionmaker()() as db:
+        u = await db.get(type(user), user.id)
+        u.is_active = False
+        await db.commit()
+    assert (await c.get(f"{API}/auth/me")).status_code == 401
+    assert (await c.get(f"{API}/workspaces")).status_code == 401
+
+
+async def test_logout_revokes_only_current_session(login, make_client):
+    _, c1 = await login("multi@example.com")
+    c2 = make_client()
+    assert (await c2.post(f"{API}/auth/login", json={"email": "multi@example.com", "password": PW})).status_code == 200
+    tok1 = c1.cookies.get("bf_session")
+    assert (await c1.post(f"{API}/auth/logout")).status_code == 204
+
+    replay = make_client()
+    replay.cookies.set("bf_session", tok1)
+    assert (await replay.get(f"{API}/auth/me")).status_code == 401
+    assert (await c2.get(f"{API}/auth/me")).status_code == 200
+
+
+async def test_password_change_revokes_old_cookie_enforces_csrf_and_rate_limit(login, make_client):
+    _, c = await login("pwbound@example.com")
+    old_cookie = c.cookies.get("bf_session")
+    assert old_cookie
+    new_pw = "brand-new-strong-password"
+
+    # CSRF blocks password change without an allowed Origin/Referer.
+    no_origin = make_client(origin=None)
+    no_origin.cookies.set("bf_session", old_cookie)
+    assert (await no_origin.post(f"{API}/auth/password", json={"current_password": PW, "new_password": new_pw})).status_code == 403
+
+    # Valid password change revokes the old cookie immediately (jti denylist) and issues a working cookie.
+    r = await c.post(f"{API}/auth/password", json={"current_password": PW, "new_password": new_pw})
+    assert r.status_code == 204
+    assert (await c.get(f"{API}/auth/me")).status_code == 200
+    replay = make_client()
+    replay.cookies.set("bf_session", old_cookie)
+    assert (await replay.get(f"{API}/auth/me")).status_code == 401
+
+    # Rate limit: 5 attempts per window (1 succeeded above + 4 wrong attempts -> 6th hits 429).
+    for _ in range(4):
+        assert (await c.post(f"{API}/auth/password", json={"current_password": "wrong-password-1", "new_password": new_pw})).status_code == 400
+    limited = await c.post(f"{API}/auth/password", json={"current_password": new_pw, "new_password": "third-strong-password"})
+    assert limited.status_code == 429 and int(limited.headers["retry-after"]) >= 1
+
+
+async def test_auth_secrets_not_leaked_in_responses_or_logs(client, create_user, caplog):
+    from app.core.config import get_settings
+
+    caplog.set_level(logging.DEBUG)
+    secret_pw = "p" * 20
+    wrong_pw = "w" * 20
+    user = await create_user("noleak-auth@example.com", password=secret_pw)
+    jwt_secret = get_settings().jwt_secret.get_secret_value()
+
+    responses = [
+        await client.post(f"{API}/auth/login", json={"email": "noleak-auth@example.com", "password": wrong_pw}),
+        await client.post(f"{API}/auth/login", json={"email": "noleak-auth@example.com", "password": secret_pw}),
+        await client.get(f"{API}/auth/me"),
+        await client.post(f"{API}/auth/password", json={"current_password": wrong_pw, "new_password": "n" * 20}),
+        await client.post(f"{API}/auth/logout"),
+    ]
+    secrets_to_hide = (secret_pw, wrong_pw, user.password_hash, jwt_secret)
+    for r in responses:
+        for s in secrets_to_hide:
+            assert s not in r.text
+    for s in secrets_to_hide:
+        assert s not in caplog.text
