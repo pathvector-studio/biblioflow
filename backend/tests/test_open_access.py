@@ -422,3 +422,60 @@ async def test_ssrf_bypass_in_locations_and_landing_page(login, resolver, storag
     assert (body2["outcome"], body2["reason"], body2["attempts"]) == ("failed", "blocked", 1)
     assert [u.host for u in web.seen] == ["api.unpaywall.org", "repo.example.org"]
     assert no_leftovers(storage) and enqueued.jobs == []
+
+
+async def test_lookup_unit_429_timeout_oversize_redirect_and_email_non_leakage():
+    secret_email = "private-contact-secret@example.org"
+    seen_hosts: list[str] = []
+
+    for outcome in (
+        httpx.Response(429, content=b"rate limited"),
+        httpx.Response(502, content=b"bad gateway"),
+        httpx.Response(200, headers={"content-length": str(open_access.MAX_LOOKUP_BYTES + 1)}, content=b"{}"),
+        httpx.ReadTimeout("slow"),
+        httpx.Response(302, headers={"location": "https://evil.example.com/steal"}),
+    ):
+        seen_hosts.clear()
+
+        def _handler(req: httpx.Request, o=outcome) -> httpx.Response:
+            seen_hosts.append(req.url.host)
+            if isinstance(o, Exception):
+                raise o
+            return o
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as c:
+            with pytest.raises(open_access.LookupFailed) as exc_info:
+                await open_access.lookup(c, DOI, secret_email)
+        assert secret_email not in str(exc_info.value)
+        assert seen_hosts == [open_access.UNPAYWALL_HOST]
+
+
+def test_candidates_malformed_entries_and_pdf_priority():
+    overlong = "x" * (open_access.MAX_URL_LEN + 1)
+    rec = {
+        "is_oa": True,
+        "best_oa_location": {"url_for_pdf": None, "url": "https://landing.example.org/item", "host_type": overlong},
+        "oa_locations": [
+            "not-a-dict",
+            None,
+            {"url_for_pdf": 123, "url": "javascript:alert(1)"},
+            {"url_for_pdf": "   ", "url": "   "},
+            {
+                "url_for_pdf": "https://repo.example.org/paper.pdf",
+                "url": "https://repo.example.org/page",
+                "host_type": 42,
+                "version": overlong,
+                "license": "cc-by",
+            },
+        ],
+    }
+    found = open_access.candidates(rec)
+    assert [x.url for x in found] == ["https://repo.example.org/paper.pdf", "https://landing.example.org/item"]
+    assert (found[0].host_type, found[0].version, found[0].license) == (None, None, "cc-by")
+    assert found[1].host_type is None
+
+
+async def test_download_first_empty_locations(tmp_path):
+    with pytest.raises(open_access.FetchFailed) as exc_info:
+        await open_access.download_first(safe_client, [], root=tmp_path, max_bytes=1024)
+    assert (exc_info.value.reason, exc_info.value.attempts) == ("download_failed", 0)

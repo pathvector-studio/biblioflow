@@ -54,6 +54,24 @@ def test_compact_letter_spacing_only_touches_spaced_lines():
     assert compact_letter_spacing(text) == "Contentslistsavailable\nA normal line of text"
 
 
+def test_compact_letter_spacing_thresholds():
+    # Fewer than 6 tokens -> unchanged
+    assert compact_letter_spacing("a b c d e") == "a b c d e"
+    # 6 tokens, 3 single-char (50% < 60%) -> unchanged
+    assert compact_letter_spacing("a b c foo bar baz") == "a b c foo bar baz"
+    # 6 tokens, 4 single-char (66.7% >= 60%) -> compacted
+    assert compact_letter_spacing("a b c d foo bar") == "abcdfoobar"
+    assert compact_letter_spacing("") == ""
+
+
+def test_find_pii_and_strip_download_suffix_boundaries():
+    pii_x = "S014206152500387X"
+    assert find_pii(f"{TITLE}_1-s2.0-{pii_x}.PDF") == pii_x
+    assert strip_download_suffix(f"{TITLE} — 1-s2.0-{pii_x}.PDF") == TITLE
+    # Embedded inside alphanumeric word -> not a standalone PII
+    assert find_pii(f"XS0142061525003874") is None
+
+
 async def test_letter_spaced_doi_is_found(tmp_path):
     f = tmp_path / "a.pdf"
     f.write_bytes(make_pdf([spaced("https://doi.org/10.1000/own.9")]))

@@ -422,3 +422,71 @@ async def test_book_item_type_patch_and_viewer(login, storage):
     # a regular paper cannot be turned into a book
     article = (await owner.post(f"{API}/papers/metadata-only", json={"title": "X", "workspace_id": ws["id"]})).json()
     assert (await owner.patch(f"{API}/papers/{article['id']}", json={"item_type": "book"})).status_code == 422
+
+
+async def test_lookup_isbn_unit_429_timeout_oversize_redirect_and_fallback(monkeypatch):
+    import asyncio
+
+    def make_factory(outcome, hosts: list[str]):
+        def handler(req: httpx.Request) -> httpx.Response:
+            hosts.append(req.url.host)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        def factory():
+            c = books.lookup_client()
+            c._transport = httpx.MockTransport(handler)
+            return c
+
+        return factory
+
+    for outcome, expected_reason in (
+        (httpx.Response(429, content=b"rate limited"), "lookup_failed"),
+        (httpx.ReadTimeout("slow"), "lookup_failed"),
+        (httpx.Response(200, headers={"content-length": str(books.MAX_RESPONSE_BYTES + 1)}, content=b"{}"), "lookup_failed"),
+        (httpx.Response(302, headers={"location": "https://evil.example.com/books"}), "blocked"),
+        (httpx.Response(302, headers={"location": "http://127.0.0.1/books"}), "blocked"),
+    ):
+        hosts: list[str] = []
+        res = await books.lookup_isbn(ISBN13, client_factory=make_factory(outcome, hosts))
+        assert (res.outcome, res.reason, res.book) == ("failed", expected_reason, None)
+        assert hosts == [books.OPENLIBRARY_HOST]
+
+    # Overall timeout -> outcome="failed", reason="timeout"
+    async def slow_query(client, isbn13):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(books, "TOTAL_TIMEOUT", 0.05)
+    monkeypatch.setattr(books, "_query", slow_query)
+    res_timeout = await books.lookup_isbn(ISBN13, client_factory=make_factory(httpx.Response(200, json={}), []))
+    assert (res_timeout.outcome, res_timeout.reason) == ("failed", "timeout")
+
+    # ISBN-13 record unusable (non-dict or missing title) falls back to ISBN-10 key
+    monkeypatch.undo()
+    fallback_json = {
+        f"ISBN:{ISBN13}": {"publishers": [{"name": "No Title"}]},
+        f"ISBN:{ISBN10}": {"title": "Fallback Title", "publish_date": "1999"},
+    }
+    res_fb = await books.lookup_isbn(ISBN13, client_factory=make_factory(httpx.Response(200, json=fallback_json), []))
+    assert res_fb.outcome == "found" and res_fb.book is not None
+    assert res_fb.book.title == "Fallback Title" and res_fb.book.year == 1999
+
+
+def test_record_to_book_truncation_author_cap_and_date_boundaries():
+    rec = {
+        "title": "T" * 1200,
+        "authors": [{"name": f"Author {i}"} for i in range(books.MAX_AUTHORS + 20)],
+        "publishers": [{"name": "P" * 600}],
+        "publish_date": "circa 999 or 3005",
+    }
+    book = books._record_to_book(ISBN13, rec)
+    assert book is not None
+    assert len(book.title) == 1000
+    assert len(book.authors) == books.MAX_AUTHORS
+    assert len(book.publisher or "") == 500
+    assert book.year is None
+
+    # Non-string publish_date does not raise
+    book2 = books._record_to_book(ISBN13, {"title": "Ok", "publish_date": 2024})
+    assert book2 is not None and book2.year is None
