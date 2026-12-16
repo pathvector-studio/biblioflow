@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
@@ -17,10 +17,11 @@ class ApiError(Exception):
 
 @dataclass(frozen=True)
 class Config:
+    # Secrets are kept out of repr()/str() so printing or logging a Config never leaks them.
     url: str
-    token: str
+    token: str = field(repr=False)
     cf_client_id: str | None = None
-    cf_client_secret: str | None = None
+    cf_client_secret: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
