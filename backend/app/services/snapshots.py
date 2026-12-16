@@ -118,14 +118,17 @@ def list_snapshots(paper_id: uuid.UUID, root: str | Path) -> list[WebSnapshot]:
     snap_dir = _paper_dir(paper_id, root)
     if not snap_dir.is_dir():
         return []
+    entries = {entry.name: entry for entry in snap_dir.iterdir()}
     out: list[WebSnapshot] = []
-    for meta_path in snap_dir.glob("*.meta.json"):
+    for name, meta_path in entries.items():
+        if not name.endswith(".meta.json"):
+            continue
         parsed = _read_meta(meta_path)
         if parsed is None:
             continue
         snap, _ = parsed
-        html_path, _ = _snapshot_paths(paper_id, snap.id, root)
-        if html_path.is_symlink() or not html_path.is_file():
+        html_path = entries.get(f"{snap.id}.html")
+        if html_path is None or html_path.is_symlink() or not html_path.is_file():
             continue
         out.append(snap)
     out.sort(key=lambda s: s.captured_at, reverse=True)

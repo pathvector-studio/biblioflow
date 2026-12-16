@@ -313,13 +313,16 @@ def list_epubs(paper_id: uuid.UUID, root: str | Path) -> list[EpubAttachment]:
     epub_dir = _paper_dir(paper_id, root)
     if not epub_dir.is_dir():
         return []
+    entries = {entry.name: entry for entry in epub_dir.iterdir()}
     out: list[EpubAttachment] = []
-    for meta_path in epub_dir.glob("*.meta.json"):
+    for name, meta_path in entries.items():
+        if not name.endswith(".meta.json"):
+            continue
         item = _read_meta(meta_path)
         if item is None:
             continue
-        epub_path, _ = _epub_paths(paper_id, item.id, root)
-        if epub_path.is_symlink() or not epub_path.is_file():
+        epub_path = entries.get(f"{item.id}.epub")
+        if epub_path is None or epub_path.is_symlink() or not epub_path.is_file():
             continue
         out.append(item)
     out.sort(key=lambda e: e.uploaded_at, reverse=True)

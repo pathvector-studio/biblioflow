@@ -509,3 +509,390 @@ async def test_api_editor_cross_paper_idor_trash_restore_and_rate_limit(
     monkeypatch.setattr(snapshots_api, "USER_RATE_LIMIT", 1)
     assert (await owner.post(f"{API}/papers/{p2['id']}/snapshots", json={"url": url})).status_code == 201
     assert (await owner.post(f"{API}/papers/{p2['id']}/snapshots", json={"url": url})).status_code == 429
+
+
+# ------------------------------------------------------------------ additional boundary tests
+
+
+async def test_service_size_exact_boundary_and_lying_content_length(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    limit = 256
+    exact_body = b"<html>" + b"a" * (limit - len(b"<html></html>")) + b"</html>"
+    assert len(exact_body) == limit
+    over_body = exact_body + b"!"
+
+    u_exact = "https://example.org/exact"
+    u_exact_chunked = "https://example.org/exact-chunked"
+    u_over_stream = "https://example.org/over-stream"
+    u_over_decl = "https://example.org/over-declared"
+    u_lying = "https://example.org/lying-cl"
+    u_bogus_cl_ok = "https://example.org/bogus-cl-ok"
+    u_bogus_cl_big = "https://example.org/bogus-cl-big"
+
+    class _ChunkedBody(httpx.AsyncByteStream):
+        def __init__(self, payload: bytes) -> None:
+            self._payload = payload
+
+        async def __aiter__(self):
+            yield self._payload[:64]
+            yield self._payload[64:]
+
+    factory, _ = _make_web(
+        {
+            u_exact: httpx.Response(
+                200, content=exact_body, headers={"content-type": "text/html", "content-length": str(limit)}
+            ),
+            u_exact_chunked: httpx.Response(200, stream=_ChunkedBody(exact_body), headers={"content-type": "text/html"}),
+            u_over_stream: httpx.Response(200, stream=_ChunkedBody(over_body), headers={"content-type": "text/html"}),
+            u_over_decl: httpx.Response(
+                200, content=b"<html>ok</html>", headers={"content-type": "text/html", "content-length": str(limit + 1)}
+            ),
+            u_lying: httpx.Response(
+                200, stream=_ChunkedBody(over_body), headers={"content-type": "text/html", "content-length": "10"}
+            ),
+            u_bogus_cl_ok: httpx.Response(
+                200, content=exact_body, headers={"content-type": "text/html", "content-length": "not-a-number"}
+            ),
+            u_bogus_cl_big: httpx.Response(
+                200, stream=_ChunkedBody(over_body), headers={"content-type": "text/html", "content-length": "abc"}
+            ),
+        }
+    )
+
+    for ok_url in (u_exact, u_exact_chunked, u_bogus_cl_ok):
+        snap = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=ok_url, root=tmp_path, max_bytes=limit)
+        assert snap.size == limit
+        assert snapshots.delete_snapshot(paper_id, snap.id, tmp_path) is True
+
+    for bad_url in (u_over_stream, u_over_decl, u_lying, u_bogus_cl_big):
+        with pytest.raises(SnapshotError) as exc:
+            await snapshots.capture_snapshot(factory, paper_id=paper_id, url=bad_url, root=tmp_path, max_bytes=limit)
+        assert exc.value.status_code == 413
+        assert _no_leftovers(tmp_path, paper_id)
+
+
+@pytest.mark.parametrize(
+    "ctype",
+    [
+        "image/svg+xml",
+        "application/xml",
+        "text/xml",
+        "text/html-sandboxed",
+        "application/octet-stream",
+        "multipart/related",
+    ],
+)
+async def test_service_rejects_lookalike_and_svg_content_types(tmp_path: Path, ctype: str) -> None:
+    paper_id = uuid.uuid4()
+    url = "https://example.org/non-html"
+    factory, _ = _make_web({url: httpx.Response(200, content=b"<svg/>", headers={"content-type": ctype})})
+    with pytest.raises(SnapshotError) as exc:
+        await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    assert exc.value.status_code == 415
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+async def test_service_accepts_uppercase_xhtml_and_quoted_charset(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    url = "https://example.org/latin1"
+    body = "<html><head><title>Caf\xe9</title></head><body>ok</body></html>".encode("iso-8859-1")
+    factory, _ = _make_web(
+        {
+            url: httpx.Response(
+                200,
+                content=body,
+                headers={"content-type": 'APPLICATION/XHTML+XML; charset="iso-8859-1"'},
+            )
+        }
+    )
+    snap = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    assert snap.content_type == "application/xhtml+xml"
+    assert snap.title == "Café"
+    _, media_type, _ = snapshots.get_snapshot_content(paper_id, snap.id, tmp_path)
+    assert media_type == "text/html; charset=iso-8859-1"
+
+
+async def test_service_redirect_exact_hop_limit_and_missing_location(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    h0 = "https://example.org/h0"
+    h1 = "https://example.org/h1"
+    h2 = "https://example.org/h2"
+    h3 = "https://example.org/h3"
+    h4 = "https://example.org/h4"
+    no_loc = "https://example.org/no-location"
+
+    # Exactly 3 redirects succeeds.
+    factory_ok, _ = _make_web(
+        {
+            h0: httpx.Response(302, headers={"location": h1}),
+            h1: httpx.Response(302, headers={"location": h2}),
+            h2: httpx.Response(302, headers={"location": h3}),
+            h3: httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"}),
+        }
+    )
+    snap = await snapshots.capture_snapshot(factory_ok, paper_id=paper_id, url=h0, root=tmp_path)
+    assert snap.final_url == h3
+    assert snapshots.delete_snapshot(paper_id, snap.id, tmp_path) is True
+
+    # 4th redirect exceeds max_redirects=3 -> 400 with no leftovers.
+    factory_4, _ = _make_web(
+        {
+            h0: httpx.Response(302, headers={"location": h1}),
+            h1: httpx.Response(302, headers={"location": h2}),
+            h2: httpx.Response(302, headers={"location": h3}),
+            h3: httpx.Response(302, headers={"location": h4}),
+            h4: httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"}),
+            no_loc: httpx.Response(302),
+        }
+    )
+    for bad_url in (h0, no_loc):
+        with pytest.raises(SnapshotError) as exc:
+            await snapshots.capture_snapshot(factory_4, paper_id=paper_id, url=bad_url, root=tmp_path)
+        assert exc.value.status_code == 400
+        assert _no_leftovers(tmp_path, paper_id)
+
+
+async def test_service_real_limit_freeing_slot_and_corrupted_or_symlinked_files(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    url = "https://example.org/page"
+    factory, seen = _make_web({url: httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})})
+
+    saved_ids = []
+    for _ in range(snapshots.MAX_SNAPSHOTS_PER_PAPER):
+        snap = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+        saved_ids.append(snap.id)
+    assert len(snapshots.list_snapshots(paper_id, tmp_path)) == snapshots.MAX_SNAPSHOTS_PER_PAPER
+
+    # 21st fails with 409 without contacting upstream.
+    calls_before = len(seen)
+    with pytest.raises(SnapshotError) as exc:
+        await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    assert exc.value.status_code == 409
+    assert len(seen) == calls_before
+
+    # Deleting one frees a slot.
+    assert snapshots.delete_snapshot(paper_id, saved_ids[0], tmp_path) is True
+    snap_new = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    assert len(snapshots.list_snapshots(paper_id, tmp_path)) == snapshots.MAX_SNAPSHOTS_PER_PAPER
+
+    # Corrupted .meta.json and symlinked .html are ignored by list_snapshots and rejected by get_snapshot_content.
+    snap_dir = tmp_path / "snapshots" / str(paper_id)
+    bad_meta_id = uuid.uuid4()
+    (snap_dir / f"{bad_meta_id}.meta.json").write_text("{broken", encoding="utf-8")
+    (snap_dir / f"{bad_meta_id}.html").write_bytes(b"<html/>")
+
+    sym_id = uuid.uuid4()
+    outside = tmp_path / "outside.html"
+    outside.write_text("<html>secret</html>", encoding="utf-8")
+    (snap_dir / f"{sym_id}.html").symlink_to(outside)
+    (snap_dir / f"{sym_id}.meta.json").write_text(
+        (snap_dir / f"{snap_new.id}.meta.json").read_text(encoding="utf-8").replace(str(snap_new.id), str(sym_id)),
+        encoding="utf-8",
+    )
+
+    listed_ids = {s.id for s in snapshots.list_snapshots(paper_id, tmp_path)}
+    assert bad_meta_id not in listed_ids and sym_id not in listed_ids
+    with pytest.raises(FileNotFoundError):
+        snapshots.get_snapshot_content(paper_id, bad_meta_id, tmp_path)
+    with pytest.raises(FileNotFoundError):
+        snapshots.get_snapshot_content(paper_id, sym_id, tmp_path)
+
+
+async def test_api_size_limit_content_types_and_url_validation(login, resolver, storage, web) -> None:
+    routes, seen = web
+    u_big = "https://example.org/too-big"
+    u_svg = "https://example.org/icon.svg"
+    u_txt = "https://example.org/plain.txt"
+    u_no_ct = "https://example.org/no-ct"
+    u_xhtml = "https://example.org/doc.xhtml"
+    routes[u_big] = httpx.Response(
+        200,
+        content=b"<html>ok</html>",
+        headers={"content-type": "text/html", "content-length": str(snapshots.MAX_SNAPSHOT_BYTES + 1)},
+    )
+    routes[u_svg] = httpx.Response(200, content=b"<svg/>", headers={"content-type": "image/svg+xml"})
+    routes[u_txt] = httpx.Response(200, content=b"hello", headers={"content-type": "text/plain"})
+    routes[u_no_ct] = httpx.Response(200, content=b"<html>no ct</html>")
+    routes[u_xhtml] = httpx.Response(
+        200,
+        content=b"<html><head><title>XHTML Doc</title></head><body>ok</body></html>",
+        headers={"content-type": "application/xhtml+xml; charset=utf-8"},
+    )
+
+    _, c = await login("snap-bound@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651893")
+    pid = paper["id"]
+
+    # Size limit -> 413, no leftovers.
+    assert (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": u_big})).status_code == 413
+    assert _no_leftovers(storage.library, uuid.UUID(pid))
+
+    # Non-HTML content types (including SVG and missing header) -> 415, no leftovers.
+    for bad in (u_svg, u_txt, u_no_ct):
+        assert (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": bad})).status_code == 415
+        assert _no_leftovers(storage.library, uuid.UUID(pid))
+
+    # Request body validation: whitespace-only and >2000 chars -> 422 without contacting upstream.
+    calls_before = len(seen)
+    assert (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": "   "})).status_code == 422
+    assert (
+        await c.post(f"{API}/papers/{pid}/snapshots", json={"url": "https://example.org/" + "a" * 2000})
+    ).status_code == 422
+    assert len(seen) == calls_before
+
+    # Surrounding whitespace is trimmed and application/xhtml+xml is served with text/html + sandbox CSP.
+    r_ok = await c.post(f"{API}/papers/{pid}/snapshots", json={"url": f"  {u_xhtml}  "})
+    assert r_ok.status_code == 201, r_ok.text
+    snap = r_ok.json()
+    assert snap["url"] == u_xhtml
+    assert snap["content_type"] == "application/xhtml+xml"
+    r_content = await c.get(f"{API}/papers/{pid}/snapshots/{snap['id']}/content")
+    assert r_content.status_code == 200
+    assert r_content.headers["content-type"].startswith("text/html")
+    assert r_content.headers["content-security-policy"] == SNAPSHOT_CSP
+
+
+async def test_api_delete_refetch_duplicate_and_limit_slot(
+    login, resolver, storage, web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    routes, seen = web
+    url = "https://example.org/changing"
+    routes[url] = httpx.Response(200, content=b"<html><head><title>V1</title></head><body>v1</body></html>", headers={"content-type": "text/html"})
+
+    _, c = await login("snap-refetch@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651894")
+    pid = paper["id"]
+
+    # Capture v1, read ETag, then delete.
+    s1 = (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).json()
+    r_c1 = await c.get(f"{API}/papers/{pid}/snapshots/{s1['id']}/content")
+    assert r_c1.status_code == 200
+    etag1 = r_c1.headers["etag"]
+
+    assert (await c.delete(f"{API}/papers/{pid}/snapshots/{s1['id']}")).status_code == 204
+    assert (await c.get(f"{API}/papers/{pid}/snapshots")).json() == []
+    # Deleted snapshot must return 404 even when the old ETag is sent.
+    assert (
+        await c.get(f"{API}/papers/{pid}/snapshots/{s1['id']}/content", headers={"If-None-Match": etag1})
+    ).status_code == 404
+
+    # Re-fetching the same URL after deletion succeeds with a new ID and updated content.
+    v2_html = b"<html><head><title>V2</title></head><body>v2</body></html>"
+    routes[url] = httpx.Response(200, content=v2_html, headers={"content-type": "text/html"})
+    r_s2 = await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})
+    assert r_s2.status_code == 201
+    s2 = r_s2.json()
+    assert s2["id"] != s1["id"]
+    assert s2["title"] == "V2"
+    r_c2 = await c.get(f"{API}/papers/{pid}/snapshots/{s2['id']}/content")
+    assert r_c2.status_code == 200 and r_c2.content == v2_html
+
+    # Duplicate capture of same URL produces two distinct snapshots, listed newest-first.
+    r_s3 = await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})
+    assert r_s3.status_code == 201
+    s3 = r_s3.json()
+    assert s3["id"] != s2["id"]
+    listed = (await c.get(f"{API}/papers/{pid}/snapshots")).json()
+    assert [s["id"] for s in listed] == [s3["id"], s2["id"]]
+
+    # Reaching per-paper limit returns 409 without contacting upstream; deleting one frees a slot.
+    monkeypatch.setattr(snapshots, "MAX_SNAPSHOTS_PER_PAPER", 2)
+    calls_before = len(seen)
+    assert (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).status_code == 409
+    assert len(seen) == calls_before
+
+    assert (await c.delete(f"{API}/papers/{pid}/snapshots/{s2['id']}")).status_code == 204
+    assert (await c.get(f"{API}/papers/{pid}/snapshots/{s3['id']}/content")).status_code == 200
+    assert (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).status_code == 201
+
+
+async def test_api_permissions_demotion_removal_pat_scopes_and_cross_workspace(
+    login, pat_client, resolver, storage, web
+) -> None:
+    routes, seen = web
+    url = "https://example.org/shared-doc"
+    routes[url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
+
+    _, c_owner = await login("snap-perm-owner@example.com")
+    member_u, c_member = await login("snap-perm-member@example.com")
+    _, c_other = await login("snap-perm-other@example.com")
+
+    ws1 = (await c_owner.post(f"{API}/workspaces", json={"name": "Snap WS1"})).json()["id"]
+    ws2 = (await c_other.post(f"{API}/workspaces", json={"name": "Snap WS2"})).json()["id"]
+    await join_workspace(c_owner, c_member, ws1, "snap-perm-member@example.com", "editor")
+
+    p1 = (await c_owner.post(f"{API}/papers/metadata-only", json={"title": "W1 Paper", "workspace_id": ws1})).json()
+    p2 = (await c_other.post(f"{API}/papers/metadata-only", json={"title": "W2 Paper", "workspace_id": ws2})).json()
+
+    s1 = (await c_member.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})).json()["id"]
+
+    # Cross-workspace isolation: WS2 owner gets 404 on WS1 paper (and never triggers upstream fetch),
+    # and cannot reach s1 via WS2 paper.
+    calls_before = len(seen)
+    assert (await c_other.get(f"{API}/papers/{p1['id']}/snapshots")).status_code == 404
+    assert (await c_other.get(f"{API}/papers/{p1['id']}/snapshots/{s1}/content")).status_code == 404
+    assert (await c_other.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})).status_code == 404
+    assert (await c_other.delete(f"{API}/papers/{p1['id']}/snapshots/{s1}")).status_code == 404
+    assert (await c_other.get(f"{API}/papers/{p2['id']}/snapshots/{s1}/content")).status_code == 404
+    assert (await c_other.delete(f"{API}/papers/{p2['id']}/snapshots/{s1}")).status_code == 404
+    assert len(seen) == calls_before
+
+    # Demote editor -> viewer: can still list/read content, cannot create/delete (even with write:papers PAT).
+    assert (await c_owner.patch(f"{API}/workspaces/{ws1}/members/{member_u.id}", json={"role": "viewer"})).status_code == 200
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/snapshots")).status_code == 200
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/snapshots/{s1}/content")).status_code == 200
+    assert (await c_member.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})).status_code == 404
+    assert (await c_member.delete(f"{API}/papers/{p1['id']}/snapshots/{s1}")).status_code == 404
+
+    c_viewer_rw = await pat_client(c_member, scopes=("read:papers", "write:papers"))
+    assert (await c_viewer_rw.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})).status_code == 404
+    assert (await c_viewer_rw.delete(f"{API}/papers/{p1['id']}/snapshots/{s1}")).status_code == 404
+    assert len(seen) == calls_before
+
+    # Remove member: 404 everywhere, no upstream fetch.
+    assert (await c_owner.delete(f"{API}/workspaces/{ws1}/members/{member_u.id}")).status_code == 204
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/snapshots")).status_code == 404
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/snapshots/{s1}/content")).status_code == 404
+    assert (await c_member.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})).status_code == 404
+    assert (await c_member.delete(f"{API}/papers/{p1['id']}/snapshots/{s1}")).status_code == 404
+    assert len(seen) == calls_before
+
+    # Read-only PAT can view content; write-only PAT gets 403 on read endpoints and can create/delete.
+    c_ro = await pat_client(c_owner, scopes=("read:papers",))
+    assert (await c_ro.get(f"{API}/papers/{p1['id']}/snapshots/{s1}/content")).status_code == 200
+
+    c_wo = await pat_client(c_owner, scopes=("write:papers",))
+    assert (await c_wo.get(f"{API}/papers/{p1['id']}/snapshots")).status_code == 403
+    assert (await c_wo.get(f"{API}/papers/{p1['id']}/snapshots/{s1}/content")).status_code == 403
+    r_wo = await c_wo.post(f"{API}/papers/{p1['id']}/snapshots", json={"url": url})
+    assert r_wo.status_code == 201
+    assert (await c_wo.delete(f"{API}/papers/{p1['id']}/snapshots/{r_wo.json()['id']}")).status_code == 204
+
+    # Malformed and nonexistent UUIDs.
+    assert (await c_owner.get(f"{API}/papers/{p1['id']}/snapshots/not-a-uuid/content")).status_code == 422
+    assert (await c_owner.get(f"{API}/papers/{p1['id']}/snapshots/{uuid.uuid4()}/content")).status_code == 404
+
+
+async def test_api_empty_trash_purges_snapshots_and_preserves_active_papers(login, resolver, storage, web) -> None:
+    routes, seen = web
+    url = "https://example.org/trash-snap"
+    routes[url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
+
+    _, c = await login("snap-trash@example.com")
+    p_trashed = (await c.post(f"{API}/papers/metadata-only", json={"title": "Trash Snap"})).json()
+    p_active = (await c.post(f"{API}/papers/metadata-only", json={"title": "Keep Snap"})).json()
+
+    await c.post(f"{API}/papers/{p_trashed['id']}/snapshots", json={"url": url})
+    s_active = (await c.post(f"{API}/papers/{p_active['id']}/snapshots", json={"url": url})).json()["id"]
+
+    # Soft-delete p_trashed: capture on trashed paper returns 404 without contacting upstream.
+    assert (await c.delete(f"{API}/papers/{p_trashed['id']}")).status_code == 204
+    calls_before = len(seen)
+    assert (await c.post(f"{API}/papers/{p_trashed['id']}/snapshots", json={"url": url})).status_code == 404
+    assert len(seen) == calls_before
+
+    # Empty trash purges trashed paper's snapshots directory while keeping active paper's snapshot intact.
+    assert (await c.delete(f"{API}/papers/trash")).status_code == 200
+    assert not (storage.library / "snapshots" / p_trashed["id"]).exists()
+    assert (storage.library / "snapshots" / p_active["id"]).is_dir()
+    assert (await c.get(f"{API}/papers/{p_active['id']}/snapshots/{s_active}/content")).status_code == 200

@@ -481,3 +481,446 @@ async def test_api_editor_cross_paper_idor_trash_restore_and_rate_limit(
     assert (
         await owner.post(f"{API}/papers/{p2['id']}/epubs", files={"file": ("lim.epub", raw, EPUB_MEDIA_TYPE)})
     ).status_code == 429
+
+
+# ------------------------------------------------------------------ additional boundary tests
+
+
+async def test_service_size_exact_boundary_and_xml_limits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paper_id = uuid.uuid4()
+    raw = _build_epub()
+
+    # Exact file size limit succeeds; 1 byte over fails with 413 and leaves no leftovers.
+    saved = await epubs.save_epub(
+        _chunks(raw), paper_id=paper_id, filename="exact.epub", root=tmp_path, max_bytes=len(raw)
+    )
+    assert saved.size == len(raw)
+    assert epubs.delete_epub(paper_id, saved.id, tmp_path) is True
+
+    with pytest.raises(EpubError) as exc_over:
+        await epubs.save_epub(
+            _chunks(raw), paper_id=paper_id, filename="over.epub", root=tmp_path, max_bytes=len(raw) - 1
+        )
+    assert exc_over.value.status_code == 413
+    assert _no_leftovers(tmp_path, paper_id)
+
+    # Exact MAX_MIMETYPE_BYTES (64) succeeds; 65 bytes fails with 422.
+    pad_exact = b" " * (epubs.MAX_MIMETYPE_BYTES - len(EPUB_MEDIA_TYPE))
+    ok_mime = _build_epub(mimetype=EPUB_MEDIA_TYPE.encode("ascii") + pad_exact)
+    saved_mime = await epubs.save_epub(
+        _chunks(ok_mime), paper_id=paper_id, filename="mime64.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert epubs.delete_epub(paper_id, saved_mime.id, tmp_path) is True
+
+    bad_mime = _build_epub(mimetype=EPUB_MEDIA_TYPE.encode("ascii") + pad_exact + b" ")
+    with pytest.raises(EpubError) as exc_mime:
+        await epubs.save_epub(
+            _chunks(bad_mime), paper_id=paper_id, filename="mime65.epub", root=tmp_path, max_bytes=1024 * 1024
+        )
+    assert exc_mime.value.status_code == 422
+    assert _no_leftovers(tmp_path, paper_id)
+
+    # MAX_XML_BYTES boundary for both container.xml and OPF.
+    opf_bytes = DEFAULT_OPF_XML.encode("utf-8")
+    container_bytes = DEFAULT_CONTAINER_XML.encode("utf-8")
+    monkeypatch.setattr(epubs, "MAX_XML_BYTES", max(len(opf_bytes), len(container_bytes)))
+    saved_xml = await epubs.save_epub(
+        _chunks(_build_epub()), paper_id=paper_id, filename="xml-ok.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert epubs.delete_epub(paper_id, saved_xml.id, tmp_path) is True
+
+    monkeypatch.setattr(epubs, "MAX_XML_BYTES", len(opf_bytes) - 1)
+    with pytest.raises(EpubError) as exc_opf:
+        await epubs.save_epub(
+            _chunks(_build_epub()), paper_id=paper_id, filename="opf-big.epub", root=tmp_path, max_bytes=1024 * 1024
+        )
+    assert exc_opf.value.status_code == 422
+    assert _no_leftovers(tmp_path, paper_id)
+
+    monkeypatch.setattr(epubs, "MAX_XML_BYTES", len(container_bytes) - 1)
+    with pytest.raises(EpubError) as exc_cont:
+        await epubs.save_epub(
+            _chunks(_build_epub()), paper_id=paper_id, filename="cont-big.epub", root=tmp_path, max_bytes=1024 * 1024
+        )
+    assert exc_cont.value.status_code == 422
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+def _build_encrypted_entry_epub() -> bytes:
+    """Create a ZIP whose OPF entry has the encryption flag bit (0x1) set."""
+    raw = bytearray(_build_epub())
+    # Mark both local file header and central directory general-purpose bit flag for OEBPS/content.opf.
+    target = b"OEBPS/content.opf"
+    lfh = raw.find(b"PK\x03\x04", 0)
+    while lfh != -1:
+        name_len = int.from_bytes(raw[lfh + 26 : lfh + 28], "little")
+        if raw[lfh + 30 : lfh + 30 + name_len] == target:
+            raw[lfh + 6] |= 0x01
+            break
+        lfh = raw.find(b"PK\x03\x04", lfh + 4)
+    cdh = raw.find(b"PK\x01\x02", 0)
+    while cdh != -1:
+        name_len = int.from_bytes(raw[cdh + 28 : cdh + 30], "little")
+        if raw[cdh + 46 : cdh + 46 + name_len] == target:
+            raw[cdh + 8] |= 0x01
+            break
+        cdh = raw.find(b"PK\x01\x02", cdh + 4)
+    return bytes(raw)
+
+
+def _build_corrupt_crc_epub() -> bytes:
+    """Flip bytes inside the compressed OPF stream so ZipFile.open().read() fails CRC/zlib checks."""
+    raw = bytearray(_build_epub())
+    target = b"OEBPS/content.opf"
+    lfh = raw.find(b"PK\x03\x04", 0)
+    while lfh != -1:
+        name_len = int.from_bytes(raw[lfh + 26 : lfh + 28], "little")
+        extra_len = int.from_bytes(raw[lfh + 28 : lfh + 30], "little")
+        if raw[lfh + 30 : lfh + 30 + name_len] == target:
+            data_start = lfh + 30 + name_len + extra_len
+            raw[data_start] ^= 0xFF
+            raw[data_start + 1] ^= 0xFF
+            break
+        lfh = raw.find(b"PK\x03\x04", lfh + 4)
+    return bytes(raw)
+
+
+@pytest.mark.parametrize(
+    "bad_epub",
+    [
+        _build_encrypted_entry_epub(),
+        _build_corrupt_crc_epub(),
+        _build_epub(
+            container_xml=(
+                '<?xml version="1.0"?>'
+                '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                "<rootfiles></rootfiles></container>"
+            )
+        ),
+        _build_epub(
+            container_xml=(
+                '<?xml version="1.0"?>'
+                '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                '<rootfiles><rootfile full-path="   "/></rootfiles></container>'
+            )
+        ),
+        _build_epub(
+            container_xml=(
+                '<?xml version="1.0"?>'
+                '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                '<rootfiles><rootfile full-path="/OEBPS/content.opf"/></rootfiles></container>'
+            )
+        ),
+        _build_epub(
+            container_xml=(
+                '<?xml version="1.0"?>'
+                '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                '<rootfiles><rootfile full-path="OEBPS\\content.opf"/></rootfiles></container>'
+            )
+        ),
+        _build_epub(
+            container_xml=(
+                '<?xml version="1.0"?>'
+                '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                '<rootfiles><rootfile full-path="C:content.opf"/></rootfiles></container>'
+            )
+        ),
+        _build_epub(
+            opf_xml=(
+                b'<?xml version="1.0"?>'
+                b"<!DOCTYPE package>"
+                b'<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata/></package>'
+            )
+        ),
+        _build_epub(
+            opf_xml=(
+                b'<?xml version="1.0"?>'
+                b'<!DOCTYPE package SYSTEM "http://127.0.0.1/evil.dtd">'
+                b'<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata/></package>'
+            )
+        ),
+    ],
+)
+async def test_service_rejects_encrypted_corrupt_rootfile_and_dtd_variants(tmp_path: Path, bad_epub: bytes) -> None:
+    paper_id = uuid.uuid4()
+    with pytest.raises(EpubError) as exc:
+        await epubs.save_epub(
+            _chunks(bad_epub), paper_id=paper_id, filename="bad.epub", root=tmp_path, max_bytes=1024 * 1024
+        )
+    assert exc.value.status_code == 422
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+@pytest.mark.parametrize(
+    "raw_name",
+    [
+        "..\\..\\evil.epub",
+        'bad"\r\nX-Injected: 1.epub',
+        "   ",
+        "",
+        None,
+    ],
+)
+async def test_service_sanitizes_traversal_and_control_char_filenames(tmp_path: Path, raw_name: str | None) -> None:
+    paper_id = uuid.uuid4()
+    saved = await epubs.save_epub(
+        _chunks(_build_epub()), paper_id=paper_id, filename=raw_name, root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert saved.filename.endswith(".epub")
+    assert saved.filename != ".epub"
+    for forbidden in ("/", "\\", "\r", "\n", '"', "\x00", ".."):
+        assert forbidden not in saved.filename
+
+
+async def test_service_duplicate_attachment_real_limit_and_freeing_slot(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    raw = _build_epub()
+
+    # Uploading identical bytes twice creates two distinct attachments with the same sha256.
+    first = await epubs.save_epub(
+        _chunks(raw), paper_id=paper_id, filename="dup.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    second = await epubs.save_epub(
+        _chunks(raw), paper_id=paper_id, filename="dup.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert first.id != second.id
+    assert first.sha256 == second.sha256
+    listed = epubs.list_epubs(paper_id, tmp_path)
+    assert [e.id for e in listed] == [second.id, first.id]
+
+    # Deleting one duplicate leaves the other intact.
+    assert epubs.delete_epub(paper_id, first.id, tmp_path) is True
+    path, _, sha = epubs.get_epub_file(paper_id, second.id, tmp_path)
+    assert path.read_bytes() == raw and sha == second.sha256
+
+    # Fill up to the real MAX_EPUBS_PER_PAPER (20) limit.
+    saved_ids = [second.id]
+    for i in range(epubs.MAX_EPUBS_PER_PAPER - 1):
+        item = await epubs.save_epub(
+            _chunks(raw), paper_id=paper_id, filename=f"book-{i}.epub", root=tmp_path, max_bytes=1024 * 1024
+        )
+        saved_ids.append(item.id)
+    assert len(epubs.list_epubs(paper_id, tmp_path)) == epubs.MAX_EPUBS_PER_PAPER
+
+    # 21st fails with 409 and leaves no staging leftovers.
+    with pytest.raises(EpubError) as exc_lim:
+        await epubs.save_epub(
+            _chunks(raw), paper_id=paper_id, filename="overflow.epub", root=tmp_path, max_bytes=1024 * 1024
+        )
+    assert exc_lim.value.status_code == 409
+    inc = tmp_path / ".incoming"
+    assert (not inc.exists()) or not list(inc.iterdir())
+
+    # Deleting one frees a slot so a new upload succeeds.
+    assert epubs.delete_epub(paper_id, saved_ids[0], tmp_path) is True
+    replacement = await epubs.save_epub(
+        _chunks(raw), paper_id=paper_id, filename="replacement.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert len(epubs.list_epubs(paper_id, tmp_path)) == epubs.MAX_EPUBS_PER_PAPER
+    assert replacement.id not in saved_ids
+
+
+async def test_service_skips_corrupted_meta_and_symlinked_files(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    saved = await epubs.save_epub(
+        _chunks(_build_epub()), paper_id=paper_id, filename="ok.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    epub_dir = tmp_path / "epubs" / str(paper_id)
+
+    # Corrupted .meta.json is skipped by list_epubs.
+    bad_meta_id = uuid.uuid4()
+    (epub_dir / f"{bad_meta_id}.meta.json").write_text("{not-json", encoding="utf-8")
+    (epub_dir / f"{bad_meta_id}.epub").write_bytes(b"x")
+
+    # Symlinked .epub is skipped by list_epubs and rejected by get_epub_file.
+    sym_id = uuid.uuid4()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("secret", encoding="utf-8")
+    (epub_dir / f"{sym_id}.epub").symlink_to(outside)
+    (epub_dir / f"{sym_id}.meta.json").write_text(
+        (epub_dir / f"{saved.id}.meta.json").read_text(encoding="utf-8").replace(str(saved.id), str(sym_id)),
+        encoding="utf-8",
+    )
+
+    assert [e.id for e in epubs.list_epubs(paper_id, tmp_path)] == [saved.id]
+    with pytest.raises(FileNotFoundError):
+        epubs.get_epub_file(paper_id, bad_meta_id, tmp_path)
+    with pytest.raises(FileNotFoundError):
+        epubs.get_epub_file(paper_id, sym_id, tmp_path)
+
+
+async def test_api_size_limit_dtd_duplicate_and_limit_slot_freeing(
+    login, resolver, storage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, c = await login("epub-bound@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651892")
+    pid = paper["id"]
+    raw = _build_epub()
+
+    # Over MAX_UPLOAD_MB (1 MiB in test settings) -> 413 with no leftovers.
+    oversized = b"0" * (1024 * 1024 + 1)
+    r_big = await c.post(
+        f"{API}/papers/{pid}/epubs",
+        files={"file": ("huge.epub", oversized, EPUB_MEDIA_TYPE)},
+    )
+    assert r_big.status_code == 413
+    assert _no_leftovers(storage.library, uuid.UUID(pid))
+
+    # DTD/ENTITY inside OPF -> 422 with no leftovers.
+    dtd_epub = _build_epub(
+        opf_xml=(
+            b'<?xml version="1.0"?>'
+            b'<!DOCTYPE d [<!ENTITY e "boom">]>'
+            b'<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata/></package>'
+        )
+    )
+    r_dtd = await c.post(
+        f"{API}/papers/{pid}/epubs",
+        files={"file": ("dtd.epub", dtd_epub, EPUB_MEDIA_TYPE)},
+    )
+    assert r_dtd.status_code == 422
+    assert _no_leftovers(storage.library, uuid.UUID(pid))
+
+    # Traversal + header-injection filename is sanitized on upload and safe on download.
+    r_name = await c.post(
+        f"{API}/papers/{pid}/epubs",
+        files={"file": ('../../bad"\r\nX-Evil: 1.epub', raw, EPUB_MEDIA_TYPE)},
+    )
+    assert r_name.status_code == 201, r_name.text
+    first = r_name.json()
+    assert ".." not in first["filename"] and "/" not in first["filename"] and "\r" not in first["filename"]
+    dl1 = await c.get(f"{API}/papers/{pid}/epubs/{first['id']}/download")
+    assert dl1.status_code == 200
+    assert "x-evil" not in {k.lower() for k in dl1.headers}
+    etag1 = dl1.headers["etag"]
+
+    # Duplicate upload (same bytes) succeeds with a distinct ID; listed newest-first.
+    r_dup = await c.post(
+        f"{API}/papers/{pid}/epubs",
+        files={"file": ("dup.epub", raw, EPUB_MEDIA_TYPE)},
+    )
+    assert r_dup.status_code == 201, r_dup.text
+    second = r_dup.json()
+    assert second["id"] != first["id"]
+    assert second["sha256"] == first["sha256"]
+    listed = (await c.get(f"{API}/papers/{pid}/epubs")).json()
+    assert [e["id"] for e in listed] == [second["id"], first["id"]]
+
+    # Per-paper limit returns 409; deleting one frees a slot and deleted ID returns 404 even with old ETag.
+    monkeypatch.setattr(epubs, "MAX_EPUBS_PER_PAPER", 2)
+    r_over = await c.post(
+        f"{API}/papers/{pid}/epubs",
+        files={"file": ("third.epub", raw, EPUB_MEDIA_TYPE)},
+    )
+    assert r_over.status_code == 409
+
+    assert (await c.delete(f"{API}/papers/{pid}/epubs/{first['id']}")).status_code == 204
+    assert (
+        await c.get(f"{API}/papers/{pid}/epubs/{first['id']}/download", headers={"If-None-Match": etag1})
+    ).status_code == 404
+    assert (await c.get(f"{API}/papers/{pid}/epubs/{second['id']}/download")).status_code == 200
+
+    r_freed = await c.post(
+        f"{API}/papers/{pid}/epubs",
+        files={"file": ("freed.epub", raw, EPUB_MEDIA_TYPE)},
+    )
+    assert r_freed.status_code == 201
+
+
+async def test_api_permissions_demotion_removal_pat_scopes_and_cross_workspace(
+    login, pat_client, resolver, storage
+) -> None:
+    owner_u, c_owner = await login("epub-perm-owner@example.com")
+    member_u, c_member = await login("epub-perm-member@example.com")
+    _, c_other = await login("epub-perm-other@example.com")
+    _ = owner_u
+
+    ws1 = (await c_owner.post(f"{API}/workspaces", json={"name": "WS One"})).json()["id"]
+    ws2 = (await c_other.post(f"{API}/workspaces", json={"name": "WS Two"})).json()["id"]
+    await join_workspace(c_owner, c_member, ws1, "epub-perm-member@example.com", "editor")
+
+    p1 = (await c_owner.post(f"{API}/papers/metadata-only", json={"title": "W1 Book", "workspace_id": ws1})).json()
+    p2 = (await c_other.post(f"{API}/papers/metadata-only", json={"title": "W2 Book", "workspace_id": ws2})).json()
+    raw = _build_epub()
+
+    # Editor uploads EPUB in WS1.
+    e1 = (
+        await c_member.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("ed.epub", raw, EPUB_MEDIA_TYPE)})
+    ).json()["id"]
+
+    # Cross-workspace isolation: WS2 owner gets 404 on WS1 paper and cannot reach e1 via WS2 paper.
+    assert (await c_other.get(f"{API}/papers/{p1['id']}/epubs")).status_code == 404
+    assert (await c_other.get(f"{API}/papers/{p1['id']}/epubs/{e1}/download")).status_code == 404
+    assert (
+        await c_other.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("x.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 404
+    assert (await c_other.delete(f"{API}/papers/{p1['id']}/epubs/{e1}")).status_code == 404
+    assert (await c_other.get(f"{API}/papers/{p2['id']}/epubs/{e1}/download")).status_code == 404
+    assert (await c_other.delete(f"{API}/papers/{p2['id']}/epubs/{e1}")).status_code == 404
+
+    # Demote editor -> viewer: can still list/download, cannot upload/delete (even with write:papers PAT).
+    r_demote = await c_owner.patch(f"{API}/workspaces/{ws1}/members/{member_u.id}", json={"role": "viewer"})
+    assert r_demote.status_code == 200
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/epubs")).status_code == 200
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/epubs/{e1}/download")).status_code == 200
+    assert (
+        await c_member.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("d.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 404
+    assert (await c_member.delete(f"{API}/papers/{p1['id']}/epubs/{e1}")).status_code == 404
+
+    c_viewer_rw = await pat_client(c_member, scopes=("read:papers", "write:papers"))
+    assert (
+        await c_viewer_rw.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("p.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 404
+    assert (await c_viewer_rw.delete(f"{API}/papers/{p1['id']}/epubs/{e1}")).status_code == 404
+
+    # Remove member from workspace: 404 everywhere.
+    assert (await c_owner.delete(f"{API}/workspaces/{ws1}/members/{member_u.id}")).status_code == 204
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/epubs")).status_code == 404
+    assert (await c_member.get(f"{API}/papers/{p1['id']}/epubs/{e1}/download")).status_code == 404
+    assert (
+        await c_member.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("r.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 404
+    assert (await c_member.delete(f"{API}/papers/{p1['id']}/epubs/{e1}")).status_code == 404
+
+    # Write-only PAT: 403 on read endpoints, allowed on upload and delete.
+    c_wo = await pat_client(c_owner, scopes=("write:papers",))
+    assert (await c_wo.get(f"{API}/papers/{p1['id']}/epubs")).status_code == 403
+    assert (await c_wo.get(f"{API}/papers/{p1['id']}/epubs/{e1}/download")).status_code == 403
+    r_wo = await c_wo.post(f"{API}/papers/{p1['id']}/epubs", files={"file": ("wo.epub", raw, EPUB_MEDIA_TYPE)})
+    assert r_wo.status_code == 201
+    assert (await c_wo.delete(f"{API}/papers/{p1['id']}/epubs/{r_wo.json()['id']}")).status_code == 204
+
+    # Malformed and nonexistent UUIDs.
+    assert (await c_owner.get(f"{API}/papers/{p1['id']}/epubs/not-a-uuid/download")).status_code == 422
+    assert (await c_owner.get(f"{API}/papers/{p1['id']}/epubs/{uuid.uuid4()}/download")).status_code == 404
+
+
+async def test_api_empty_trash_purges_epubs_and_preserves_active_papers(login, resolver, storage) -> None:
+    _, c = await login("epub-trash@example.com")
+    p_trashed = (await c.post(f"{API}/papers/metadata-only", json={"title": "Trash Me"})).json()
+    p_active = (await c.post(f"{API}/papers/metadata-only", json={"title": "Keep Me"})).json()
+    raw = _build_epub()
+
+    e_trashed = (
+        await c.post(f"{API}/papers/{p_trashed['id']}/epubs", files={"file": ("t.epub", raw, EPUB_MEDIA_TYPE)})
+    ).json()["id"]
+    e_active = (
+        await c.post(f"{API}/papers/{p_active['id']}/epubs", files={"file": ("a.epub", raw, EPUB_MEDIA_TYPE)})
+    ).json()["id"]
+
+    # Soft-delete p_trashed: upload to trashed paper returns 404 and leaves existing count unchanged.
+    assert (await c.delete(f"{API}/papers/{p_trashed['id']}")).status_code == 204
+    assert (
+        await c.post(f"{API}/papers/{p_trashed['id']}/epubs", files={"file": ("nope.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 404
+    assert [e.id for e in epubs.list_epubs(uuid.UUID(p_trashed["id"]), storage.library)] == [uuid.UUID(e_trashed)]
+
+    # Empty trash purges trashed paper's EPUB directory while keeping active paper's EPUB intact.
+    r_empty = await c.delete(f"{API}/papers/trash")
+    assert r_empty.status_code == 200
+    assert not (storage.library / "epubs" / p_trashed["id"]).exists()
+    assert (storage.library / "epubs" / p_active["id"]).is_dir()
+    assert (await c.get(f"{API}/papers/{p_active['id']}/epubs/{e_active}/download")).status_code == 200
