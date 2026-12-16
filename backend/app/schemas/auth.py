@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.core.security import validate_password
+from app.schemas.paper import reject_nul
 from app.schemas.user import UserOut
 
 
@@ -15,6 +16,8 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
+
+    _no_nul = field_validator("display_name")(reject_nul)
 
     @field_validator("password")
     @classmethod
