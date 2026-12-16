@@ -1,6 +1,6 @@
 # ロードマップ
 
-> 最終更新: 2026-12-15 夕（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec で承認制・Q4/Q5 未決。v1.0 の残り準備は `specs/v1-remaining.md`、リリース前スモークは `specs/release-smoke.md`）。順番と範囲はユーザーと合意済み。各項目は着手時に `specs/<name>.md` で要件を書いて承認をもらう。
+> 最終更新: 2026-12-16（トラック D のプラグインの仕組みは段階 0・1〔送信 webhook MVP、#169〕まで完了、段階 2 以降は別 spec で承認制・Q4/Q5 未決。境界テスト・webhook 受け手例検証〔#180・#183・#185〕と v1.0 準備記録〔#177・#179・#181・#184〕を反映。v1.0 の残り準備は `specs/v1-remaining.md`、リリース前スモークは `specs/release-smoke.md`）。順番と範囲はユーザーと合意済み。各項目は着手時に `specs/<name>.md` で要件を書いて承認をもらう。
 
 ## 目標
 1. **AI 連携は MCP と API の両方**: MCP サーバー（Claude Code などのクライアント側 LLM が推論する。API キー不要）と、アプリ内で LLM を呼ぶチャット（LiteLLM で多プロバイダー）。MCP が先。
@@ -13,7 +13,7 @@
 | A. Phase 3（AI） | `specs/phase3.md`。3c MCP（キーワード検索）→ 3a embedding（bge-m3 既定）+ 3b ハイブリッド検索 → 3d アプリ内チャット・矩形選択の Vision 解説 → Phase 4b の画面 | ✅ 完了（2026-11-08） |
 | B. ブラウザ拡張 | 出版社のページから 1 クリックで保存。ページの DOI / arXiv / PII（`citation_*` メタタグ等）を拾って既存の API（PAT + Access のサービストークン）に送る。PDF はブラウザのセッションで取得して upload に送る。ブラウザが開いている PDF をそのまま送る経路も作る | ✅ 実装済み（2026-11-08、#42。`specs/browser-extension.md`。Firefox と実際の出版社のサイトは未確認） |
 | C. エクスポート・インポート | BibTeX / RIS / CSL JSON の一括出力（コレクション・タグ・検索結果単位）と、自動更新される出力ファイル（Better BibTeX 相当）。Zotero（RDF / SQLite + storage）・Mendeley・BibTeX / RIS からの移行（添付 PDF・タグ・コレクション・ノートを含む） | ✅ 完了（2026-11-09、#41・#43〜#45。`specs/export-import.md`。Zotero の SQLite は読まない） |
-| D. 残りの機能差 | 下の表の「中」「低」を順に | ✅ 完了（2026-12-15、#74・#135〜#154・#169。プラグインの仕組みは段階 0・1 の送信 webhook MVP まで完了、段階 2 以降は別 spec 承認制） |
+| D. 残りの機能差 | 下の表の「中」「低」を順に | ✅ 完了（2026-12-15、#74・#135〜#154・#169。プラグインの仕組みは段階 0・1 の送信 webhook MVP まで完了、段階 2 以降は別 spec 承認制。境界テスト・受け手例検証 #171・#180・#183・#185 済み） |
 
 ## Zotero との機能差
 BiblioFlow にすでにあるもの: Web だけで完結、ファイル名の規則、コレクション（入れ子）、タグ、読書状態、ノート、ハイライトと矩形の注釈、共有ワークスペース、PAT と API、Watch Folder、論文ごとの BibTeX、Cloudflare Access 前提の公開。
