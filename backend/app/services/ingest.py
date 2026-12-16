@@ -137,17 +137,22 @@ async def set_paper_tags(db: AsyncSession, paper: Paper, names: list[str]) -> No
     await db.execute(delete(paper_tags).where(paper_tags.c.paper_id == paper.id))
     if not wanted:
         return
-    await db.execute(
-        pg_insert(Tag).values([{"workspace_id": paper.workspace_id, "name": n} for n in wanted]).on_conflict_do_nothing()
+    lowered = [n.lower() for n in wanted]
+    query = (
+        select(Tag.id, Tag.name)
+        .where(Tag.workspace_id == paper.workspace_id, func.lower(Tag.name).in_(lowered))
+        .order_by(Tag.created_at, Tag.id)
     )
-    rows = (
+    have = {name.lower() for _, name in (await db.execute(query)).all()}
+    # Only names with no tag of any case are created, so "ml" reuses an existing "ML" instead of adding a twin.
+    missing = [n for n in wanted if n.lower() not in have]
+    if missing:
         await db.execute(
-            select(Tag).where(Tag.workspace_id == paper.workspace_id, func.lower(Tag.name).in_([n.lower() for n in wanted]))
+            pg_insert(Tag).values([{"workspace_id": paper.workspace_id, "name": n} for n in missing]).on_conflict_do_nothing()
         )
-    ).scalars()
     by_lower: dict[str, uuid.UUID] = {}
-    for t in rows:
-        by_lower.setdefault(t.name.lower(), t.id)  # exact-case duplicates collapse onto one tag
+    for tid, name in (await db.execute(query)).all():
+        by_lower.setdefault(name.lower(), tid)  # case-variant twins (older data, races) collapse onto the oldest
     ids = {by_lower[n.lower()] for n in wanted if n.lower() in by_lower}
     if ids:
         await db.execute(pg_insert(paper_tags).values([{"paper_id": paper.id, "tag_id": i} for i in ids]))
