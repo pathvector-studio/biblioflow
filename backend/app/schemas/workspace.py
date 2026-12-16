@@ -1,9 +1,15 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.models.workspace import WorkspaceKind, WorkspaceRole
+from app.schemas.paper import reject_nul
+
+
+def _clean_name(v: object) -> object:
+    """Strip before the length check so a blank name is a 422, not an empty workspace name."""
+    return reject_nul(v.strip()) if isinstance(v, str) else v
 
 
 class WorkspaceOut(BaseModel):
@@ -16,6 +22,8 @@ class WorkspaceOut(BaseModel):
 
 class WorkspaceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+
+    _name = field_validator("name", mode="before")(_clean_name)
 
 
 class MemberOut(BaseModel):
