@@ -45,7 +45,8 @@ async def _related(db: AsyncSession, paper: Paper, other_id: uuid.UUID | None = 
     stmt = (
         select(
             Paper.id, Paper.identifier, Paper.citekey, Paper.title, Paper.authors, Paper.year, Paper.venue,
-            Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.item_type, PaperRelation.created_at,
+            Paper.status, Paper.has_pdf, Paper.relative_file_path, Paper.item_type,
+            Paper.retraction_status, Paper.retraction_dismissed_at, PaperRelation.created_at,
         )
         .join(PaperRelation, other_side)
         .where(Paper.workspace_id == paper.workspace_id, Paper.deleted_at.is_(None))
@@ -59,7 +60,10 @@ async def _related(db: AsyncSession, paper: Paper, other_id: uuid.UUID | None = 
         RelatedPaper(
             id=r.id, identifier=r.identifier, citekey=r.citekey, title=r.title, authors=_authors(r.authors),
             year=r.year, venue=r.venue, tags=tags[r.id], status=r.status, has_pdf=r.has_pdf,
-            relative_file_path=r.relative_file_path, item_type=r.item_type, related_at=r.created_at,
+            relative_file_path=r.relative_file_path, item_type=r.item_type,
+            retraction_status=r.retraction_status,  # type: ignore[arg-type]
+            retraction_dismissed=r.retraction_dismissed_at is not None,
+            related_at=r.created_at,
         )
         for r in rows
     ]

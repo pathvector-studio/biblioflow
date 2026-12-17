@@ -98,6 +98,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - A NUL character in an annotation (highlighted text, comment, or anywhere in its stored position), a personal access token name, the display name when registering, or a webhook description now gets 422 instead of a server error (500).
 - Metadata lookup (`GET /api/v1/papers/lookup`): a query containing a NUL character now gets 422 instead of being forwarded to CrossRef / arXiv / Semantic Scholar.
 - Related papers (`GET /api/v1/papers/{id}/related` and the `PUT` response) now return each linked item's real `item_type` (book, chapter, thesis) instead of always `paper`.
+- Related papers (`GET /api/v1/papers/{id}/related` and the `PUT` response) now return each linked paper's `retraction_status` and `retraction_dismissed`, as `/api/v1/papers/light` does, instead of always `null` / `false`.
 
 ### Security
 - Removed an overlapping Unicode range in the CSL CJK name regex (CodeQL `py/overly-large-range`) and stabilized third-party image scan SARIF categories without image tags so tag updates replace previous code scanning analyses instead of leaving stale alerts.

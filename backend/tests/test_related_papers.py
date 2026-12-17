@@ -429,3 +429,45 @@ async def test_retraction_fields_of_related_papers_are_returned(login, resolver)
     assert {p["id"]: _warning(p) for p in (await c.get(url(hub))).json()}[concern] == ("concern", False)
     r = await c.get(url(retracted))
     assert [(p["id"], *_warning(p)) for p in r.json()] == [(hub, None, False)]
+
+
+async def test_related_entry_matches_library_entry_and_keeps_its_link_time(login, resolver):
+    # Every PaperLight field of a related paper is the paper's own value (the same as /papers/light), so a column
+    # left out of the related query cannot fall back to a schema default unnoticed.
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    other = await add(
+        c, "Detailed neighbour", authors=[{"family": "Sato", "given": "Yumi"}, {"family": "Lee"}], year=2021,
+        venue="Some Venue", tags=["beta", "alpha"], item_type="chapter",
+    )
+    assert (await c.patch(f"{API}/papers/{other}", json={"status": "reading"})).status_code == 200
+    await _set_retraction(other, "corrected")
+
+    r = await c.put(url(hub, other))
+    assert r.status_code == 200, r.text
+    first = r.json()
+    light = {p["id"]: p for p in (await c.get(f"{API}/papers/light", params={"limit": 100})).json()}[other]
+    assert set(first) == set(light) | {"related_at"}
+    assert {k: v for k, v in first.items() if k != "related_at"} == light
+    assert light["status"] == "reading" and light["year"] == 2021 and light["has_pdf"] is False
+    assert [a["family"] for a in light["authors"]] == ["Sato", "Lee"]
+    assert sorted(light["tags"]) == ["alpha", "beta"]
+    assert _warning(light) == ("corrected", False) and light["item_type"] == "chapter"
+
+    # an idempotent PUT and the list keep the original link time
+    again = await c.put(url(other, hub))
+    assert again.status_code == 200
+    listed = (await c.get(url(other))).json()
+    assert [p["id"] for p in listed] == [hub]
+    assert (await c.get(url(hub))).json()[0]["related_at"] == first["related_at"]
+    assert again.json()["related_at"] == listed[0]["related_at"] == first["related_at"]
+
+
+async def test_titles_equal_but_for_case_are_ordered_by_id(login, resolver):
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    twins = [await add(c, title) for title in ("same TITLE", "Same title", "same title")]
+    first = await add(c, "Aaa first")
+    for pid in [*twins, first]:
+        assert (await c.put(url(hub, pid))).status_code == 200
+    assert await related_ids(c, hub) == [first, *sorted(twins, key=uuid.UUID)]
