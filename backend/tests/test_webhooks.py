@@ -1,11 +1,14 @@
 """Outgoing webhooks (specs/plugin-system.md, stage 1): permissions, SSRF, signing, events, delivery and auto-stop."""
 
 import asyncio
+import hashlib
+import hmac
 import importlib.util
 import ipaddress
 import json
 import logging
 import socket
+import ssl
 import threading
 import time
 import uuid
@@ -1057,3 +1060,331 @@ async def test_registration_does_not_reveal_resolved_addresses(login, dns):
     ws = await personal_ws(c)
     r = await c.post(f"{API}/workspaces/{ws}/webhooks", json={"url": "https://db.internal.example/x"})
     assert r.status_code == 422 and "172.18" not in r.text
+
+
+# ------------------------------------------------------------------ delivery boundary tests (2026-12-17)
+def _independent_verify(secret: str, timestamp: str, body: bytes, signature: str) -> bool:
+    """What a receiver writes from the documented scheme alone (no BiblioFlow code)."""
+    mac = hmac.new(secret.encode("utf-8"), timestamp.encode() + b"." + body, hashlib.sha256)
+    return hmac.compare_digest("v1=" + mac.hexdigest(), signature)
+
+
+async def _set_failures(hid: str, n: int) -> None:
+    async with get_sessionmaker()() as db:
+        (await db.get(Webhook, uuid.UUID(hid))).consecutive_failures = n
+        await db.commit()
+
+
+async def test_retry_resends_the_same_event_with_a_fresh_verifiable_signature(login):
+    """Each attempt signs again with the current time; the body and the event id stay the same (receivers dedupe)."""
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hid, secret = await _hook_row(ws)
+    event = svc.make_event("paper.trashed", ws, uuid.uuid4())
+    first, second = Receiver(503), Receiver(204)
+    before = int(time.time())
+    _, r1 = await _deliver(hid, first, attempt=1, event=event)
+    _, r2 = await _deliver(hid, second, attempt=2, event=event)
+    after = int(time.time())
+    assert r1.retry and r2.outcome == "success" and not r2.retry
+    (req1,), (req2,) = first.requests, second.requests
+    assert req1.content == req2.content == svc.encode_event(event)
+    assert json.loads(req1.content) == event
+    for req in (req1, req2):
+        ts = req.headers[svc.TIMESTAMP_HEADER]
+        assert before <= int(ts) <= after
+        assert req.headers[svc.EVENT_ID_HEADER] == event["id"]
+        assert req.headers[svc.EVENT_TYPE_HEADER] == "paper.trashed"
+        assert req.headers["Content-Type"] == "application/json"
+        assert _independent_verify(secret, ts, req.content, req.headers[svc.SIGNATURE_HEADER])
+        assert not _independent_verify(secret, ts, req.content + b"\n", req.headers[svc.SIGNATURE_HEADER])
+    assert sorted((d.attempt, d.outcome, d.status_code) for d in await _deliveries(hid)) == [
+        (1, "http_error", 503),
+        (2, "success", 204),
+    ]
+    assert (await _hook(hid)).consecutive_failures == 0
+
+
+@pytest.mark.parametrize(
+    ("status", "outcome", "retry"),
+    [
+        (200, "success", False),
+        (201, "success", False),
+        (202, "success", False),
+        (299, "success", False),
+        (300, "http_error", False),
+        (301, "http_error", False),
+        (303, "http_error", False),
+        (307, "http_error", False),  # would re-POST the signed body to the Location: never followed
+        (308, "http_error", False),
+        (410, "http_error", False),
+        (422, "http_error", False),
+        (499, "http_error", False),
+        (501, "http_error", True),
+        (504, "http_error", True),
+        (599, "http_error", True),
+    ],
+)
+async def test_status_code_boundaries(login, status, outcome, retry):
+    _, c = await login("owner@example.com")
+    hid, _ = await _hook_row(await personal_ws(c))
+    receiver = Receiver(status, headers={"Location": "https://169.254.169.254/latest/meta-data"})
+    _, r = await _deliver(hid, receiver, attempt=1)
+    assert (r.outcome, r.retry, r.status_code) == (outcome, retry, status)
+    assert len(receiver.requests) == 1  # no redirect is followed, nothing is re-sent within an attempt
+    (d,) = await _deliveries(hid)
+    assert (d.outcome, d.status_code) == (outcome, status)
+    # A failure that is not retried is final and counts; a retried one (or a success) does not.
+    assert (await _hook(hid)).consecutive_failures == (1 if outcome == "http_error" and not retry else 0)
+
+
+@pytest.mark.parametrize(
+    ("exc", "outcome"),
+    [
+        (httpx.WriteTimeout("slow"), "timeout"),
+        (httpx.PoolTimeout("slow"), "timeout"),
+        (httpx.ReadError("reset"), "network_error"),
+        (httpx.RemoteProtocolError("garbage"), "network_error"),
+        (ConnectionResetError("reset"), "network_error"),
+        (ssl.SSLError("bad certificate"), "network_error"),
+    ],
+)
+async def test_transport_errors_are_transient(login, exc, outcome):
+    _, c = await login("owner@example.com")
+    hid, _ = await _hook_row(await personal_ws(c))
+    _, r = await _deliver(hid, Receiver(exc=exc), attempt=1)
+    assert r.outcome == outcome and r.retry and r.status_code is None
+    _, r = await _deliver(hid, Receiver(exc=exc), attempt=svc.MAX_ATTEMPTS)
+    assert r.outcome == outcome and not r.retry
+    assert (await _hook(hid)).consecutive_failures == 1  # only the final attempt counts
+
+
+async def test_blocked_at_connect_time_is_final_and_counts(login):
+    """A ``BlockedDestination`` raised while connecting (DNS changed after registration) is not retried."""
+    _, c = await login("owner@example.com")
+    hid, _ = await _hook_row(await personal_ws(c))
+    receiver = Receiver(exc=BlockedDestination("destination address 10.0.0.5 is private"))
+    _, r = await _deliver(hid, receiver, attempt=1)
+    assert r.outcome == "blocked" and not r.retry and r.status_code is None
+    assert (await _hook(hid)).consecutive_failures == 1
+
+
+@pytest.mark.parametrize(
+    ("allowed", "resolved", "outcome"),
+    [
+        ("", "127.0.0.1", "blocked"),  # DNS rebinding to loopback after registration
+        ("", "169.254.169.254", "blocked"),  # cloud metadata
+        ("", "10.0.0.5", "blocked"),  # private, not listed
+        ("", "::ffff:192.168.1.10", "blocked"),
+        ("hooks.example.com", "169.254.169.254", "blocked"),  # listing the host never lifts link-local
+        ("hooks.example.com", "127.0.0.1", "blocked"),
+        ("10.20.0.0/16", "10.30.0.1", "blocked"),  # outside the listed CIDR
+        ("hooks.example.com", "10.0.0.5", "network_error"),  # allowed: reaches connect (refused by the fake)
+        ("10.20.0.0/16", "10.20.0.1", "network_error"),
+        ("", PUBLIC_IP, "network_error"),
+    ],
+)
+async def test_real_client_checks_every_resolved_address_before_connecting(login, monkeypatch, allowed, resolved, outcome):
+    """The production client (``default_client_factory``) with DNS and the socket layer faked: no packet leaves."""
+    import httpcore
+
+    _, c = await login("owner@example.com")
+    hid, _ = await _hook_row(await personal_ws(c))
+    loop = asyncio.get_running_loop()
+    connects: list[str] = []
+
+    async def fake_getaddrinfo(host, port, *a, **kw):
+        assert host == "hooks.example.com"
+        family = socket.AF_INET6 if ":" in resolved else socket.AF_INET
+        return [(family, socket.SOCK_STREAM, 6, "", (resolved, port))]
+
+    async def fake_connect(self, host, port, *a, **kw):
+        connects.append(host)
+        raise httpcore.ConnectError("refused (test)")
+
+    monkeypatch.setattr(loop, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
+    result = await svc.deliver(
+        hid, svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4()), attempt=1,
+        sessionmaker=get_sessionmaker(), policy=svc.AddressPolicy.parse(allowed),
+    )
+    assert result.outcome == outcome
+    if outcome == "blocked":
+        assert connects == [] and not result.retry
+    else:
+        assert connects == [resolved] and result.retry
+
+
+async def test_event_type_filter_and_workspace_scope_of_emit_and_dispatch(login):
+    from tests.helpers import FakePool
+
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    other = (await c.post(f"{API}/workspaces", json={"name": "Other"})).json()["id"]
+    trash_only, _ = await _hook_row(ws, events=["paper.trashed"])
+    await _hook_row(other)  # every event type, but in another workspace
+
+    pool = FakePool()
+    assert await svc.emit(ws, "paper.created", [uuid.uuid4()], pool=pool) == 0  # not subscribed: nothing queued
+    assert await svc.emit(ws, svc.TEST_EVENT, [uuid.uuid4()], pool=pool) == 0  # never subscribable
+    assert await svc.emit(str(uuid.uuid4()), "paper.trashed", [uuid.uuid4()], pool=pool) == 0  # unknown workspace
+    assert pool.jobs == []
+    subjects = [uuid.uuid4(), uuid.uuid4()]
+    assert await svc.emit(ws, "paper.trashed", subjects, pool=pool) == 2
+    ((name, wid, events),) = pool.jobs
+    assert name == "dispatch_webhook_events" and wid == ws
+    assert [(e["type"], e["subject_id"], e["workspace_id"]) for e in events] == [
+        ("paper.trashed", str(s), ws) for s in subjects
+    ]
+
+    fan = FakePool()
+    created = svc.make_event("paper.created", ws, uuid.uuid4())
+    assert await svc.dispatch(ws, [created], sessionmaker=get_sessionmaker(), pool=fan) == 0
+    test_event = svc.make_event(svc.TEST_EVENT, ws, trash_only)
+    assert await svc.dispatch(ws, [test_event], sessionmaker=get_sessionmaker(), pool=fan) == 0  # only via /test
+    assert await svc.dispatch(ws, events, sessionmaker=get_sessionmaker(), pool=fan) == 2
+    assert {j[1] for j in fan.jobs} == {trash_only}  # the other workspace's webhook gets none of them
+    assert [j[2] for j in fan.jobs] == events
+
+    # Turned off between emit and dispatch: the queued fan-out sends nothing, and emit queues nothing.
+    async with get_sessionmaker()() as db:
+        (await db.get(Webhook, uuid.UUID(trash_only))).enabled = False
+        await db.commit()
+    late = FakePool()
+    later = [svc.make_event("paper.trashed", ws, uuid.uuid4())]
+    assert await svc.dispatch(ws, later, sessionmaker=get_sessionmaker(), pool=late) == 0
+    assert await svc.emit(ws, "paper.trashed", [uuid.uuid4()], pool=late) == 0
+    assert late.jobs == []
+
+
+async def test_test_event_never_retries_nor_touches_the_failure_counter(login):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hid, _ = await _hook_row(ws)
+    await _set_failures(hid, 3)
+    test_event = svc.make_event(svc.TEST_EVENT, ws, hid)
+    receivers = (Receiver(503), Receiver(429), Receiver(exc=httpx.ReadTimeout("slow")), Receiver(204))
+    for receiver in receivers:
+        _, r = await _deliver(hid, receiver, attempt=1, event=test_event)
+        assert not r.retry
+        assert (await _hook(hid)).consecutive_failures == 3  # neither counted nor reset
+    assert sorted(d.outcome for d in await _deliveries(hid)) == ["http_error", "http_error", "success", "timeout"]
+
+
+async def test_auto_disable_boundary_and_patch_keeps_the_reason(login, dns):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hid, _ = await _hook_row(ws)
+    await _set_failures(hid, svc.AUTO_DISABLE_AFTER - 2)
+    await _deliver(hid, Receiver(400))
+    hook = await _hook(hid)
+    assert hook.consecutive_failures == svc.AUTO_DISABLE_AFTER - 1 and hook.enabled  # one below: still on
+    await _deliver(hid, Receiver(400))
+    hook = await _hook(hid)
+    assert hook.consecutive_failures == svc.AUTO_DISABLE_AFTER
+    assert not hook.enabled and hook.disabled_reason == "failures"
+
+    # Editing other fields neither turns it back on nor forgets why it stopped.
+    base = f"{API}/workspaces/{ws}/webhooks/{hid}"
+    r = await c.patch(base, json={"description": "renamed", "events": ["paper.created"]})
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["enabled"], body["disabled_reason"], body["consecutive_failures"]) == (
+        False, "failures", svc.AUTO_DISABLE_AFTER
+    )
+    r = await c.patch(base, json={"enabled": True})
+    assert r.json()["enabled"] and r.json()["consecutive_failures"] == 0
+    # enabled=true on a webhook that is already on does not reset the counter.
+    await _set_failures(hid, 4)
+    r = await c.patch(base, json={"enabled": True})
+    assert r.json()["enabled"] and r.json()["consecutive_failures"] == 4
+
+
+async def test_secret_and_url_token_stay_out_of_logs_records_and_responses(login, dns, enqueued, caplog):
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    hook = await create_hook(c, ws)
+    hid, secret = hook["id"], hook["secret"]
+    caplog.set_level(logging.DEBUG)
+    receivers = [
+        Receiver(500),
+        Receiver(302, headers={"Location": HOOK_URL}),
+        Receiver(exc=httpx.ReadTimeout(f"timed out talking to {HOOK_URL}")),  # exception texts are not logged
+        Receiver(exc=httpx.ConnectError(f"cannot connect to {HOOK_URL}")),
+        Receiver(exc=BlockedDestination(f"blocked {HOOK_URL}")),
+        Receiver(204),
+    ]
+    for receiver in receivers:
+        await _deliver(hid, receiver, attempt=svc.MAX_ATTEMPTS, ws=ws)
+    assert "hooks.example.com" in caplog.text  # the outcome lines are there ...
+    assert secret not in caplog.text and "T0KEN" not in caplog.text  # ... without the secret or the URL's path
+
+    rows = await _deliveries(hid)
+    assert len(rows) == len(receivers)
+    for d in rows:
+        dumped = json.dumps({k: str(v) for k, v in vars(d).items() if not k.startswith("_")})
+        assert secret not in dumped and "T0KEN" not in dumped and d.host == "hooks.example.com"
+    base = f"{API}/workspaces/{ws}/webhooks"
+    for r in (
+        await c.get(base),
+        await c.get(f"{base}/{hid}/deliveries"),
+        await c.patch(f"{base}/{hid}", json={"description": "x"}),
+        await c.post(f"{base}/{hid}/test"),
+    ):
+        assert r.status_code < 300, r.text
+        assert secret not in r.text and "T0KEN" not in r.text and '"secret"' not in r.text
+
+
+async def test_cross_workspace_ids_are_404_and_leave_the_webhook_untouched(login, dns, enqueued):
+    """The owner of both workspaces still cannot reach a webhook through the other workspace's path."""
+    _, c = await login("owner@example.com")
+    ws = await personal_ws(c)
+    other = (await c.post(f"{API}/workspaces", json={"name": "Other"})).json()["id"]
+    hook = await create_hook(c, ws, description="kept")
+    hid = hook["id"]
+    before = await _hook(hid)
+    wrong = f"{API}/workspaces/{other}/webhooks/{hid}"
+    missing = f"{API}/workspaces/{ws}/webhooks/{uuid.uuid4()}"
+    for base in (wrong, missing):
+        assert (await c.patch(base, json={"enabled": False, "url": "https://other.example.com/x"})).status_code == 404
+        assert (await c.post(f"{base}/rotate-secret")).status_code == 404
+        assert (await c.post(f"{base}/test")).status_code == 404
+        assert (await c.get(f"{base}/deliveries")).status_code == 404
+        assert (await c.delete(base)).status_code == 404
+    assert (await c.get(f"{API}/workspaces/{uuid.uuid4()}/webhooks")).status_code == 404
+    assert (await c.get(f"{API}/workspaces/{other}/webhooks")).json() == []
+    after = await _hook(hid)
+    assert (after.secret, after.url, after.enabled, after.description) == (before.secret, before.url, True, "kept")
+    assert enqueued.jobs == []
+
+
+def test_worker_retry_budget_matches_the_service():
+    from app.workers import tasks
+    from app.workers.settings import WorkerSettings
+
+    funcs = {f.name: f for f in WorkerSettings.functions if hasattr(f, "max_tries")}
+    deliver = funcs["deliver_webhook"]
+    assert deliver.max_tries == svc.MAX_ATTEMPTS  # Arq's own limit never cuts the service's retries short
+    assert deliver.timeout_s == tasks.WEBHOOK_DELIVERY_TIMEOUT > svc.ATTEMPT_DEADLINE
+    assert funcs["dispatch_webhook_events"].max_tries == 1  # a re-run fan-out could not duplicate anyway (job ids)
+    assert sum(svc.retry_delay(a) for a in range(1, svc.MAX_ATTEMPTS)) == 850  # 10 + 40 + 160 + 640 seconds
+
+
+async def test_deliver_webhook_task_passes_the_try_number_and_stops_on_the_last(monkeypatch):
+    from arq import Retry
+
+    from app.workers import tasks
+
+    seen: list[int] = []
+
+    async def fake(webhook_id, event, *, attempt, sessionmaker):
+        seen.append(attempt)
+        return svc.DeliveryResult("http_error", retry=attempt < svc.MAX_ATTEMPTS, status_code=503)
+
+    monkeypatch.setattr(svc, "deliver", fake)
+    event = svc.make_event("paper.created", uuid.uuid4(), uuid.uuid4())
+    with pytest.raises(Retry) as exc:
+        await tasks.deliver_webhook({}, str(uuid.uuid4()), event)  # no job_try: the first attempt
+    assert exc.value.defer_score == svc.retry_delay(1) * 1000
+    assert await tasks.deliver_webhook({"job_try": svc.MAX_ATTEMPTS}, str(uuid.uuid4()), event) == "http_error"
+    assert seen == [1, svc.MAX_ATTEMPTS]
