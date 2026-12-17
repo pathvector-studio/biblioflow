@@ -380,3 +380,52 @@ async def test_list_ignores_stray_cross_workspace_row_and_hides_trash_from_viewe
     r = await reader.get(url(shared))
     assert r.status_code == 200 and r.json() == []
     assert await n_links() == 2
+
+
+async def _set_retraction(pid, status) -> None:
+    # Retraction checks call Crossref; set the stored result directly to stay off the network.
+    async with get_sessionmaker()() as db:
+        paper = await db.get(Paper, uuid.UUID(pid))
+        paper.retraction_status = status
+        await db.commit()
+
+
+def _warning(p) -> tuple:
+    return (p["retraction_status"], p["retraction_dismissed"])
+
+
+async def test_retraction_fields_of_related_papers_are_returned(login, resolver):
+    # The list and the PUT response carry the neighbour's retraction warning and whether it was dismissed,
+    # like /papers/light, instead of the schema defaults (null / false).
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    retracted = await add(c, "A retracted")
+    concern = await add(c, "B concern, dismissed")
+    corrected = await add(c, "C corrected")
+    clean = await add(c, "D checked, nothing found")
+    unchecked = await add(c, "E never checked")
+    for pid, status in ((retracted, "retracted"), (concern, "concern"), (corrected, "corrected"), (clean, "none")):
+        await _set_retraction(pid, status)
+    assert (await c.post(f"{API}/papers/{concern}/retraction-dismiss")).status_code == 200
+
+    expected = {
+        retracted: ("retracted", False), concern: ("concern", True), corrected: ("corrected", False),
+        clean: ("none", False), unchecked: (None, False),
+    }
+    for other, fields in expected.items():
+        r = await c.put(url(hub, other))
+        assert r.status_code == 200, r.text
+        assert _warning(r.json()) == fields
+    r = await c.get(url(hub))
+    assert r.status_code == 200, r.text
+    got = {p["id"]: _warning(p) for p in r.json()}
+    assert got == expected
+    # the related list agrees with the library list for the same papers
+    light = (await c.get(f"{API}/papers/light", params={"limit": 100})).json()
+    assert {p["id"]: _warning(p) for p in light if p["id"] in expected} == got
+
+    # restoring a dismissed warning shows in the list; a paper's own warning does not leak onto its neighbours
+    assert (await c.delete(f"{API}/papers/{concern}/retraction-dismiss")).status_code == 200
+    assert {p["id"]: _warning(p) for p in (await c.get(url(hub))).json()}[concern] == ("concern", False)
+    r = await c.get(url(retracted))
+    assert [(p["id"], *_warning(p)) for p in r.json()] == [(hub, None, False)]
