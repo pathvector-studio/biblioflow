@@ -296,6 +296,8 @@ async def lookup(
     resolver=Depends(get_resolver),
 ) -> LookupResult:
     await _rate_limit(principal, "papers_lookup", 30)
+    if "\x00" in query:  # no identifier or title holds NUL; refuse it rather than send it to CrossRef / arXiv / S2
+        raise HTTPException(status_code=422, detail="query must not contain NUL characters")
     try:
         return await resolver.resolve(query.strip())
     except ValueError as exc:
