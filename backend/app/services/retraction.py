@@ -60,7 +60,7 @@ def crossref_work_url(doi: str) -> str:
 def _clean_str(value: Any, *, max_len: int = MAX_FIELD_LEN) -> str | None:
     if not isinstance(value, str):
         return None
-    s = " ".join(value.split())
+    s = " ".join(value.replace("\x00", "").split())
     return s[:max_len] if s else None
 
 
