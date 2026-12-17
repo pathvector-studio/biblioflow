@@ -13,7 +13,7 @@
 ## キュー
 | ID | 内容 | 状態 | メモ |
 |---|---|---|---|
-| security-baseline | セキュリティの基盤（SECURITY.md、CodeQL、イメージの脆弱性検査、audit.yml の extension ジョブ、Actions の SHA 固定と zizmor、RELEASING のセキュリティの節、任意の更新通知） | done | #65・#66・#68・#69・#71 |
+| security-baseline | セキュリティの基盤（SECURITY.md、CodeQL、イメージの脆弱性検査、audit.yml の extension ジョブ、Actions の SHA 固定と zizmor、RELEASING のセキュリティの節、任意の更新通知） | done | #65・#66・#68・#69・#71（ヘルスチェック・更新通知の境界テストと `update-status` 500 修正は #233） |
 | community | コミュニティのファイル（CONTRIBUTING・CODE_OF_CONDUCT・issue / PR テンプレート）と README の刷新 | done | #72（Code of Conduct はユーザーの連絡先待ち） |
 | d-csl | トラック D: 引用スタイル（CSL）での参考文献の出力のみ | done | #74（参考文献・CSL の境界テスト強化は #212） |
 | translate | PDF の翻訳: 選んだ文章の翻訳のみ | done | #76（翻訳を含む AI 境界テスト強化・chat/explain の NUL 500 修正は #210） |
@@ -21,7 +21,7 @@
 | dep-pypdf7 | pypdf 6 → 7（Dependabot #61） | done | #128（pypdf 7.1.0） |
 | dep-bibtexparser2 | bibtexparser 1.x → 2（Dependabot #62） | done | #128（bibtexparser 2.1.0） |
 | dist-clients | v1 の基準 6（クライアントの配布）の準備: biblioflow-mcp を PyPI に出せる形にする（パッケージの中身・版・trusted publishing の手順）と、拡張のストア掲載の文面・スクリーンショット・権限の説明。公開そのものはしない | waiting | spec のドラフト（#133）とリポジトリ側の準備 R1〜R4・R7・R9（#134）、R8 の `web-ext lint` 記録（#163）、spec / `mcp/README.md` 同期（#164）、PyPI 公開前点検（#166；`zizmor` 再確認は #182、MCP `Config` 秘密マスク修正は #199 でマージ済み）、R10 スクリーンショット（#168）、Chrome 提出用 zip 検証記録（#173）、Firefox R11 事前確認手順書（#179）は済み。spec の承認（「承認時に決めること」）、#134 で足した `publish-mcp.yml` の承認、R5・R6・R8（`strict_min_version` の判断）・R11 の実機確認は保守者の判断・操作待ち。公開・新しいワークフロー・アカウントの作成は毎回ユーザーの承認 |
-| d-rest | トラック D の残り（重複・OA の PDF・注釈の書き出し・ゴミ箱・保存した検索・下線・撤回の警告・本（ISBN）・関連文献・モバイル・RSS・Web のスナップショット・学位論文と章・EPUB・手書き） | done | #135・#137〜#139・#141〜#147・#149・#151・#153・#154（ゴミ箱・重複統合の境界テスト強化は #189・#215、RSS/Atom フィード・保存した検索は #229、本・章・学位論文は #230〔`related.py` の `item_type` 既定値固定は未修正〕）。プラグインの仕組みは設計 spec（#156）と段階 0・段階 1（送信 webhook MVP、#169；配送境界テスト強化は #220）まで完了。段階 2 以降と Q4・Q5 は下の「ユーザー待ち」 |
+| d-rest | トラック D の残り（重複・OA の PDF・注釈の書き出し・ゴミ箱・保存した検索・下線・撤回の警告・本（ISBN）・関連文献・モバイル・RSS・Web のスナップショット・学位論文と章・EPUB・手書き） | done | #135・#137〜#139・#141〜#147・#149・#151・#153・#154（ゴミ箱・重複統合の境界テスト強化は #189・#215、RSS/Atom フィード・保存した検索は #229、本・章・学位論文は #230、関連文献の `item_type` 返却修正と境界テストは #232、撤回警告・OA PDF の境界テストと Crossref 通知内 NUL 除去は #234）。プラグインの仕組みは設計 spec（#156）と段階 0・段階 1（送信 webhook MVP、#169；配送境界テスト強化は #220）まで完了。段階 2 以降と Q4・Q5 は下の「ユーザー待ち」 |
 
 ## ユーザー待ち（ループの対象外）
 - CODE_OF_CONDUCT.md の連絡先（専用のアドレス）。届いたら小さな PR で足し（Contributor Covenant 2.1 を参照する短い文面と、そのアドレスで受ける「Reporting」の節）、CONTRIBUTING からリンクする
