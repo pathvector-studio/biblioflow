@@ -103,18 +103,21 @@ async def read_status(redis: Redis, *, enabled: bool) -> dict[str, Any]:
         return status
     try:
         info = json.loads(raw)
-        latest = parse_version(info["version"])
-        current = parse_version(__version__)
+        version = info["version"]
     except (ValueError, KeyError, TypeError):
         return status
+    # A value left by an older version or edited by hand must not turn this endpoint into a 500.
+    latest = parse_version(version) if isinstance(version, str) else None
     if latest is None:
         return status
+    current = parse_version(__version__)
     available = current is not None and latest > current
+    url, checked_at = info.get("url"), info.get("checked_at")
     status.update(
-        latest=info["version"],
+        latest=version,
         update_available=available,
         security=bool(info.get("security")) and available,
-        url=info.get("url"),
-        checked_at=info.get("checked_at"),
+        url=url if isinstance(url, str) and url.startswith(RELEASE_URL_PREFIX) else None,
+        checked_at=checked_at if isinstance(checked_at, str) else None,
     )
     return status
