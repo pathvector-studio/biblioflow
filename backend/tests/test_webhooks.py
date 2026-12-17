@@ -1316,7 +1316,8 @@ async def test_secret_and_url_token_stay_out_of_logs_records_and_responses(login
     ]
     for receiver in receivers:
         await _deliver(hid, receiver, attempt=svc.MAX_ATTEMPTS, ws=ws)
-    assert "hooks.example.com" in caplog.text  # the outcome lines are there ...
+    outcome_lines = [r for r in caplog.records if r.name == "biblioflow.webhooks" and r.args and r.args[0] == hid]
+    assert len(outcome_lines) == len(receivers)  # the outcome lines are there ...
     assert secret not in caplog.text and "T0KEN" not in caplog.text  # ... without the secret or the URL's path
 
     rows = await _deliveries(hid)
