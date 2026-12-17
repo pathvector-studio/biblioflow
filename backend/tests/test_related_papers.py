@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.v1 import related as related_api
 from app.db.session import get_sessionmaker
 from app.models import PaperRelation
-from app.models.paper import IdentifierType, Paper
+from app.models.paper import IdentifierType, ItemType, Paper
 from tests.helpers import join_workspace
 
 API = "/api/v1"
@@ -319,3 +319,64 @@ async def test_links_between_two_trashed_papers(login, resolver):
     assert await n_links() == 2
     assert (await c.post(f"{API}/papers/{p}/restore")).status_code == 200
     assert await related_ids(c, p) == [q, r]
+
+
+async def test_item_type_of_related_papers_is_returned(login, resolver):
+    # The list and the PUT response carry the neighbour's own item type, not the schema default "paper".
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    chapter = await add(c, "A chapter", item_type="chapter")
+    phd = await add(c, "B doctoral thesis", item_type="phdthesis")
+    masters = await add(c, "C masters thesis", item_type="mastersthesis")
+    article = await add(c, "D article")
+    book = uuid.uuid4()  # books come from an ISBN lookup; insert one directly to stay off the network
+    async with get_sessionmaker()() as db:
+        db.add(
+            Paper(
+                id=book, workspace_id=await _paper_ws(c, hub), identifier="BF-BOOKREL1",
+                identifier_type=IdentifierType.internal, title="E book", item_type=ItemType.book,
+            )
+        )
+        await db.commit()
+
+    expected = {
+        chapter: "chapter", phd: "phdthesis", masters: "mastersthesis", article: "paper", str(book): "book",
+    }
+    for other, kind in expected.items():
+        r = await c.put(url(hub, other))
+        assert r.status_code == 200, r.text
+        assert r.json()["item_type"] == kind
+    r = await c.get(url(hub))
+    assert r.status_code == 200, r.text
+    assert {p["id"]: p["item_type"] for p in r.json()} == expected
+    # from the other end, the hub is a plain paper
+    r = await c.get(url(chapter))
+    assert [(p["id"], p["item_type"]) for p in r.json()] == [(hub, "paper")]
+
+
+async def test_list_ignores_stray_cross_workspace_row_and_hides_trash_from_viewer(login, resolver, pat_client):
+    # The API never links across workspaces, but the list must not leak the other paper if such a row exists.
+    _, owner = await login("o@example.com")
+    _, viewer = await login("v@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
+    await join_workspace(owner, viewer, ws, "v@example.com", "viewer")
+    shared = await add(owner, "Shared paper", workspace_id=ws)
+    gone = await add(owner, "Going to the trash", workspace_id=ws)
+    private = await add(owner, "Private paper")
+    async with get_sessionmaker()() as db:
+        a, b = related_api._pair(uuid.UUID(shared), uuid.UUID(private))
+        db.add(PaperRelation(paper_a_id=a, paper_b_id=b))
+        await db.commit()
+    assert await related_ids(owner, shared) == []
+    assert await related_ids(owner, private) == []
+    assert await related_ids(viewer, shared) == []
+
+    assert (await owner.put(url(shared, gone))).status_code == 200
+    assert await related_ids(viewer, shared) == [gone]
+    assert (await owner.delete(f"{API}/papers/{gone}")).status_code == 204
+    assert await related_ids(viewer, shared) == []
+    assert (await viewer.get(url(gone))).status_code == 404
+    reader = await pat_client(owner, scopes=("read:papers",))
+    r = await reader.get(url(shared))
+    assert r.status_code == 200 and r.json() == []
+    assert await n_links() == 2
