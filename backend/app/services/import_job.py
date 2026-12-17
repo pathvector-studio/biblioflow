@@ -190,7 +190,10 @@ async def run_import_job(
         except Exception as exc:  # noqa: BLE001
             logger.exception("import job %s failed", job_id)
             await jdb.rollback()
-            await jdb.refresh(job)
+            current = await jdb.get(ImportJob, job_id, populate_existing=True)
+            if current is None:  # the job went with its workspace (ON DELETE CASCADE) while it ran
+                return "skipped"
+            job = current
             await _touch(
                 jdb, job, status="failed", error=f"Import failed ({type(exc).__name__})", finished_at=datetime.now(UTC)
             )
