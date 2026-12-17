@@ -102,8 +102,9 @@ def place_file(staged: StagedFile, relative: str, root: str | Path) -> PlacedFil
             except NotImplementedError:  # pragma: no cover - platform without follow_symlinks support
                 os.link(staged.path, target)
                 return PlacedFile(relative=cand, created=True)
-            # Target exists: never trust symlinks; reuse only identical regular files.
-            if target.is_symlink() or not target.is_file():
+            # Target exists: never trust symlinks; reuse only identical regular files. ``target`` is already
+            # resolved (a symlink at the slot points it at the link's destination), so look at the slot itself.
+            if (Path(root) / cand).is_symlink() or target.is_symlink() or not target.is_file():
                 continue
             if target.stat().st_size == staged.size and sha256_file(target) == staged.sha256:
                 return PlacedFile(relative=cand, created=False)

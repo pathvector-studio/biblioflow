@@ -400,6 +400,8 @@ async def upload_paper(
         identifier = identifier.strip() if isinstance(identifier, str) else ""
         if len(identifier) > 500:
             raise HTTPException(status_code=422, detail="identifier too long")
+        if "\x00" in identifier:  # a DOI keeps it (``10.1/a\x00b``) and PostgreSQL text cannot hold it (was a 500)
+            raise HTTPException(status_code=422, detail="identifier must not contain NUL characters")
         status_raw = form.get("status")
         try:
             status = PaperStatus(status_raw) if isinstance(status_raw, str) and status_raw else None
