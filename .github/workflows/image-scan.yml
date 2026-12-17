@@ -59,7 +59,7 @@ jobs:
         # missing (the build or scan broke before writing it), the upload fails here without changing the job result.
         if: always()
         continue-on-error: true # pull requests from forks cannot upload; the SARIF may be missing
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: ${{ runner.temp }}/sarif/${{ matrix.image }}.sarif
           category: image-${{ matrix.image }}
@@ -108,7 +108,7 @@ jobs:
             --only-fixed -o table -o "sarif=/out/$name.sarif"
       - name: Upload to code scanning
         continue-on-error: true # pull requests from forks cannot upload
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: ${{ runner.temp }}/sarif/${{ steps.scan.outputs.name }}.sarif
           category: image-${{ steps.scan.outputs.name }}
