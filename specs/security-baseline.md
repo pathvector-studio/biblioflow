@@ -67,3 +67,31 @@ v1 の基準 4（`RELEASING.md`）を満たすため。脆弱性の報告先と�
 - **gateway の `.grype.yaml` ignore 再確認（期限: 2026-12-22）**:
   - 対象: `gateway/Dockerfile` のベース `caddy:2.11.9-alpine` バイナリ組み込み Go モジュール（`golang.org/x/net`・`github.com/klauspost/compress`）に関する 3 エントリ。
   - 確認結果: 上流 `caddyserver/caddy` の最新リリース・タグは `v2.11.9`（2026-11-05 公開）のまま後継版は未公開。Docker Hub の `caddy:2.11.9-alpine`（linux/amd64）の最終 push も 2026-11-05 のままで、修正版は出ていない。`.grype.yaml` は変更せず維持し、2026-12-22 または Dependabot による新 `caddy` タグ提案時に再確認する。
+
+### 2026-12-17 第三者イメージ・gateway イメージの上流タグ確認（`main` = `c36d9b6`）
+code scanning の open high アラートと、`docker-compose.yml`・`gateway/Dockerfile`・`.github/workflows/ci.yml` に固定している各イメージの上流タグ（Docker Hub・GitHub Releases）を読み取り専用で確認した（イメージタグ自体や `.grype.yaml` の変更は未実施。タグ更新は Dependabot と保守者判断の範囲）。
+
+- **code scanning の open high / critical の状況（`gh api --paginate` で全件取得）**:
+  - **CodeQL** および **自前イメージ**（`image-backend`・`image-frontend`・`image-gateway`）: open high **0 件** / critical **0 件**（リリース条件は引き続き充足）。
+  - **他者イメージ（現行 pinned 系）**: open critical **0 件** / open high **41 件**（すべて Grype 検出）:
+    - `image-cloudflare-cloudflared`（`cloudflare/cloudflared:2026.12.0`）: **16 件**（Go stdlib `go1.27.4` 4 件 `GO-2026-7037`/`7038`/`7051`/`7052`、`golang.org/x/net v0.62.0` 1 件 `GO-2026-7051`、Debian 13 `libc6` 2 件、`libssl3t64` 9 件）
+    - `image-pgvector-pgvector`（`pgvector/pgvector:pg16`）: **10 件**（Debian 13 `passwd`/`login.defs` 2 件 `CVE-2026-150246`、`libc6`/`locales`/`libc-l10n`/`libc-bin` 8 件 `CVE-2026-84243`・`CVE-2026-136270`）
+    - `image-tailscale-tailscale`（`tailscale/tailscale:v1.106.5`）: **15 件**（`tailscale`・`tailscaled`・`containerboot` の 3 バイナリ共通で Go stdlib `go1.27.4` 4 件×3 = 12 件、`golang.org/x/net v0.62.0` 1 件×3 = 3 件）
+    - `image-valkey-valkey`（`valkey/valkey:9-alpine`）: **0 件**
+  - **旧カテゴリ（過去のタグ付き SARIF カテゴリ残存分）**: open critical **2 件** / open high **60 件**（`image-caddy-2.11.9-alpine` 23、`image-cloudflare-cloudflared-2026.10.7` 14、`image-tailscale-tailscale-v1.104.4` 2、`image-tailscale-tailscale-v1.106.4` 21）。注: ページングなし（既定 30 件）や途中ページまでの集計では件数が少なく見えるため、全件確認時は `--paginate` が必要。
+- **各イメージの上流タグ・high 解消見込み・互換性確認**:
+  - **`cloudflare/cloudflared`**（現在: `docker-compose.yml` で `2026.12.0`、Docker Hub push `2026-12-03`）:
+    - **上流の新タグ**: Docker Hub・GitHub Releases ともに **`2026.12.1`**（`2026-12-16` 公開・push）が入手可能。
+    - **high 解消の見込み**: `2026.12.1` の `go.mod` で `golang.org/x/net` が `v0.64.0` へ上がっており `GO-2026-7051`（`x/net` 側 1 件）は解消見込み。一方 `Dockerfile` のビルダーは引き続き `golang:1.27.4` のため、Go stdlib 由来の 4 件（修正は `go1.27.5`）は残る見込み。実行ベース `gcr.io/distroless/base-debian13:nonroot` の digest は更新されている（`sha256:7088bf1c...` → `sha256:90ec1ffe...`）ため `libc6`（2 件）・`libssl3t64`（9 件）の一部または全部が解消する可能性があるが、ローカルに `grype` がなく実スキャンは未実施のため確定は未確認（Dependabot の更新 PR 上の `image-scan.yml` で確認する）。
+    - **互換性上の注意**: 同一月内のパッチ更新で `ENTRYPOINT`・`USER`（`65532:65532`）・`NO_AUTOUPDATE=true` の構成に変化はなく、破壊的変更は見当たらない。
+  - **`pgvector/pgvector`**（現在: `docker-compose.yml`・`.github/workflows/ci.yml` で `pg16`、Docker Hub push `2026-12-08`）:
+    - **上流の新タグ**: `pg16` は浮動タグで、最新の `1.0.0-pg16` / `pg16-trixie`（`2026-12-08` push、digest `sha256:e6d8e5e3...`）と同一であり、`pg16` 系列にこれより新しいビルドは未公開（`pg16-bookworm` も同日 `2026-12-08` push、alpine 系タグは上流提供なし）。新しいメジャー系列タグとして `pg17`・`pg18`・`pg19`（いずれも `2026-12-08` push）が存在する。
+    - **high 解消の見込み**: 現行 10 件はすべて Debian 13（trixie）OS パッケージ由来であり、`pg17`〜`pg19` も同日ビルドの trixie ベースのため PG メジャー上げだけでは解消しない見込み（`pg16-bookworm` での実測はローカル `grype` 未導入のため未確認）。解消には上流の Debian ベース更新を伴う `pg16` 再ビルド待ちが必要。
+    - **互換性上の注意**: `pg17` 以上への変更は **PostgreSQL のメジャーバージョン更新**となり既存 `pgdata` ボリュームとバイナリ互換性がない（`pg_dump`/`pg_restore` または `pg_upgrade` の移行手順と CI の同時変更が必要）。`pg16-bookworm` への切り替えも glibc / collation 差によるインデックス再構築リスクがあるため推奨しない。
+  - **`tailscale/tailscale`**（現在: `docker-compose.yml` で `v1.106.5`、Docker Hub push `2026-12-11`）:
+    - **上流の新タグ**: Docker Hub で入手可能な最新安定版は **`v1.106.6`**（`2026-12-15` push）。GitHub Releases では **`v1.106.7`**（`2026-12-16` 公開）が出ているが、2026-12-17 時点で Docker Hub の `v1.106.7` タグは 404（未公開。`unstable-v1.107.*` 系は不安定版のため対象外）。
+    - **high 解消の見込み**: `v1.106.6`・`v1.106.7` ともに `go.mod` は `go 1.27.4`・`golang.org/x/net v0.62.0`、`go.toolchain.rev` も `v1.106.5` と同一（`ee691292343f9e120054d09de48b27f42af2af6c`）のため、現行 high 15 件は **いずれも解消しない見込み**（ローカル `grype` による実スキャンは未実施。Go `1.27.5+`・`x/net v0.64.0+` 採用の上流版待ち）。
+    - **互換性上の注意**: `v1.106.5` → `v1.106.6` は同一マイナー内のパッチ更新で互換性リスクは低いが、high 解消目的で先行更新する効果は乏しい。
+  - **`caddy`（gateway の `.grype.yaml` ignore 再確認、期限: `2026-12-22`）**（現在: `gateway/Dockerfile` で `caddy:2.11.9-alpine`）:
+    - **上流の新タグ**: 2026-12-17 時点で `caddyserver/caddy` の最新リリースは引き続き `v2.11.9`（`2026-11-05` 公開）。Docker Hub の `caddy:2.11.9-alpine`（`linux/amd64`）最終 push も `2026-11-05` のままで、`2.11.10` / `2.12` 等の後継タグは未公開（直近 `2026-12-13` 更新は `builder-alpine` 系・Windows 系のみで、実行用 `2.11.9-alpine` の再ビルドはない）。
+    - **対応**: `.grype.yaml` の gateway 向け期限付き ignore（`golang.org/x/net`・`github.com/klauspost/compress`・Go `stdlib` の計 8 エントリ、再確認期限 `2026-12-22`）は変更せず維持し、期限 `2026-12-22` または Dependabot による新 `caddy` タグ提案時に再確認する。
