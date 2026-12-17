@@ -84,6 +84,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - MCP `read_pages` no longer fails for the whole page range when a passage's stored position has a null or non-numeric coordinate (that passage is shown without its position). Added MCP boundary tests for limit clamping, page ranges, malformed and normalized ids, error responses, redirects, and keeping the token and Access secret out of messages, logs and stderr.
 - A NUL character no longer causes a server error (500) in the remaining places: the `q` filter of the paper list, export and bibliography now treats it as a space, and adding a paper without a PDF (title, venue, identifier, authors), adding a book by hand (ISBN, title, publisher, authors), editing a paper's authors, and saving a search or an automatic export filter now answer 422.
 - A NUL character in an annotation (highlighted text, comment, or anywhere in its stored position), a personal access token name, the display name when registering, or a webhook description now gets 422 instead of a server error (500).
+- Metadata lookup (`GET /api/v1/papers/lookup`): a query containing a NUL character now gets 422 instead of being forwarded to CrossRef / arXiv / Semantic Scholar.
 
 ### Security
 - Removed an overlapping Unicode range in the CSL CJK name regex (CodeQL `py/overly-large-range`) and stabilized third-party image scan SARIF categories without image tags so tag updates replace previous code scanning analyses instead of leaving stale alerts.
