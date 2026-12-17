@@ -181,3 +181,75 @@ async def test_nul_in_webhook_fields_is_rejected(login, monkeypatch):
         assert r.status_code == 422, (body, r.status_code, r.text)
     [hook] = (await c.get(url)).json()
     assert hook["description"] == "keep"
+
+
+def _recording_resolver(calls: list):
+    """The real resolver over a mock transport that records every upstream request (no network)."""
+    import httpx
+
+    from app.services.metadata.arxiv import ArxivClient
+    from app.services.metadata.crossref import CrossrefClient
+    from app.services.metadata.resolver import DefaultResolver
+    from app.services.metadata.semantic_scholar import SemanticScholarClient
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req)
+        if req.url.host == "export.arxiv.org":
+            return httpx.Response(200, content=b'<feed xmlns="http://www.w3.org/2005/Atom"></feed>')
+        if req.url.host == "api.crossref.org" and req.url.path == "/works":
+            return httpx.Response(200, json={"message": {"items": []}})
+        return httpx.Response(404)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return DefaultResolver(ArxivClient(http), CrossrefClient(http), SemanticScholarClient(http), None)
+
+
+async def test_nul_in_the_lookup_query_is_rejected_before_any_upstream_request(login):
+    from app.main import app
+    from app.services.metadata import get_resolver
+
+    calls: list = []
+    app.dependency_overrides[get_resolver] = lambda: _recording_resolver(calls)
+    try:
+        _, c = await login("a@example.com")
+        for query in (
+            f"10.1145/36{NUL}51890",  # a DOI: would go into the CrossRef URL path as %00
+            f"doi:10.1145/3651890{NUL}",
+            f"Scalable BGP{NUL}routing in Clos fabrics",  # a title: would go to CrossRef and Semantic Scholar
+            f"2405.12345{NUL}",
+            f"https://doi.org/10.1145/{NUL}3651890",
+            NUL,
+        ):
+            r = await c.get(f"{API}/papers/lookup", params={"query": query})
+            assert r.status_code == 422, (query, r.status_code, r.text)
+        assert calls == []
+
+        # other control characters are passed on percent-encoded, as before: never a server error
+        for query in ("10.1145/36\x0151890", "Scalable\x1fBGP\x7frouting"):
+            r = await c.get(f"{API}/papers/lookup", params={"query": query})
+            assert r.status_code == 200, (query, r.status_code, r.text)
+            assert r.json()["results"] == []
+        # a normal query still reaches the upstream
+        r = await c.get(f"{API}/papers/lookup", params={"query": "10.1145/3651890"})
+        assert r.status_code == 200 and r.json()["kind"] == "doi"
+        assert calls and all("%00" not in str(req.url) for req in calls)
+    finally:
+        app.dependency_overrides.pop(get_resolver, None)
+
+
+async def test_control_characters_in_list_and_search_filters_are_not_server_errors(login, resolver, monkeypatch):
+    from app.api.v1 import bibliography, export
+
+    monkeypatch.setattr(export, "EXPORT_RATE_LIMIT", 1000)  # many requests from one user below
+    monkeypatch.setattr(bibliography, "BIBLIOGRAPHY_RATE_LIMIT", 1000)
+    _, c = await login("a@example.com")
+    pid = await add(c, "Clos Fabrics at Scale", tags=["net"])
+    for ch in ("\x01", "\x08", "\x1b", "\x1f", "\x7f", " ", "﻿"):
+        for params in ({"q": f"Clos{ch}"}, {"tag": f"net{ch}"}, {"q": ch}):
+            for url in (f"{API}/papers/light", f"{API}/export", f"{API}/bibliography"):
+                r = await c.get(url, params=params)
+                assert r.status_code == 200, (url, params, r.status_code, r.text)
+        r = await c.get(f"{API}/search", params={"q": f"Clos{ch}Fabrics", "mode": "keyword"})
+        assert r.status_code == 200, (ch, r.status_code, r.text)
+    r = await c.get(f"{API}/papers/light", params={"q": "Clos Fabrics"})
+    assert [p["id"] for p in r.json()] == [pid]
