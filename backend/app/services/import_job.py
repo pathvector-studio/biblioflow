@@ -133,6 +133,9 @@ async def _attach_pdf(
             if not rel.lower().endswith(".pdf"):
                 continue  # a snapshot or another kind of attachment: not a PDF to store
             try:
+                workspace = await db.get(Workspace, workspace_id)
+                if workspace is None:
+                    return "skipped", None
                 staged = await receive_stream(_file_chunks(path), library_root, max_bytes)
                 await ingest_pdf(
                     db, staged=staged, workspace=workspace, user_id=user_id, resolver=resolver,
