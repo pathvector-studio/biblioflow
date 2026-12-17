@@ -380,3 +380,94 @@ async def test_list_ignores_stray_cross_workspace_row_and_hides_trash_from_viewe
     r = await reader.get(url(shared))
     assert r.status_code == 200 and r.json() == []
     assert await n_links() == 2
+
+
+async def _set_retraction(pid, status) -> None:
+    # Retraction checks call Crossref; set the stored result directly to stay off the network.
+    async with get_sessionmaker()() as db:
+        paper = await db.get(Paper, uuid.UUID(pid))
+        paper.retraction_status = status
+        await db.commit()
+
+
+def _warning(p) -> tuple:
+    return (p["retraction_status"], p["retraction_dismissed"])
+
+
+async def test_retraction_fields_of_related_papers_are_returned(login, resolver):
+    # The list and the PUT response carry the neighbour's retraction warning and whether it was dismissed,
+    # like /papers/light, instead of the schema defaults (null / false).
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    retracted = await add(c, "A retracted")
+    concern = await add(c, "B concern, dismissed")
+    corrected = await add(c, "C corrected")
+    clean = await add(c, "D checked, nothing found")
+    unchecked = await add(c, "E never checked")
+    for pid, status in ((retracted, "retracted"), (concern, "concern"), (corrected, "corrected"), (clean, "none")):
+        await _set_retraction(pid, status)
+    assert (await c.post(f"{API}/papers/{concern}/retraction-dismiss")).status_code == 200
+
+    expected = {
+        retracted: ("retracted", False), concern: ("concern", True), corrected: ("corrected", False),
+        clean: ("none", False), unchecked: (None, False),
+    }
+    for other, fields in expected.items():
+        r = await c.put(url(hub, other))
+        assert r.status_code == 200, r.text
+        assert _warning(r.json()) == fields
+    r = await c.get(url(hub))
+    assert r.status_code == 200, r.text
+    got = {p["id"]: _warning(p) for p in r.json()}
+    assert got == expected
+    # the related list agrees with the library list for the same papers
+    light = (await c.get(f"{API}/papers/light", params={"limit": 100})).json()
+    assert {p["id"]: _warning(p) for p in light if p["id"] in expected} == got
+
+    # restoring a dismissed warning shows in the list; a paper's own warning does not leak onto its neighbours
+    assert (await c.delete(f"{API}/papers/{concern}/retraction-dismiss")).status_code == 200
+    assert {p["id"]: _warning(p) for p in (await c.get(url(hub))).json()}[concern] == ("concern", False)
+    r = await c.get(url(retracted))
+    assert [(p["id"], *_warning(p)) for p in r.json()] == [(hub, None, False)]
+
+
+async def test_related_entry_matches_library_entry_and_keeps_its_link_time(login, resolver):
+    # Every PaperLight field of a related paper is the paper's own value (the same as /papers/light), so a column
+    # left out of the related query cannot fall back to a schema default unnoticed.
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    other = await add(
+        c, "Detailed neighbour", authors=[{"family": "Sato", "given": "Yumi"}, {"family": "Lee"}], year=2021,
+        venue="Some Venue", tags=["beta", "alpha"], item_type="chapter",
+    )
+    assert (await c.patch(f"{API}/papers/{other}", json={"status": "reading"})).status_code == 200
+    await _set_retraction(other, "corrected")
+
+    r = await c.put(url(hub, other))
+    assert r.status_code == 200, r.text
+    first = r.json()
+    light = {p["id"]: p for p in (await c.get(f"{API}/papers/light", params={"limit": 100})).json()}[other]
+    assert set(first) == set(light) | {"related_at"}
+    assert {k: v for k, v in first.items() if k != "related_at"} == light
+    assert light["status"] == "reading" and light["year"] == 2021 and light["has_pdf"] is False
+    assert [a["family"] for a in light["authors"]] == ["Sato", "Lee"]
+    assert sorted(light["tags"]) == ["alpha", "beta"]
+    assert _warning(light) == ("corrected", False) and light["item_type"] == "chapter"
+
+    # an idempotent PUT and the list keep the original link time
+    again = await c.put(url(other, hub))
+    assert again.status_code == 200
+    listed = (await c.get(url(other))).json()
+    assert [p["id"] for p in listed] == [hub]
+    assert (await c.get(url(hub))).json()[0]["related_at"] == first["related_at"]
+    assert again.json()["related_at"] == listed[0]["related_at"] == first["related_at"]
+
+
+async def test_titles_equal_but_for_case_are_ordered_by_id(login, resolver):
+    _, c = await login("a@example.com")
+    hub = await add(c, "Hub paper")
+    twins = [await add(c, title) for title in ("same TITLE", "Same title", "same title")]
+    first = await add(c, "Aaa first")
+    for pid in [*twins, first]:
+        assert (await c.put(url(hub, pid))).status_code == 200
+    assert await related_ids(c, hub) == [first, *sorted(twins, key=uuid.UUID)]
