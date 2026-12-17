@@ -15,7 +15,7 @@
 |---|---|---|---|
 | security-baseline | セキュリティの基盤（SECURITY.md、CodeQL、イメージの脆弱性検査、audit.yml の extension ジョブ、Actions の SHA 固定と zizmor、RELEASING のセキュリティの節、任意の更新通知） | done | #65・#66・#68・#69・#71 |
 | community | コミュニティのファイル（CONTRIBUTING・CODE_OF_CONDUCT・issue / PR テンプレート）と README の刷新 | done | #72（Code of Conduct はユーザーの連絡先待ち） |
-| d-csl | トラック D: 引用スタイル（CSL）での参考文献の出力のみ | done | #74 |
+| d-csl | トラック D: 引用スタイル（CSL）での参考文献の出力のみ | done | #74（参考文献・CSL の境界テスト強化は #212） |
 | translate | PDF の翻訳: 選んだ文章の翻訳のみ | done | #76（翻訳を含む AI 境界テスト強化・chat/explain の NUL 500 修正は #210） |
 | v1-compat | v1 の基準 3（互換性の約束）: リリースごとに OpenAPI（`openapi.json`）を Release に添えて公開し、API の破壊的変更を検出する（前のタグとの差分）。CI で前のリリースタグを入れてから今の版にアップグレードし、`restore.sh --check` まで通す | done | #131（R1〜R4）・#136（R5〜R7）。`specs/v1-compat.md` |
 | dep-pypdf7 | pypdf 6 → 7（Dependabot #61） | done | #128（pypdf 7.1.0） |
