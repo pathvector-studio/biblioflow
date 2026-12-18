@@ -2,7 +2,7 @@
 
 Covers non-overlapping edges beyond test_feed_service.py, test_feed_api.py, and
 test_feed_saved_search_boundaries.py:
-- Service: object authors, given-only/blank authors, control-only author bug (xfail),
+- Service: object authors, given-only/blank authors, control-only author names dropped,
   control-only tags, summary part combinations, cross-item/timezone updated max,
   base_url normalization, self_url escaping, and XML declaration/supplementary Unicode.
 - API: system-admin non-member and pending-invitation 404s, editor->viewer demotion,
@@ -96,12 +96,6 @@ def test_format_authors_none_empty_objects_and_given_only():
     ) == ("Donald Knuth", "Plato", "Aristotle", "Euclid")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug in app/services/feed.py: format_authors strips before sanitize_xml_text and never drops names "
-    "that become empty after control-character stripping, so control-only authors produce '' and Atom emits "
-    "an empty <author><name /> element (unlike tags and _summary_text).",
-)
 def test_format_authors_drops_control_only_names_and_trims_after_sanitization():
     # Control-only author should be dropped completely, and a control-only given name must not leave a leading space.
     assert format_authors([{"family": "\x01\x1f", "given": ""}, {"family": "Doe", "given": "\x01"}]) == ("Doe",)
