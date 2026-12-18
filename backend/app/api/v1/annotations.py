@@ -201,8 +201,11 @@ async def patch_annotation(
         if field in ("color", "position") and value is None:
             continue  # non-nullable columns
         setattr(ann, field, value)
-    await db.commit()
+    # Refresh (server-side updated_at) while the row is still locked: refreshing after commit failed with 500
+    # when a DELETE waiting on the lock removed the row in between.
+    await db.flush()
     await db.refresh(ann)
+    await db.commit()
     return _out(ann, name)
 
 

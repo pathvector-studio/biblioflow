@@ -109,6 +109,38 @@ async def test_patch_and_delete_racing_never_500(login, resolver):
     assert (await c.get(url)).json() == []
 
 
+async def test_patch_answers_even_if_the_row_is_deleted_right_after_its_commit(login, resolver, monkeypatch):
+    """Deterministic version of the window CI hit: a DELETE waiting on the row lock lands between the PATCH's
+    commit and its response. PATCH used to refresh after commit and fail with 500."""
+    from sqlalchemy import delete
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.db.session import get_sessionmaker
+    from app.models.annotation import Annotation
+
+    _, c = await login("race-window@example.com")
+    pid = await add_paper(c)
+    ann = await create(c, pid, comment="before")
+    armed = {"on": False}
+    original_commit = AsyncSession.commit
+
+    async def commit_then_delete(self):
+        await original_commit(self)
+        if armed["on"]:
+            armed["on"] = False
+            async with get_sessionmaker()() as other:
+                await other.execute(delete(Annotation).where(Annotation.id == ann["id"]))
+                await other.commit()
+
+    monkeypatch.setattr(AsyncSession, "commit", commit_then_delete)
+    armed["on"] = True
+    r = await c.patch(f"{API}/annotations/{ann['id']}", json={"comment": "after"})
+    assert r.status_code == 200, r.text
+    assert r.json()["comment"] == "after" and r.json()["updated_at"] >= ann["updated_at"]
+    assert armed["on"] is False  # the delete did run
+    assert (await c.get(f"{API}/papers/{pid}/annotations")).json() == []
+
+
 # ---------------------------------------------------------------- mass assignment
 async def test_client_supplied_ids_and_immutable_fields_are_ignored(login, resolver):
     ua, a = await login("mass-a@example.com")
