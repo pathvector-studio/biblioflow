@@ -11,6 +11,7 @@ from app.models.annotation import AnnotationKind
 from app.schemas.paper import reject_nul
 
 MAX_POSITION_BYTES = 64 * 1024
+MAX_POSITION_DEPTH = 32  # nested objects/arrays, counting position itself as 1
 MAX_PAGE_NUMBER = 2**31 - 1  # annotations.page_number is INTEGER; larger values failed in the database (500)
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 
@@ -127,7 +128,22 @@ def _reject_nul_in_json(v: Any) -> None:
             stack.extend(item)
 
 
+def _check_position_depth(v: dict[str, Any]) -> None:
+    """Reject deeply nested ``position`` (422). Without this, ~255 levels were stored and then every response
+    listing the annotation failed (pydantic's serialization depth limit, 500), and far deeper input hit
+    ``RecursionError`` in ``json.dumps``. Real positions are at most ~3 levels deep."""
+    stack: list[tuple[Any, int]] = [(v, 1)]
+    while stack:  # iterative, and runs before json.dumps
+        item, depth = stack.pop()
+        if isinstance(item, (dict, list)):
+            if depth > MAX_POSITION_DEPTH:
+                raise ValueError(f"position must be nested at most {MAX_POSITION_DEPTH} levels deep")
+            children = item.values() if isinstance(item, dict) else item
+            stack.extend((child, depth + 1) for child in children)
+
+
 def _check_position(v: dict[str, Any]) -> dict[str, Any]:
+    _check_position_depth(v)
     if len(json.dumps(v, separators=(",", ":")).encode("utf-8")) > MAX_POSITION_BYTES:
         raise ValueError("position must be at most 64KB")
     _reject_nul_in_json(v)  # after the size check, so the walk is bounded by 64KB
