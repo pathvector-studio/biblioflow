@@ -198,7 +198,7 @@ def filter_conditions(
             exists().where(
                 paper_tags.c.paper_id == Paper.id,
                 paper_tags.c.tag_id == Tag.id,
-                func.lower(Tag.name) == wanted.lower(),
+                func.lower(Tag.name) == func.lower(wanted),  # fold both in PostgreSQL (Python differs for some letters)
             )
         )
     if collection_id is not None:
