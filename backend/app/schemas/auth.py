@@ -19,6 +19,12 @@ class RegisterRequest(BaseModel):
 
     _no_nul = field_validator("display_name")(reject_nul)
 
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def _strip_name(cls, v: object) -> object:
+        # Strip before the length check so a blank name is a 422, not a whitespace-only display name.
+        return v.strip() if isinstance(v, str) else v
+
     @field_validator("password")
     @classmethod
     def _pw(cls, v: str) -> str:
