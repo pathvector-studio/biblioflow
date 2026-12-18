@@ -118,3 +118,93 @@ def test_missing_command_fails(tmp_path: Path) -> None:
     path = _env_file(tmp_path, "BF_WITH_ENV_TEST=x\n")
     res = _run([str(path), "--", str(tmp_path / "no-such-command")])
     assert res.returncode != 0
+
+
+@pytest.mark.parametrize("mode", [0o000, 0o444, 0o404, 0o602])
+def test_rejects_additional_unsafe_or_unreadable_modes(tmp_path: Path, mode: int) -> None:
+    path = _env_file(tmp_path, f"BF_WITH_ENV_TEST={SENTINEL}\n", mode)
+    try:
+        res = _run([str(path), "--", *PRINT_VAR])
+        assert res.returncode == 1
+        assert "has mode" in res.stderr
+        assert SENTINEL not in res.stdout + res.stderr
+    finally:
+        path.chmod(0o600)
+
+
+def test_symlink_env_file_is_rejected_for_permissions(tmp_path: Path) -> None:
+    target = _env_file(tmp_path, f"BF_WITH_ENV_TEST={SENTINEL}\n", 0o600)
+    link = tmp_path / "link.env"
+    link.symlink_to(target)
+    res = _run([str(link), "--", *PRINT_VAR])
+    assert res.returncode == 1
+    assert "has mode" in res.stderr
+    assert SENTINEL not in res.stdout + res.stderr
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "BF_WITH_ENV_TEST=op://vault/item/field\n",
+        'BF_WITH_ENV_TEST="op://vault/item/field"\n',
+        "BF_WITH_ENV_TEST='op://vault/item/field'\n",
+    ],
+)
+def test_op_reference_delegates_to_op_run_with_exact_args_and_exit_code(tmp_path: Path, line: str) -> None:
+    path = _env_file(tmp_path, line, 0o600)
+    env = _env_without_op(tmp_path)
+    fake_op = tmp_path / "bin" / "op"
+    fake_op.write_text(
+        """#!/usr/bin/env bash
+printf '%s\\n' "$@"
+exit 19
+"""
+    )
+    fake_op.chmod(0o755)
+
+    res = _run([str(path), "--", "my-cmd", "arg with spaces", "--flag"], env=env)
+    assert res.returncode == 19
+    assert res.stdout.splitlines() == ["run", f"--env-file={path}", "--", "my-cmd", "arg with spaces", "--flag"]
+    assert res.stderr == ""
+
+
+def test_op_substring_not_at_value_start_runs_as_plain(tmp_path: Path) -> None:
+    value = "https://example.invalid/op://not-a-ref"
+    path = _env_file(tmp_path, f"BF_WITH_ENV_TEST={value}\n", 0o600)
+    env = _env_without_op(tmp_path) | {"PATH": f"{tmp_path / 'bin'}:{Path(sys.executable).parent}"}
+    res = _run([str(path), "--", *PRINT_VAR], env=env)
+    assert res.returncode == 0, res.stderr
+    assert res.stdout == f"{value}\n"
+
+
+def test_empty_env_file_runs_command_cleanly(tmp_path: Path) -> None:
+    path = _env_file(tmp_path, "", 0o600)
+    env = {k: v for k, v in os.environ.items() if k != "BF_WITH_ENV_TEST"}
+    res = _run([str(path), "--", *PRINT_VAR], env=env)
+    assert res.returncode == 0, res.stderr
+    assert res.stdout == "<unset>\n"
+    assert res.stderr == ""
+
+
+def test_syntax_error_in_env_file_aborts_before_running_command(tmp_path: Path) -> None:
+    path = _env_file(tmp_path, 'BF_WITH_ENV_TEST="unterminated\n', 0o600)
+    marker = tmp_path / "should-not-run"
+    res = _run([str(path), "--", "touch", str(marker)])
+    assert res.returncode != 0
+    assert not marker.exists()
+
+
+def test_env_file_in_path_with_spaces_and_overrides_parent_env(tmp_path: Path) -> None:
+    spaced = tmp_path / "dir with spaces"
+    spaced.mkdir()
+    path = spaced / "my vars.env"
+    expected = "val-" + "with spaces"
+    path.write_text(f'BF_WITH_ENV_TEST="{expected}"\n')
+    path.chmod(0o600)
+
+    env = os.environ.copy()
+    env["BF_WITH_ENV_TEST"] = "parent-value"
+    res = _run([str(path), "--", *PRINT_VAR], env=env)
+    assert res.returncode == 0, res.stderr
+    assert res.stdout == f"{expected}\n"
+    assert res.stderr == ""

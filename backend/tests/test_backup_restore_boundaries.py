@@ -38,6 +38,7 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
   cmd="${@: -1}"
   case "$cmd" in
     *pg_dump*)
+      [ "${BF_FAKE_DUMP_PARTIAL_FAIL:-0}" = 1 ] && { printf 'PGDMP-partial\n'; exit 1; }
       [ "${BF_FAKE_DUMP_EMPTY:-0}" = 1 ] || printf 'PGDMP-fake-dump\n'
       ;;
     *pg_restore*)
@@ -47,7 +48,11 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
     *dropdb*|*createdb*)
       ;;
     *"select distinct relative_file_path"*)
-      printf '2026/sample.pdf\n'
+      if [ "${BF_FAKE_PDF_PATHS+set}" = set ]; then
+        printf '%b' "$BF_FAKE_PDF_PATHS"
+      else
+        printf '2026/sample.pdf\n'
+      fi
       ;;
     *psql*)
       [ "${BF_FAKE_PSQL_FAIL:-0}" = 1 ] && exit 1
@@ -475,3 +480,286 @@ def test_restore_yes_replaces_library_but_keeps_incoming(tmp_path: Path) -> None
     pre = backup_dir / f"{STAMP}-01"
     assert (pre / "library" / "2026" / "newer.pdf").is_file()
     assert _tree(snap / "library") == snap_tree
+
+
+# --- additional boundaries: missing rsync, retention/date/octal edges, spaces, traps -----------
+
+
+def _env_without_rsync(tmp_path: Path, env: dict[str, str]) -> dict[str, str]:
+    """PATH containing our fake docker/date and core tools, but no rsync."""
+    no_rsync_bin = tmp_path / "no-rsync-bin"
+    no_rsync_bin.mkdir(exist_ok=True)
+    for name in ("docker", "date"):
+        (no_rsync_bin / name).symlink_to(tmp_path / "bin" / name)
+    for tool in ("bash", "sh", "grep", "mkdir", "rm", "mv", "cat", "tr", "sed", "awk", "find", "wc", "sort", "tail", "head", "du", "cut", "mktemp", "sleep"):
+        for d in ("/usr/bin", "/bin"):
+            src = Path(d) / tool
+            if src.exists() and not (no_rsync_bin / tool).exists():
+                (no_rsync_bin / tool).symlink_to(src)
+    out = env.copy()
+    out["PATH"] = str(no_rsync_bin)
+    return out
+
+
+def test_backup_and_restore_fail_cleanly_when_rsync_is_missing(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    no_rsync = _env_without_rsync(tmp_path, env)
+
+    res_backup = _backup(repo, no_rsync)
+    assert res_backup.returncode == 1
+    assert "rsync is required" in res_backup.stderr
+    assert _docker_calls(no_rsync) == []
+
+    res_restore = _restore(repo, no_rsync, "--check", str(snap))
+    assert res_restore.returncode == 1
+    assert "rsync is required" in res_restore.stderr
+    assert _docker_calls(no_rsync) == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="bug in scripts/backup.sh line 31: case pattern ''|*[!0-9]*|0 only rejects literal '0', "
+    "so multi-zero values like BACKUP_KEEP='00' pass validation and awk evaluates keep=0, pruning every "
+    "snapshot including the one just created.",
+)
+@pytest.mark.parametrize("keep", ["00", "000"])
+def test_backup_rejects_multi_zero_backup_keep(tmp_path: Path, keep: str) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    env["BACKUP_KEEP"] = keep
+    res = _backup(repo, env)
+    assert res.returncode == 1
+    assert "BACKUP_KEEP must be a positive integer" in res.stderr
+    assert not backup_dir.exists()
+
+
+def test_backup_partial_pg_dump_failure_leaves_no_partial_snapshot(tmp_path: Path) -> None:
+    # Even when pg_dump writes bytes before exiting non-zero, pipefail + EXIT trap must clean up.
+    repo, backup_dir, env = _sandbox(tmp_path)
+    env["BF_FAKE_DUMP_PARTIAL_FAIL"] = "1"
+    res = _backup(repo, env)
+    assert res.returncode != 0
+    assert backup_dir.is_dir()
+    assert list(backup_dir.iterdir()) == []
+
+
+def test_backup_default_retention_boundary_at_14_and_15_snapshots(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    backup_dir.mkdir()
+    # 13 existing snapshots across a year boundary + 1 new = 14 (default BACKUP_KEEP): none pruned.
+    existing = [f"202512{day:02d}T030000Z" for day in range(19, 32)]
+    assert len(existing) == 13
+    for name in existing:
+        (backup_dir / name).mkdir()
+
+    res = _backup(repo, env)
+    assert res.returncode == 0, res.stderr
+    assert "removed old snapshot" not in res.stdout
+    assert sorted(p.name for p in backup_dir.iterdir()) == [*existing, STAMP]
+
+    # One more backup -> 15 total -> oldest (20251219T030000Z) is pruned, 14 remain.
+    res2 = _backup(repo, env)
+    assert res2.returncode == 0, res2.stderr
+    assert f"removed old snapshot {backup_dir}/20251219T030000Z" in res2.stdout
+    assert sorted(p.name for p in backup_dir.iterdir()) == [*existing[1:], STAMP, f"{STAMP}-01"]
+
+
+def test_backup_same_second_suffix_past_08_and_09_avoids_octal_error(tmp_path: Path) -> None:
+    # Regression guard for 10#$n arithmetic: -08 and -09 must not fail bash octal parsing.
+    repo, backup_dir, env = _sandbox(tmp_path)
+    backup_dir.mkdir()
+    (backup_dir / f"{STAMP}-08").mkdir()
+    (backup_dir / f"{STAMP}-09").mkdir()
+
+    res = _backup(repo, env)
+    assert res.returncode == 0, res.stderr
+    assert (backup_dir / f"{STAMP}-10" / "MANIFEST").is_file()
+
+
+def test_backup_ignores_non_matching_names_and_broken_prev_library(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    backup_dir.mkdir()
+    # Previous snapshot directory without a library/ subdirectory must not break --link-dest.
+    (backup_dir / "20261215T000000Z").mkdir()
+    # Non-snapshot entries that must be ignored by listing and retention.
+    (backup_dir / "19991231T235959Z").mkdir()
+    (backup_dir / "20261214T000000Z-").mkdir()
+    (backup_dir / "20261214T000000Z-01").write_text("file not dir\n")
+
+    env["BACKUP_KEEP"] = "1"
+    res = _backup(repo, env)
+    assert res.returncode == 0, res.stderr
+    assert sorted(p.name for p in backup_dir.iterdir()) == [
+        "19991231T235959Z",
+        "20261214T000000Z-",
+        "20261214T000000Z-01",
+        STAMP,
+    ]
+
+
+def test_backup_empty_library_and_wrong_depth_attachments(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    lib = repo / "data" / "library"
+    shutil.rmtree(lib)
+    lib.mkdir(parents=True)
+    # Attachments at wrong depths (depth 1 and depth 3) must not be counted.
+    (lib / "epubs").mkdir()
+    (lib / "epubs" / "top.epub").write_bytes(b"x")
+    (lib / "epubs" / "p1" / "nested").mkdir(parents=True)
+    (lib / "epubs" / "p1" / "nested" / "deep.epub").write_bytes(b"x")
+    (lib / "snapshots").mkdir()
+    (lib / "snapshots" / "top.html").write_text("<html/>")
+
+    snap = _make_snapshot(repo, env)
+    manifest = (snap / "MANIFEST").read_text()
+    assert "pdf_files=0\n" in manifest
+    assert "epub_files=0\n" in manifest
+    assert "snapshot_files=0\n" in manifest
+
+    env["BF_FAKE_PDF_PATHS"] = ""
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 0, res.stderr
+
+
+def test_backup_and_restore_handle_spaces_in_backup_dir(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    spaced_dir = tmp_path / "my backups" / "dir with spaces"
+    env["BACKUP_DIR"] = str(spaced_dir)
+
+    res1 = _backup(repo, env)
+    assert res1.returncode == 0, res1.stderr
+    res2 = _backup(repo, env)  # exercises --link-dest with spaces
+    assert res2.returncode == 0, res2.stderr
+    snap = spaced_dir / f"{STAMP}-01"
+    assert snap.is_dir()
+
+    chk = _restore(repo, env, "--check", str(snap))
+    assert chk.returncode == 0, chk.stderr
+
+    yes = _restore(repo, env, "--yes", str(snap))
+    assert yes.returncode == 0, yes.stderr
+    assert (spaced_dir / f"{STAMP}-02").is_dir()
+
+
+@pytest.mark.parametrize("bad_part", ["library", "MANIFEST"])
+def test_restore_rejects_library_file_or_manifest_dir(tmp_path: Path, bad_part: str) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    target = snap / bad_part
+    if target.is_dir():
+        shutil.rmtree(target)
+        target.write_text("not a dir\n")
+    else:
+        target.unlink()
+        target.mkdir()
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 1
+    assert "is not a backup snapshot" in res.stderr
+    assert _docker_calls(env) == []
+
+
+def test_restore_check_pg_restore_failure_still_drops_throwaway_db(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    live_before = _tree(repo / "data" / "library")
+    env["BF_FAKE_PG_RESTORE_FAIL"] = "1"
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode != 0
+    calls = _docker_calls(env)
+    assert "dropdb" in calls[-1] and "biblioflow_restore_check" in calls[-1]
+    assert _tree(repo / "data" / "library") == live_before
+
+
+def test_restore_check_empty_manifest_fails_and_drops_throwaway_db(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    (snap / "MANIFEST").write_text("")
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode != 0
+    calls = _docker_calls(env)
+    assert "dropdb" in calls[-1] and "biblioflow_restore_check" in calls[-1]
+
+
+def test_restore_check_reports_multiple_missing_pdfs(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    env["BF_FAKE_PDF_PATHS"] = "2026/sample.pdf\\n2026/missing-a.pdf\\n2026/missing-b.pdf\\n"
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 1
+    assert "2 PDF(s) referenced by the database are missing" in res.stderr
+    assert "missing: 2026/missing-a.pdf" in res.stderr
+    assert "missing: 2026/missing-b.pdf" in res.stderr
+
+
+@pytest.mark.parametrize(
+    ("kind_dir", "broken_name", "expected_err"),
+    [
+        ("epubs", "meta", "EPUB file(s) are missing or invalid"),
+        ("snapshots", "html", "snapshot file(s) are missing or invalid"),
+        ("snapshots", "meta", "snapshot file(s) are missing or invalid"),
+    ],
+)
+def test_restore_check_rejects_symlinked_attachment_and_metadata_files(
+    tmp_path: Path, kind_dir: str, broken_name: str, expected_err: str
+) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    paper_dir = repo / "data" / "library" / kind_dir / "11111111-1111-4111-8111-111111111111"
+    paper_dir.mkdir(parents=True)
+    ext = "epub" if kind_dir == "epubs" else "html"
+    item_id = "22222222-2222-4222-8222-222222222222"
+    (paper_dir / f"{item_id}.{ext}").write_bytes(b"content")
+    (paper_dir / f"{item_id}.meta.json").write_text('{"id": "22222222-2222-4222-8222-222222222222"}\n')
+
+    snap = _make_snapshot(repo, env)
+    outside = tmp_path / "outside.dat"
+    outside.write_text("outside\n")
+    target_dir = snap / "library" / kind_dir / "11111111-1111-4111-8111-111111111111"
+    target = target_dir / (f"{item_id}.meta.json" if broken_name == "meta" else f"{item_id}.{ext}")
+    target.unlink()
+    target.symlink_to(outside)
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 1
+    assert expected_err in res.stderr
+
+
+def test_restore_check_snapshot_count_mismatch_fails(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    manifest = snap / "MANIFEST"
+    manifest.write_text(manifest.read_text().replace("snapshot_files=0\n", "snapshot_files=2\n"))
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 1
+    assert "snapshot file count differs from MANIFEST: found 0, manifest has 2" in res.stderr
+
+
+def test_restore_yes_rsync_failure_still_restarts_services(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    # Replace rsync with a stub that fails only on the --delete restore call (so pre-restore backup succeeds).
+    real_rsync = shutil.which("rsync")
+    assert real_rsync is not None
+    fake_rsync = tmp_path / "bin" / "rsync"
+    fake_rsync.write_text(
+        f"""#!/usr/bin/env bash
+for arg in "$@"; do
+  if [ "$arg" = "--delete" ]; then
+    echo "simulated rsync restore failure" >&2
+    exit 23
+  fi
+done
+exec "{real_rsync}" "$@"
+"""
+    )
+    fake_rsync.chmod(0o755)
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 23
+    assert "simulated rsync restore failure" in res.stderr
+    calls = _docker_calls(env)
+    assert "compose stop biblioflow-api biblioflow-worker" in calls
+    assert calls[-1] == "compose start biblioflow-api biblioflow-worker"
