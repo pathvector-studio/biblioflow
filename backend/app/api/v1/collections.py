@@ -53,16 +53,31 @@ async def _collection_for_user(
     return row[0]
 
 
-async def _check_parent(db: AsyncSession, workspace_id: uuid.UUID, parent_id: uuid.UUID, self_id: uuid.UUID | None) -> None:
-    parents = dict(
-        (await db.execute(select(Collection.id, Collection.parent_id).where(Collection.workspace_id == workspace_id))).all()
+async def _lock_tree(db: AsyncSession, workspace_id: uuid.UUID) -> dict[uuid.UUID, uuid.UUID | None]:
+    """Lock the workspace's collections (in id order, FOR NO KEY UPDATE) and return ``{id: parent_id}``.
+
+    Every move, delete and create-under-a-parent takes this lock first, so they run one at a time per workspace:
+    two cross moves (A under B, B under A) both passed the check and left a cycle, a PATCH racing a DELETE updated
+    a deleted row (500), and a child created while its parent was deleted hit the foreign key (a misleading 409).
+    NO KEY UPDATE does not block papers being linked to the collections (FK KEY SHARE)."""
+    rows = await db.execute(
+        select(Collection.id, Collection.parent_id)
+        .where(Collection.workspace_id == workspace_id)
+        .order_by(Collection.id)
+        .with_for_update(key_share=True)  # FOR NO KEY UPDATE
     )
+    return dict(rows.all())
+
+
+def _check_parent(parents: dict[uuid.UUID, uuid.UUID | None], parent_id: uuid.UUID, self_id: uuid.UUID | None) -> None:
     if parent_id not in parents:
         raise not_found()
     node: uuid.UUID | None = parent_id
-    while node is not None:
+    seen: set[uuid.UUID] = set()
+    while node is not None and node not in seen:  # a cycle already in the table used to loop forever
         if node == self_id:
             raise HTTPException(status_code=422, detail="A collection cannot be moved under itself or its descendants")
+        seen.add(node)
         node = parents.get(node)
 
 
@@ -114,16 +129,19 @@ async def create_collection(
 ) -> CollectionOut:
     await get_workspace_for_user(db, body.workspace_id, principal, WorkspaceRole.editor)
     if body.parent_id is not None:
-        await _check_parent(db, body.workspace_id, body.parent_id, None)
+        _check_parent(await _lock_tree(db, body.workspace_id), body.parent_id, None)
     col = Collection(workspace_id=body.workspace_id, name=body.name.strip(), parent_id=body.parent_id)
     db.add(col)
     try:
+        # refresh before commit: a DELETE of the parent waiting on the lock may remove the new child right after
+        await db.flush()
+        await db.refresh(col)
+        out = _out(col, 0)
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Collection name already in use") from None
-    await db.refresh(col)
-    return _out(col, 0)
+    return out
 
 
 @router.patch("/collections/{collection_id}", response_model=CollectionOut)
@@ -134,20 +152,27 @@ async def patch_collection(
     db: AsyncSession = Depends(get_db),
 ) -> CollectionOut:
     col = await _collection_for_user(db, collection_id, principal, WorkspaceRole.editor)
+    parents = await _lock_tree(db, col.workspace_id)
+    if col.id not in parents:
+        raise not_found()  # deleted while we waited for the lock
+    await db.refresh(col)  # a move that committed while we waited changed parent_id
     fields = body.model_fields_set
     if "name" in fields and body.name is not None:
         col.name = body.name.strip()
     if "parent_id" in fields:
         if body.parent_id is not None:
-            await _check_parent(db, col.workspace_id, body.parent_id, col.id)
+            _check_parent(parents, body.parent_id, col.id)
         col.parent_id = body.parent_id
     try:
+        # refresh (server-side updated_at) and count before commit, while the rows are still locked
+        await db.flush()
+        await db.refresh(col)
+        out = _out(col, await _paper_count(db, col.id))
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Collection name already in use") from None
-    await db.refresh(col)
-    return _out(col, await _paper_count(db, col.id))
+    return out
 
 
 @router.delete("/collections/{collection_id}", status_code=204)
@@ -157,6 +182,8 @@ async def delete_collection(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     col = await _collection_for_user(db, collection_id, principal, WorkspaceRole.editor)
+    if col.id not in await _lock_tree(db, col.workspace_id):
+        raise not_found()  # a racing DELETE (of it or an ancestor) won
     await db.delete(col)  # children and paper links go via ON DELETE CASCADE; papers are kept
     await db.commit()
     return Response(status_code=204)
