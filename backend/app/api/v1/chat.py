@@ -338,7 +338,17 @@ async def _start_stream(
                 prepared.messages, vision=prepared.vision, max_tokens=settings.llm_max_output_tokens
             )
             first = await _first_event(events)
-        if conversation is None:
+        if conversation is not None:
+            # Deleted (another tab) while we waited for the model: 404, not a 500 on the stale row. The lock holds
+            # off a concurrent delete until the question is committed.
+            still_there = (
+                await db.execute(
+                    select(ChatConversation.id).where(ChatConversation.id == conversation.id).with_for_update()
+                )
+            ).scalar_one_or_none()
+            if still_there is None:
+                raise not_found()
+        else:
             conversation = await chat_service.create_conversation(
                 db, user_id=user_id, workspace_id=conv_workspace, paper_id=paper.id if paper else None,
                 first_message=user_text,
