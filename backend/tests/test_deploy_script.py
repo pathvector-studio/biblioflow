@@ -355,3 +355,119 @@ exit 0
     r = _deploy(clone, env, "origin/main")
     assert r.returncode != 0
     assert "scripts/restore.sh --yes <pre-deploy-backup>" in r.stderr
+
+
+def test_deploy_refuses_when_env_is_a_directory(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path)
+    (clone / ".env").unlink()
+    (clone / ".env").mkdir()
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert ".env not found" in r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == before
+    assert _calls(tmp_path, "docker.log") == []
+
+
+def test_deploy_fetches_and_checks_out_annotated_tag(tmp_path: Path) -> None:
+    clone, env, _, target = _setup_deploy_fixture(tmp_path)
+    # Create an annotated tag directly in origin (not yet present locally) to verify git fetch --tags
+    # and `${ref}^{commit}` peeling.
+    origin = tmp_path / "origin.git"
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(origin),
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "user.name=Test",
+            "tag",
+            "-a",
+            "v1.2.3",
+            target,
+            "-m",
+            "release 1.2.3",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    r = _deploy(clone, env, "v1.2.3")
+    assert r.returncode == 0, r.stderr
+    assert "deploying v1.2.3 " in r.stdout
+    assert _git(clone, "rev-parse", "HEAD") == target
+
+
+def test_deploy_empty_ref_arg_falls_back_to_origin_main(tmp_path: Path) -> None:
+    clone, env, _, target = _setup_deploy_fixture(tmp_path)
+    r = _deploy(clone, env, "")
+    assert r.returncode == 0, r.stderr
+    assert "deploying origin/main " in r.stdout
+    assert _git(clone, "rev-parse", "HEAD") == target
+
+
+def test_deploy_git_fetch_failure_stops_before_backup_or_docker(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(tmp_path)
+    shutil.rmtree(tmp_path / "origin.git")
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode != 0
+    assert _git(clone, "rev-parse", "HEAD") == before
+    assert _calls(tmp_path, "docker.log") == []
+    assert not (clone / "backups").exists()
+
+
+def test_deploy_failure_when_db_stops_during_deploy_suggests_restore_and_rollback(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(
+        tmp_path, db_running_before=True, db_running_after=False, rev_before="0011", rev_after=None, up_exit=1
+    )
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert "could not read database revision before/after deploy" in r.stderr
+    assert "scripts/restore.sh --yes ./backups/20261215T000000Z" in r.stderr
+    assert f"scripts/deploy.sh {before}" in r.stderr
+
+
+def test_deploy_failure_when_alembic_version_after_is_empty(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(
+        tmp_path, db_running_before=True, db_running_after=True, rev_before="0011", rev_after="", curl_exit=1
+    )
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert "could not read database revision before/after deploy" in r.stderr
+    assert f"scripts/deploy.sh {before}" in r.stderr
+
+
+def test_deploy_handles_multi_head_alembic_revision_output(tmp_path: Path) -> None:
+    clone, env, before, _ = _setup_deploy_fixture(
+        tmp_path,
+        rev_before="0011\n0012",
+        rev_after="0011\n0012",
+        up_exit=1,
+    )
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 1
+    assert "Database revision unchanged (0011,0012)" in r.stderr
+    assert f"Roll back: scripts/deploy.sh {before}" in r.stderr
+
+
+def test_deploy_invoked_from_outside_directory_still_targets_repo_root(tmp_path: Path) -> None:
+    clone, env, _, target = _setup_deploy_fixture(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    r = subprocess.run(
+        ["bash", str(clone / "scripts" / "deploy.sh"), "origin/main"],
+        cwd=elsewhere,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == target
+
+
+def test_deploy_ignores_similarly_prefixed_port_var_in_env(tmp_path: Path) -> None:
+    clone, env, _, _ = _setup_deploy_fixture(tmp_path)
+    (clone / ".env").write_text("FRONTEND_PORT_EXTRA=9999\n")
+    r = _deploy(clone, env, "origin/main")
+    assert r.returncode == 0, r.stderr
+    assert _calls(tmp_path, "curl.log") == ["-fsS http://127.0.0.1:3000/api/v1/readyz"]

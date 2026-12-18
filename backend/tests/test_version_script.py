@@ -113,3 +113,115 @@ def test_set_writes_every_copy(tmp_path: Path) -> None:
     assert res.returncode == 0, res.stderr
     assert (repo / "VERSION").read_text() == "99.1.2-rc.3\n"
     assert _run(repo, "check", "--tag", "v99.1.2-rc.3").returncode == 0
+
+
+@pytest.mark.parametrize("valid", ["0.0.0", "0.0.0-rc.0", "10.20.30-rc.10"])
+def test_set_accepts_zero_and_multidigit_semver_boundaries(tmp_path: Path, valid: str) -> None:
+    repo = _sandbox(tmp_path)
+    res = _run(repo, "set", valid)
+    assert res.returncode == 0, res.stderr
+    assert (repo / "VERSION").read_text() == f"{valid}\n"
+    assert _run(repo, "check", "--tag", f"v{valid}").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["1.02.3", "1.2.03", "1.2.3+build1", "1.2.3-rc", "1.2.3-rc.", "1.2.3-rc.-1", "1.2.3 "],
+)
+def test_set_rejects_additional_invalid_semver_variants(tmp_path: Path, bad: str) -> None:
+    repo = _sandbox(tmp_path)
+    before = _snapshot(repo)
+    res = _run(repo, "set", bad)
+    assert res.returncode != 0
+    assert "is not X.Y.Z" in res.stderr
+    assert _snapshot(repo) == before
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="bug in scripts/version.py line 18: SEMVER uses '$' instead of '\\Z', so a trailing newline "
+    "('1.2.3\\n') passes validation and writes a literal newline into VERSION and JSON files before "
+    "check() crashes with JSONDecodeError, leaving files half-corrupted.",
+)
+def test_set_rejects_trailing_newline_in_version_without_writing(tmp_path: Path) -> None:
+    repo = _sandbox(tmp_path)
+    before = _snapshot(repo)
+    res = _run(repo, "set", "1.2.3\n")
+    assert res.returncode != 0
+    assert "is not X.Y.Z" in res.stderr
+    assert _snapshot(repo) == before
+
+
+@pytest.mark.parametrize("args", [[], ["bump"], ["check", "extra"], ["set", "1.2.3", "extra"]])
+def test_cli_usage_errors_exit_with_code_2(tmp_path: Path, args: list[str]) -> None:
+    repo = _sandbox(tmp_path)
+    before = _snapshot(repo)
+    res = _run(repo, *args)
+    assert res.returncode == 2
+    assert _snapshot(repo) == before
+
+
+@pytest.mark.parametrize("bad_tag", ["", "v99.99.99", "v0.0.0-rc.0"])
+def test_check_rejects_empty_or_wrong_tag(tmp_path: Path, bad_tag: str) -> None:
+    repo = _sandbox(tmp_path)
+    res = _run(repo, "check", "--tag", bad_tag)
+    assert res.returncode == 1
+    assert "does not match VERSION" in res.stderr
+
+
+def test_check_fails_when_version_file_has_invalid_semver(tmp_path: Path) -> None:
+    repo = _sandbox(tmp_path)
+    (repo / "VERSION").write_text("not-a-semver\n")
+    res = _run(repo, "check")
+    assert res.returncode == 1
+    assert "is not X.Y.Z or X.Y.Z-rc.N" in res.stderr
+
+
+def test_check_reports_all_out_of_step_copies(tmp_path: Path) -> None:
+    repo = _sandbox(tmp_path)
+    for rel, old, new in (
+        ("backend/app/__init__.py", '__version__ = "', '__version__ = "9'),
+        ("mcp/pyproject.toml", 'version = "', 'version = "9'),
+    ):
+        p = repo / rel
+        p.write_text(p.read_text().replace(old, new, 1))
+    res = _run(repo, "check")
+    assert res.returncode == 1
+    assert "backend/app/__init__.py" in res.stderr
+    assert "mcp/pyproject.toml" in res.stderr
+
+
+def test_set_and_check_fail_on_duplicate_version_line_without_writing(tmp_path: Path) -> None:
+    repo = _sandbox(tmp_path)
+    pyproj = repo / "backend/pyproject.toml"
+    version = (repo / "VERSION").read_text().strip()
+    pyproj.write_text(pyproj.read_text() + f'\nversion = "{version}"\n')
+    before = _snapshot(repo)
+
+    res_check = _run(repo, "check")
+    assert res_check.returncode != 0
+    assert "backend/pyproject.toml: expected one version line, found 2" in res_check.stderr
+
+    res_set = _run(repo, "set", "99.0.0")
+    assert res_set.returncode != 0
+    assert "backend/pyproject.toml: expected one version line, found 2" in res_set.stderr
+    assert _snapshot(repo) == before
+
+
+def test_set_fails_without_modifying_other_files_when_a_copy_file_is_absent(tmp_path: Path) -> None:
+    repo = _sandbox(tmp_path)
+    (repo / "mcp/pyproject.toml").unlink()
+    remaining = [rel for rel in FILES if rel != "mcp/pyproject.toml"]
+    before = {rel: (repo / rel).read_bytes() for rel in remaining}
+
+    res = _run(repo, "set", "99.0.0")
+    assert res.returncode != 0
+    assert {rel: (repo / rel).read_bytes() for rel in remaining} == before
+
+
+def test_check_fails_when_json_copy_is_malformed(tmp_path: Path) -> None:
+    repo = _sandbox(tmp_path)
+    pkg = repo / "frontend/package.json"
+    pkg.write_text(pkg.read_text() + "\n{broken json\n")
+    res = _run(repo, "check")
+    assert res.returncode != 0
