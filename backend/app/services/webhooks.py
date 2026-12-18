@@ -146,13 +146,14 @@ def validate_webhook_url(url: str, policy: AddressPolicy) -> httpx.URL:
     """Static checks (no DNS). https only; no credentials; port 443 unless the admin listed the host / its network."""
     try:
         u = httpx.URL(url)
-    except httpx.InvalidURL as exc:
+        raw_host = u.host  # decodes IDNA: a bad "xn--" label raises idna.IDNAError (a UnicodeError), not InvalidURL
+    except (httpx.InvalidURL, UnicodeError) as exc:
         raise BlockedDestination("invalid URL") from exc
     if u.scheme != "https":
         raise BlockedDestination("only https URLs are allowed")
     if u.userinfo:
         raise BlockedDestination("credentials in URL are not allowed")
-    host = (u.host or "").rstrip(".").lower()
+    host = (raw_host or "").rstrip(".").lower()
     if not host:
         raise BlockedDestination("URL has no host")
     literal = _parse_ip_literal(host)
