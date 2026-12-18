@@ -1,0 +1,62 @@
+# Example Docker Compose fragment for running the metadata enrichment plugin
+# in a separate container outside BiblioFlow's internal network.
+#
+# Security boundaries (specs/plugin-system.md section 4):
+#   - Does NOT join `biblioflow-internal` (no access to PostgreSQL or Valkey).
+#   - Does NOT use BiblioFlow's `.env` (receives only its own webhook secret and PAT).
+#   - Runs as non-root with a read-only root filesystem and all capabilities dropped.
+#
+# Prerequisites:
+#   - Put an HTTPS reverse proxy, Cloudflare Tunnel, or Tailscale Funnel in front of
+#     port 8080: BiblioFlow only delivers outgoing webhooks to `https://` URLs.
+#   - For private LAN destinations, the BiblioFlow administrator must also list the
+#     HTTPS host in `WEBHOOK_ALLOWED_PRIVATE_HOSTS` in BiblioFlow's `.env`.
+
+services:
+  biblioflow-metadata-plugin:
+    build:
+      context: .
+      args:
+        UID: ${APP_UID:-1000}
+        GID: ${APP_GID:-1000}
+    container_name: biblioflow-metadata-plugin
+    environment:
+      # Replace with the webhook secret (Settings > Webhooks) and a PAT with
+      # `read:papers` + `write:papers` scopes, preferably stored in a dedicated
+      # 0600 env file outside the repository.
+      BIBLIOFLOW_WEBHOOK_SECRET: ${BIBLIOFLOW_WEBHOOK_SECRET:?set webhook secret}
+      BIBLIOFLOW_PAT: ${BIBLIOFLOW_PAT:?set personal access token}
+      BIBLIOFLOW_API_URL: ${BIBLIOFLOW_API_URL:-https://papers.example.com}
+      PLUGIN_EVENTS: ${PLUGIN_EVENTS:-paper.created}
+      PLUGIN_PORT: "8080"
+      STATE_DB_PATH: /state/plugin-state.db
+      ENRICHMENT_MAP_PATH: /app/enrichment-map.example.json
+    ports:
+      # Bind to loopback only; terminate TLS in front of this container.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - metadata-plugin-state:/state
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  metadata-plugin-state:
