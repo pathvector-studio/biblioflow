@@ -140,7 +140,9 @@ async def sync_auto_exports(sessionmaker: async_sessionmaker[AsyncSession], expo
     for ae_id, slug in rows:
         try:
             async with sessionmaker() as db:
-                ae = await db.get(AutoExport, ae_id)
+                # Locked until the commit: a delete from the API waits for the file to be written and then removes
+                # it, instead of the file being written after the delete (and left behind with no definition).
+                ae = await db.get(AutoExport, ae_id, with_for_update=True)
                 if ae is None:
                     continue
                 target = resolve_export_path(export_root, slug, ae.filename)
