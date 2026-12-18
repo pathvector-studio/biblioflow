@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from pathlib import Path
 
@@ -896,3 +897,361 @@ async def test_api_empty_trash_purges_snapshots_and_preserves_active_papers(logi
     assert not (storage.library / "snapshots" / p_trashed["id"]).exists()
     assert (storage.library / "snapshots" / p_active["id"]).is_dir()
     assert (await c.get(f"{API}/papers/{p_active['id']}/snapshots/{s_active}/content")).status_code == 200
+
+
+# ------------------------------------------------------------------ boundary tests (round 2)
+
+
+def _gated_web(body: bytes = SAMPLE_HTML):
+    """Async mock transport that holds every response until ``gate`` is set (for concurrency tests)."""
+    gate = asyncio.Event()
+    arrived: list[httpx.URL] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        arrived.append(request.url)
+        await gate.wait()
+        return httpx.Response(200, content=body, headers={"content-type": "text/html"})
+
+    def factory() -> httpx.AsyncClient:
+        client = safe_client()
+        client._transport = httpx.MockTransport(handler)
+        return client
+
+    return factory, gate, arrived
+
+
+async def _wait_for(cond, timeout: float = 2.0) -> None:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not cond():
+        assert loop.time() < deadline, "condition not reached"
+        await asyncio.sleep(0.01)
+
+
+async def test_service_concurrent_captures_at_limit_keep_one_and_leave_no_leftovers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Both requests pass the first count check while the upstream is held; the re-check after the
+    # fetch must let exactly one through and discard the other's staged file.
+    monkeypatch.setattr(snapshots, "MAX_SNAPSHOTS_PER_PAPER", 1)
+    paper_id = uuid.uuid4()
+    factory, gate, arrived = _gated_web()
+    url = "https://example.org/race"
+
+    tasks = [
+        asyncio.create_task(snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path))
+        for _ in range(2)
+    ]
+    await _wait_for(lambda: len(arrived) == 2)
+    gate.set()
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    saved = [r for r in results if not isinstance(r, BaseException)]
+    errors = [r for r in results if isinstance(r, BaseException)]
+    assert len(saved) == 1 and len(errors) == 1
+    assert isinstance(errors[0], SnapshotError) and errors[0].status_code == 409
+    assert [s.id for s in snapshots.list_snapshots(paper_id, tmp_path)] == [saved[0].id]
+    inc = tmp_path / ".incoming"
+    assert (not inc.exists()) or list(inc.iterdir()) == []
+    assert sorted(p.name for p in (tmp_path / "snapshots" / str(paper_id)).iterdir()) == sorted(
+        [f"{saved[0].id}.html", f"{saved[0].id}.meta.json"]
+    )
+
+
+async def test_service_tampered_meta_charset_never_reaches_content_type_header(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    url = "https://example.org/charset"
+    factory, _ = _make_web(
+        {url: httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html; charset=iso-8859-1"})}
+    )
+    snap = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    meta_path = tmp_path / "snapshots" / str(paper_id) / f"{snap.id}.meta.json"
+    original = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert original["charset"] == "iso-8859-1"
+
+    for tampered in ("utf-8\r\nX-Injected: 1", "utf-8; foo=bar", "a" * 41, "utf\x008", "", None, 8):
+        meta_path.write_text(json.dumps({**original, "charset": tampered}), encoding="utf-8")
+        try:
+            _, media_type, sha = snapshots.get_snapshot_content(paper_id, snap.id, tmp_path)
+        except FileNotFoundError:
+            continue  # refusing the snapshot outright is also safe
+        assert media_type == "text/html; charset=utf-8", tampered
+        assert sha == snap.sha256
+
+    # A missing charset key falls back to utf-8 instead of failing.
+    meta_path.write_text(json.dumps({k: v for k, v in original.items() if k != "charset"}), encoding="utf-8")
+    assert snapshots.get_snapshot_content(paper_id, snap.id, tmp_path)[1] == "text/html; charset=utf-8"
+
+
+async def test_service_half_written_snapshots_are_hidden_and_deletable(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    url = "https://example.org/half"
+    factory, _ = _make_web({url: httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})})
+    only_meta = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    only_html = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    snap_dir = tmp_path / "snapshots" / str(paper_id)
+    (snap_dir / f"{only_meta.id}.html").unlink()
+    (snap_dir / f"{only_html.id}.meta.json").unlink()
+    # Stray files that are not snapshot pairs are ignored as well.
+    stray = [snap_dir / "notes.txt", snap_dir / f"{uuid.uuid4()}.meta.json.part"]
+    for p in stray:
+        p.write_text("{}", encoding="utf-8")
+
+    assert snapshots.list_snapshots(paper_id, tmp_path) == []
+    for sid in (only_meta.id, only_html.id):
+        with pytest.raises(FileNotFoundError):
+            snapshots.get_snapshot_content(paper_id, sid, tmp_path)
+        # Deleting the leftover half succeeds once, then reports nothing to delete.
+        assert snapshots.delete_snapshot(paper_id, sid, tmp_path) is True
+        assert snapshots.delete_snapshot(paper_id, sid, tmp_path) is False
+
+    # The directory still holds the stray files, so it is kept; once empty, a delete removes it.
+    assert sorted(snap_dir.iterdir()) == sorted(stray)
+    for p in stray:
+        p.unlink()
+    assert snapshots.delete_snapshot(paper_id, uuid.uuid4(), tmp_path) is False
+    assert not snap_dir.exists()
+
+
+async def test_service_meta_renamed_to_another_id_is_not_served(tmp_path: Path) -> None:
+    # list_snapshots pairs a meta with the HTML by the id inside it, get_snapshot_content by the filename;
+    # a renamed meta must not make the HTML readable under either id.
+    paper_id = uuid.uuid4()
+    url = "https://example.org/rename"
+    factory, _ = _make_web({url: httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})})
+    snap = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=url, root=tmp_path)
+    snap_dir = tmp_path / "snapshots" / str(paper_id)
+    other = uuid.uuid4()
+    (snap_dir / f"{snap.id}.meta.json").rename(snap_dir / f"{other}.meta.json")
+
+    with pytest.raises(FileNotFoundError):
+        snapshots.get_snapshot_content(paper_id, other, tmp_path)  # no {other}.html
+    with pytest.raises(FileNotFoundError):
+        snapshots.get_snapshot_content(paper_id, snap.id, tmp_path)  # no {snap.id}.meta.json
+
+
+async def test_service_title_scan_window_and_entities(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    u_late = "https://example.org/late-title"
+    u_split = "https://example.org/split-title"
+    u_ent = "https://example.org/entities"
+    pad = b"<!--" + b"x" * snapshots.TITLE_SCAN_BYTES + b"-->"
+    factory, _ = _make_web(
+        {
+            # A <title> that starts after the scan window is not read (the page is still saved).
+            u_late: httpx.Response(
+                200,
+                content=b"<html><head>" + pad + b"<title>Late</title></head></html>",
+                headers={"content-type": "text/html"},
+            ),
+            # Multi-line titles with attributes and control whitespace collapse to one line.
+            u_split: httpx.Response(
+                200,
+                content=b"<html><head><TITLE lang=en>\n  Line\tone\r\n  line two </TITLE></head></html>",
+                headers={"content-type": "text/html"},
+            ),
+            u_ent: httpx.Response(
+                200,
+                content=b"<html><head><title>&lt;script&gt;alert(1)&lt;/script&gt; &#x41;</title></head></html>",
+                headers={"content-type": "text/html"},
+            ),
+        }
+    )
+    late = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=u_late, root=tmp_path)
+    assert late.title is None
+    assert late.size > snapshots.TITLE_SCAN_BYTES
+
+    split = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=u_split, root=tmp_path)
+    assert split.title == "Line one line two"
+
+    ent = await snapshots.capture_snapshot(factory, paper_id=paper_id, url=u_ent, root=tmp_path)
+    assert ent.title == "<script>alert(1)</script> A"  # unescaped text; the UI renders it as text, not HTML
+    by_id = {s.id: s for s in snapshots.list_snapshots(paper_id, tmp_path)}
+    assert by_id[split.id].title == split.title
+    assert by_id[ent.id].title == ent.title
+
+
+async def test_api_url_body_type_nul_control_and_length_boundaries(login, resolver, storage, web) -> None:
+    routes, seen = web
+    max_url = "https://example.org/" + "a" * (2000 - len("https://example.org/"))
+    assert len(max_url) == 2000
+    routes[max_url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
+
+    _, c = await login("snap-input@example.com")
+    pid = (await _create_paper(c, resolver, doi="10.1145/3651895"))["id"]
+    calls_before = len(seen)
+
+    # Wrong body shapes -> 422 before any fetch.
+    for body in ({}, {"url": None}, {"url": 123}, {"url": ["https://example.org/"]}, {"url": {"u": 1}}, []):
+        r = await c.post(f"{API}/papers/{pid}/snapshots", json=body)
+        assert r.status_code == 422, (body, r.text)
+    r = await c.post(
+        f"{API}/papers/{pid}/snapshots", content=b"not json", headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 422
+
+    # NUL / control characters / malformed hosts are refused (400 or 422), never a 500 or a fetch.
+    for bad in (
+        "https://example.org/a\x00b",
+        "https://exa\x00mple.org/",
+        "https://example.org/a\nb",
+        "https://example.org/a\rHost: evil",
+        "https://example.org/\x7f",
+        "https://[example.org]/",
+        "https:///nohost",
+        "https://",
+    ):
+        r = await c.post(f"{API}/papers/{pid}/snapshots", json={"url": bad})
+        assert r.status_code in (400, 422), (bad, r.status_code, r.text)
+    assert len(seen) == calls_before
+    assert _no_leftovers(storage.library, uuid.UUID(pid))
+
+    # Exactly 2000 characters is accepted.
+    r = await c.post(f"{API}/papers/{pid}/snapshots", json={"url": max_url})
+    assert r.status_code == 201, r.text
+    assert r.json()["url"] == max_url
+
+
+async def test_api_malformed_and_unknown_ids_on_every_endpoint(login, resolver, storage, web) -> None:
+    routes, seen = web
+    _, c = await login("snap-ids@example.com")
+    pid = (await _create_paper(c, resolver, doi="10.1145/3651896"))["id"]
+    url = "https://example.org/ids"
+    routes[url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
+    sid = (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).json()["id"]
+    calls_before = len(seen)
+    ghost = uuid.uuid4()
+
+    for bad_pid in ("not-a-uuid", f"{pid}x", "0" * 31):
+        assert (await c.get(f"{API}/papers/{bad_pid}/snapshots")).status_code == 422
+        assert (await c.post(f"{API}/papers/{bad_pid}/snapshots", json={"url": url})).status_code == 422
+        assert (await c.get(f"{API}/papers/{bad_pid}/snapshots/{sid}/content")).status_code == 422
+        assert (await c.delete(f"{API}/papers/{bad_pid}/snapshots/{sid}")).status_code == 422
+    for bad_sid in ("not-a-uuid", f"{sid}.meta.json", f"{sid}.html"):
+        assert (await c.get(f"{API}/papers/{pid}/snapshots/{bad_sid}/content")).status_code == 422
+        assert (await c.delete(f"{API}/papers/{pid}/snapshots/{bad_sid}")).status_code == 422
+
+    # Unknown paper -> 404 on all four (and no upstream fetch); unknown snapshot -> 404.
+    assert (await c.get(f"{API}/papers/{ghost}/snapshots")).status_code == 404
+    assert (await c.post(f"{API}/papers/{ghost}/snapshots", json={"url": url})).status_code == 404
+    assert (await c.get(f"{API}/papers/{ghost}/snapshots/{sid}/content")).status_code == 404
+    assert (await c.delete(f"{API}/papers/{ghost}/snapshots/{sid}")).status_code == 404
+    assert (await c.delete(f"{API}/papers/{pid}/snapshots/{ghost}")).status_code == 404
+    assert len(seen) == calls_before
+
+    # The real snapshot is untouched by all of the above.
+    assert [s["id"] for s in (await c.get(f"{API}/papers/{pid}/snapshots")).json()] == [sid]
+
+
+async def test_api_auth_scopes_csrf_and_revoked_pat(login, pat_client, make_client, resolver, storage, web) -> None:
+    routes, seen = web
+    url = "https://example.org/auth"
+    routes[url] = httpx.Response(200, content=SAMPLE_HTML, headers={"content-type": "text/html"})
+    _, c = await login("snap-auth@example.com")
+    pid = (await _create_paper(c, resolver, doi="10.1145/3651897"))["id"]
+    sid = (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).json()["id"]
+    calls_before = len(seen)
+
+    # Unauthenticated -> 401 everywhere.
+    anon = make_client()
+    assert (await anon.get(f"{API}/papers/{pid}/snapshots")).status_code == 401
+    assert (await anon.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).status_code == 401
+    assert (await anon.get(f"{API}/papers/{pid}/snapshots/{sid}/content")).status_code == 401
+    assert (await anon.delete(f"{API}/papers/{pid}/snapshots/{sid}")).status_code == 401
+
+    # A PAT with only use:ai has neither paper scope -> 403 everywhere.
+    c_ai = await pat_client(c, scopes=("use:ai",))
+    assert (await c_ai.get(f"{API}/papers/{pid}/snapshots")).status_code == 403
+    assert (await c_ai.post(f"{API}/papers/{pid}/snapshots", json={"url": url})).status_code == 403
+    assert (await c_ai.get(f"{API}/papers/{pid}/snapshots/{sid}/content")).status_code == 403
+    assert (await c_ai.delete(f"{API}/papers/{pid}/snapshots/{sid}")).status_code == 403
+
+    # Cookie session from a foreign Origin -> CSRF 403 on create / delete; reads still work.
+    evil = {"Origin": "https://evil.example"}
+    assert (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url}, headers=evil)).status_code == 403
+    assert (await c.delete(f"{API}/papers/{pid}/snapshots/{sid}", headers=evil)).status_code == 403
+    assert (await c.get(f"{API}/papers/{pid}/snapshots", headers=evil)).status_code == 200
+    assert len(seen) == calls_before
+
+    # A revoked PAT stops working immediately.
+    r = await c.post(f"{API}/tokens", json={"name": "rev", "scopes": ["read:papers"], "expires_in_days": 1})
+    assert r.status_code == 201, r.text
+    tok = r.json()
+    c_rev = make_client(origin=None)
+    c_rev.headers["Authorization"] = "Bearer " + tok["token"]
+    assert (await c_rev.get(f"{API}/papers/{pid}/snapshots")).status_code == 200
+    assert (await c.delete(f"{API}/tokens/{tok['id']}")).status_code == 204
+    assert (await c_rev.get(f"{API}/papers/{pid}/snapshots")).status_code == 401
+
+    assert [s["id"] for s in (await c.get(f"{API}/papers/{pid}/snapshots")).json()] == [sid]
+
+
+async def test_api_content_headers_conditional_requests_and_response_shape(login, resolver, storage, web) -> None:
+    routes, _ = web
+    url = "https://example.org/headers"
+    nul_title_html = b"<html><head><title>Nul\x00Title</title></head><body>x</body></html>"
+    routes[url] = httpx.Response(200, content=nul_title_html, headers={"content-type": "text/html"})
+    _, c = await login("snap-headers@example.com")
+    pid = (await _create_paper(c, resolver, doi="10.1145/3651898"))["id"]
+    r = await c.post(f"{API}/papers/{pid}/snapshots", json={"url": url})
+    assert r.status_code == 201, r.text
+    snap = r.json()
+    sid = snap["id"]
+
+    # Response shape: exactly the public fields; no charset / filesystem path leaks.
+    assert set(snap) == {"id", "url", "final_url", "title", "content_type", "size", "sha256", "captured_at"}
+    assert snap["title"] == "Nul\x00Title"  # NUL in a title is JSON-escaped (files only, no DB column)
+    r_list = await c.get(f"{API}/papers/{pid}/snapshots")
+    assert r_list.json() == [snap]
+    assert str(storage.library) not in r_list.text
+
+    content = await c.get(f"{API}/papers/{pid}/snapshots/{sid}/content")
+    assert content.status_code == 200
+    assert content.content == nul_title_html
+    assert content.headers["cache-control"] == "private, no-cache"
+    assert content.headers["content-disposition"].startswith("inline")
+    assert f"{sid}.html" in content.headers["content-disposition"]
+    etag = content.headers["etag"]
+    assert etag == '"' + snap["sha256"] + '"'
+
+    # Weak, list, "*" and padded tags match -> 304 that still carries the sandbox CSP; others -> full 200.
+    for inm in ("W/" + etag, '"nope", ' + etag, "*", "  " + etag + "  "):
+        r304 = await c.get(f"{API}/papers/{pid}/snapshots/{sid}/content", headers={"If-None-Match": inm})
+        assert r304.status_code == 304, inm
+        assert r304.content == b""
+        assert r304.headers["content-security-policy"] == SNAPSHOT_CSP
+        assert r304.headers["etag"] == etag
+    for inm in ('"nope"', etag[1:-1], ""):
+        r200 = await c.get(f"{API}/papers/{pid}/snapshots/{sid}/content", headers={"If-None-Match": inm})
+        assert r200.status_code == 200, inm
+        assert r200.content == nul_title_html
+
+
+async def test_api_concurrent_deletes_and_delete_during_capture(login, resolver, storage, monkeypatch) -> None:
+    _, c = await login("snap-race@example.com")
+    pid = (await _create_paper(c, resolver, doi="10.1145/3651899"))["id"]
+    factory, gate, arrived = _gated_web()
+    monkeypatch.setattr(snapshots_api, "_http_client_factory", factory)
+    gate.set()
+    sid = (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": "https://example.org/a"})).json()["id"]
+
+    # Two deletes of the same snapshot at once: exactly one 204, the other 404, nothing left behind.
+    r1, r2 = await asyncio.gather(
+        c.delete(f"{API}/papers/{pid}/snapshots/{sid}"), c.delete(f"{API}/papers/{pid}/snapshots/{sid}")
+    )
+    assert sorted([r1.status_code, r2.status_code]) == [204, 404]
+    assert _no_leftovers(storage.library, uuid.UUID(pid))
+
+    # A capture held upstream while another snapshot of the same paper is deleted: both succeed independently.
+    keep = (await c.post(f"{API}/papers/{pid}/snapshots", json={"url": "https://example.org/b"})).json()["id"]
+    gate.clear()
+    arrived.clear()
+    capture = asyncio.create_task(c.post(f"{API}/papers/{pid}/snapshots", json={"url": "https://example.org/c"}))
+    await _wait_for(lambda: len(arrived) == 1)
+    assert (await c.delete(f"{API}/papers/{pid}/snapshots/{keep}")).status_code == 204
+    gate.set()
+    r = await capture
+    assert r.status_code == 201, r.text
+    assert [s["id"] for s in (await c.get(f"{API}/papers/{pid}/snapshots")).json()] == [r.json()["id"]]
+    inc = storage.library / ".incoming"
+    assert (not inc.exists()) or list(inc.iterdir()) == []
