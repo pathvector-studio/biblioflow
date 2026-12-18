@@ -101,6 +101,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Metadata lookup (`GET /api/v1/papers/lookup`): a query containing a NUL character now gets 422 instead of being forwarded to CrossRef / arXiv / Semantic Scholar.
 - Related papers (`GET /api/v1/papers/{id}/related` and the `PUT` response) now return each linked item's real `item_type` (book, chapter, thesis) instead of always `paper`.
 - Related papers (`GET /api/v1/papers/{id}/related` and the `PUT` response) now return each linked paper's `retraction_status` and `retraction_dismissed`, as `/api/v1/papers/light` does, instead of always `null` / `false`.
+- Annotations: a `position` nested more than 32 levels deep now gets 422; before, such an annotation was saved and then the paper's annotation list failed with a server error (500) for every member. Editing an annotation while it is being deleted now gets 404 instead of 500. Added boundary tests for client-supplied ids and read-only fields, text and color limits, token scopes and owner/editor role changes.
 
 ### Security
 - Removed an overlapping Unicode range in the CSL CJK name regex (CodeQL `py/overly-large-range`) and stabilized third-party image scan SARIF categories without image tags so tag updates replace previous code scanning analyses instead of leaving stale alerts.

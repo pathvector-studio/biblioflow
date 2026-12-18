@@ -52,6 +52,9 @@ async def _owned_annotation(db: AsyncSession, annotation_id: uuid.UUID, principa
                 WorkspaceMember.user_id == principal.user.id,
                 Paper.deleted_at.is_(None),
             )
+            # Lock the row: a PATCH racing a DELETE otherwise updated a deleted row (StaleDataError, 500);
+            # now the later request waits and sees 404. Only the annotation row is locked.
+            .with_for_update(of=Annotation)
         )
     ).first()
     if row is None:
