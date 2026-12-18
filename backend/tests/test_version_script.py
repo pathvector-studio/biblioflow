@@ -137,12 +137,6 @@ def test_set_rejects_additional_invalid_semver_variants(tmp_path: Path, bad: str
     assert _snapshot(repo) == before
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug in scripts/version.py line 18: SEMVER uses '$' instead of '\\Z', so a trailing newline "
-    "('1.2.3\\n') passes validation and writes a literal newline into VERSION and JSON files before "
-    "check() crashes with JSONDecodeError, leaving files half-corrupted.",
-)
 def test_set_rejects_trailing_newline_in_version_without_writing(tmp_path: Path) -> None:
     repo = _sandbox(tmp_path)
     before = _snapshot(repo)

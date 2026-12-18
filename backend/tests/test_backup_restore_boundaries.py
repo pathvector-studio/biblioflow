@@ -517,12 +517,6 @@ def test_backup_and_restore_fail_cleanly_when_rsync_is_missing(tmp_path: Path) -
     assert _docker_calls(no_rsync) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug in scripts/backup.sh line 31: case pattern ''|*[!0-9]*|0 only rejects literal '0', "
-    "so multi-zero values like BACKUP_KEEP='00' pass validation and awk evaluates keep=0, pruning every "
-    "snapshot including the one just created.",
-)
 @pytest.mark.parametrize("keep", ["00", "000"])
 def test_backup_rejects_multi_zero_backup_keep(tmp_path: Path, keep: str) -> None:
     repo, backup_dir, env = _sandbox(tmp_path)

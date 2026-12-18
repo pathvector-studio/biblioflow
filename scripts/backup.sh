@@ -29,6 +29,7 @@ BACKUP_DIR="${BACKUP_DIR:-./backups}"
 BACKUP_KEEP="${BACKUP_KEEP:-14}"
 LIBRARY="./data/library"
 case "$BACKUP_KEEP" in ''|*[!0-9]*|0) die "BACKUP_KEEP must be a positive integer." ;; esac
+case "$BACKUP_KEEP" in *[1-9]*) ;; *) die "BACKUP_KEEP must be a positive integer." ;; esac  # 00, 000, ...
 
 mkdir -p "$BACKUP_DIR"
 
