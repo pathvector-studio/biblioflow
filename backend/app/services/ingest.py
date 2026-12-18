@@ -134,26 +134,32 @@ async def set_paper_tags(db: AsyncSession, paper: Paper, names: list[str]) -> No
     The paper row must already be flushed.
     """
     wanted = normalize_tags(names)
+    # Replacing the links runs one at a time per paper: two concurrent PATCHes both deleted nothing new and then
+    # either collided on the link's primary key (409) or left the union of both lists. NO KEY UPDATE does not block
+    # the links' foreign keys (KEY SHARE).
+    await db.execute(select(Paper.id).where(Paper.id == paper.id).with_for_update(key_share=True))
     await db.execute(delete(paper_tags).where(paper_tags.c.paper_id == paper.id))
     if not wanted:
         return
-    lowered = [n.lower() for n in wanted]
+    # Fold case in PostgreSQL on both sides: Python's str.lower differs for some letters (capital dotted I), and a
+    # name whose two foldings differ was created but never linked.
+    lowered = list((await db.execute(select(*(func.lower(n) for n in wanted)))).one())
     query = (
-        select(Tag.id, Tag.name)
+        select(Tag.id, func.lower(Tag.name))
         .where(Tag.workspace_id == paper.workspace_id, func.lower(Tag.name).in_(lowered))
         .order_by(Tag.created_at, Tag.id)
     )
-    have = {name.lower() for _, name in (await db.execute(query)).all()}
+    have = {key for _, key in (await db.execute(query)).all()}
     # Only names with no tag of any case are created, so "ml" reuses an existing "ML" instead of adding a twin.
-    missing = [n for n in wanted if n.lower() not in have]
+    missing = [n for n, key in zip(wanted, lowered) if key not in have]
     if missing:
         await db.execute(
             pg_insert(Tag).values([{"workspace_id": paper.workspace_id, "name": n} for n in missing]).on_conflict_do_nothing()
         )
     by_lower: dict[str, uuid.UUID] = {}
-    for tid, name in (await db.execute(query)).all():
-        by_lower.setdefault(name.lower(), tid)  # case-variant twins (older data, races) collapse onto the oldest
-    ids = {by_lower[n.lower()] for n in wanted if n.lower() in by_lower}
+    for tid, key in (await db.execute(query)).all():
+        by_lower.setdefault(key, tid)  # case-variant twins (older data, races) collapse onto the oldest
+    ids = {by_lower[key] for key in lowered if key in by_lower}
     if ids:
         await db.execute(pg_insert(paper_tags).values([{"paper_id": paper.id, "tag_id": i} for i in ids]))
 
