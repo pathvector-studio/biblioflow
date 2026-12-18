@@ -1,0 +1,14 @@
+{
+  "10.1145/3651890": {
+    "venue": "ACM SIGCOMM",
+    "publisher": "ACM",
+    "year": 2024,
+    "tags": ["networking", "enriched"]
+  },
+  "2405.12345": {
+    "venue": "arXiv Preprint",
+    "year": 2024,
+    "abstract": "Example abstract supplied by an internal lab catalog.",
+    "tags": ["enriched"]
+  }
+}
