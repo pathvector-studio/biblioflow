@@ -7,14 +7,14 @@ test_workspace_boundaries.py, and test_token_boundaries.py:
   exact length, Unicode, NUL, email normalization and extra-field stripping; UserOut
   secret-field exclusion; Argon2 rehash detection and NUL-byte password handling;
   Typer CLI create-user and reindex validation, exit codes, and secret non-leakage;
-  and a strict xfail reproducer for whitespace-only RegisterRequest.display_name.
+  and whitespace-only RegisterRequest.display_name rejection.
 - Integration edges (DB + Valkey): create_user service normalization/truncation/CITEXT
   duplicates; /auth/register disabled-mode rate-limit preservation, exact limits, mass
   assignment prevention, per-IP rate limit and concurrent duplicate registration;
   /auth/login transparent password rehash, case-insensitive rate-limit bucketing,
   inactive/reactivation lifecycle and 422 non-consumption; exact sessions_valid_after
   second boundary; /auth/password edges, per-user rate limit, concurrent races, and a
-  strict xfail reproducer for a mid-request user-delete 500; logout replay and hard-deleted
+  mid-request user delete answering 401; logout replay and hard-deleted
   user sessions; 405 methods across auth and system routes; /system/update-status admin
   promotion/deactivation/logout/delete/Bearer-precedence edges; and system-admin
   cross-user isolation across workspaces, papers, annotations, invitations, webhooks,
@@ -128,12 +128,6 @@ def test_register_request_schema_invalid_inputs(payload):
         RegisterRequest(**payload)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug in app/schemas/auth.py: RegisterRequest does not strip display_name before min_length=1, "
-    "so whitespace-only display names ('   ', '\\t\\n') are accepted and stored verbatim instead of 422 "
-    "(unlike WorkspaceCreate, CollectionCreate, and SavedSearchCreate).",
-)
 @pytest.mark.parametrize("blank_name", ["   ", "\t\n"])
 def test_register_request_rejects_whitespace_only_display_name(blank_name):
     with pytest.raises(ValidationError):
@@ -566,11 +560,6 @@ async def test_logout_replay_hard_deleted_user_and_concurrent_password_change(lo
     assert 204 in (r1.status_code, r2.status_code)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug in app/api/v1/auth.py: change_password commits mutations on principal.user without catching "
-    "StaleDataError when the user row is deleted concurrently between auth and commit, producing a 500.",
-)
 async def test_password_change_while_user_deleted_concurrently_returns_401(login, monkeypatch):
     user, c = await login("pw-del-race@example.com", PW)
     session_cookie = c.cookies.get("bf_session")

@@ -104,6 +104,11 @@ async def change_password(
 ) -> Response:
     user = principal.user
     await enforce_rate_limit(redis, "password_change", (str(user.id),), 5)
+    # Lock the row: a user deleted between authentication and commit otherwise made the commit
+    # raise StaleDataError (500); now the change sees the row is gone and answers 401.
+    locked = (await db.execute(select(User.id).where(User.id == user.id).with_for_update())).scalar_one_or_none()
+    if locked is None:
+        raise HTTPException(status_code=401, detail="Invalid session", headers={"WWW-Authenticate": "Bearer"})
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     user.password_hash = hash_password(body.new_password)
