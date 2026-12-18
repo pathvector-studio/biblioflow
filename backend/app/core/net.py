@@ -251,7 +251,10 @@ async def safe_stream(
     try:
         for hop in range(max_redirects + 1):
             request = client.build_request(method, current, headers=headers)
-            response = await client.send(request, stream=True, follow_redirects=False)
+            try:
+                response = await client.send(request, stream=True, follow_redirects=False)
+            except httpx.InvalidURL as exc:  # httpx parses Location eagerly; "data:" / "javascript:" fail there
+                raise BlockedDestination("invalid redirect target") from exc
             if response.status_code not in REDIRECT_STATUSES:
                 break
             location = response.headers.get("location")
@@ -329,5 +332,5 @@ async def safe_get_json(
     )
     try:
         return json.loads(body)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:  # RecursionError: nesting deeper than the decoder allows
         raise UpstreamError("upstream returned invalid JSON") from exc

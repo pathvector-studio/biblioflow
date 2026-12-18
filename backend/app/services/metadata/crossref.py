@@ -46,7 +46,8 @@ def _year(item: dict[str, Any]) -> int | None:
 
 def _authors(item: dict[str, Any]) -> list[Author]:
     out: list[Author] = []
-    for a in item.get("author") or []:
+    authors = item.get("author")
+    for a in authors if isinstance(authors, list) else []:
         if not isinstance(a, dict):
             continue
         family = _text(a.get("family")) or _text(a.get("name"))
@@ -67,7 +68,8 @@ def _institution(item: dict[str, Any]) -> str:
 def to_metadata(item: Any) -> PaperMetadata | None:
     if not isinstance(item, dict):
         return None
-    doi = clean(item.get("DOI")).lower()
+    raw_doi = item.get("DOI")
+    doi = clean(raw_doi if isinstance(raw_doi, str) else None).lower()
     title = _first(item.get("title"))
     if not doi or not title:
         return None
@@ -117,6 +119,15 @@ class CrossrefClient:
             raise UpstreamError("CrossRef returned an unexpected payload")
         return msg
 
+    @classmethod
+    def _items(cls, data: Any) -> list[Any]:
+        items = cls._message(data).get("items")
+        if items is None:
+            return []
+        if not isinstance(items, list):
+            raise UpstreamError("CrossRef returned an unexpected payload")
+        return items
+
     async def get(self, doi: str) -> PaperMetadata | None:
         data = await fetch_json(
             self._client,
@@ -132,7 +143,7 @@ class CrossrefClient:
             f"{BASE}/works",
             params=self._params(filter=f"alternative-id:{pii}", rows=1),
         )
-        items = self._message(data).get("items") or []
+        items = self._items(data)
         return to_metadata(items[0]) if items else None
 
     async def search(self, title: str, limit: int = 5) -> list[PaperMetadata]:
@@ -141,5 +152,5 @@ class CrossrefClient:
             f"{BASE}/works",
             params=self._params(**{"query.bibliographic": title, "rows": limit, "select": _SELECT}),
         )
-        items = self._message(data).get("items") or []
+        items = self._items(data)
         return [m for it in items if (m := to_metadata(it)) is not None]
