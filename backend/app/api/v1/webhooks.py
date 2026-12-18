@@ -18,7 +18,7 @@ from app.core.ratelimit import enforce_rate_limit
 from app.core.redis import get_redis
 from app.db.session import get_db
 from app.models.webhook import Webhook, WebhookDelivery
-from app.models.workspace import WorkspaceRole
+from app.models.workspace import Workspace, WorkspaceRole
 from app.schemas.webhook import (
     TEST_EVENT,
     WebhookCreate,
@@ -121,6 +121,9 @@ async def create_webhook(
     """Register a webhook. The response carries the signing secret; it is not shown again (rotate to get a new one)."""
     await _owner(db, workspace_id, principal)
     await _limit(principal, "webhooks_write", WRITES_PER_MINUTE)
+    # One creation at a time per workspace, until commit: two concurrent requests both counted 9 and stored 11.
+    # NO KEY UPDATE does not block rows that only reference the workspace (papers, members: FK KEY SHARE).
+    await db.execute(select(Workspace.id).where(Workspace.id == workspace_id).with_for_update(key_share=True))
     count = (
         await db.execute(select(func.count()).select_from(Webhook).where(Webhook.workspace_id == workspace_id))
     ).scalar_one()
