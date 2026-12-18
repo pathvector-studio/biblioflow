@@ -322,7 +322,7 @@ async def test_each_format_file_matches_the_download_with_filters(login, storage
     await add(c, "Gamma paper", year=2024)
     assert (await make(c, ws["id"], format=fmt, filename=name, tag="BGP", year=2024)).status_code == 201
     await sync(storage)
-    text = (storage.exports / ws["slug"] / name).read_text(encoding="utf-8")
+    text = (storage.exports / ws["slug"] / name).read_bytes().decode("utf-8")  # RIS lines end with CRLF
     params = {"format": fmt, "tag": "BGP", "year": 2024, "workspace_id": ws["id"]}
     assert text == (await c.get(f"{API}/export", params=params)).text
     assert "Alpha paper" in text and "Beta paper" not in text and "Gamma paper" not in text
