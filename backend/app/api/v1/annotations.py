@@ -52,6 +52,9 @@ async def _owned_annotation(db: AsyncSession, annotation_id: uuid.UUID, principa
                 WorkspaceMember.user_id == principal.user.id,
                 Paper.deleted_at.is_(None),
             )
+            # Lock the row: a PATCH racing a DELETE otherwise updated a deleted row (StaleDataError, 500);
+            # now the later request waits and sees 404. Only the annotation row is locked.
+            .with_for_update(of=Annotation)
         )
     ).first()
     if row is None:
@@ -198,8 +201,11 @@ async def patch_annotation(
         if field in ("color", "position") and value is None:
             continue  # non-nullable columns
         setattr(ann, field, value)
-    await db.commit()
+    # Refresh (server-side updated_at) while the row is still locked: refreshing after commit failed with 500
+    # when a DELETE waiting on the lock removed the row in between.
+    await db.flush()
     await db.refresh(ann)
+    await db.commit()
     return _out(ann, name)
 
 
