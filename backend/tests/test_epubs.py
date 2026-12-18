@@ -924,3 +924,379 @@ async def test_api_empty_trash_purges_epubs_and_preserves_active_papers(login, r
     assert not (storage.library / "epubs" / p_trashed["id"]).exists()
     assert (storage.library / "epubs" / p_active["id"]).is_dir()
     assert (await c.get(f"{API}/papers/{p_active['id']}/epubs/{e_active}/download")).status_code == 200
+
+
+# ------------------------------------------------------------------ further boundary tests (archive, metadata, races)
+
+
+def _container_with(full_path: str) -> str:
+    return (
+        '<?xml version="1.0"?>'
+        '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        f'<rootfiles><rootfile full-path="{full_path}"/></rootfiles></container>'
+    )
+
+
+async def test_service_rootfile_path_normalization_and_mimetype_whitespace(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+
+    # "./" segments in full-path are normalized and still find the OPF entry.
+    ok = _build_epub(container_xml=_container_with("OEBPS/./content.opf"))
+    saved = await epubs.save_epub(_chunks(ok), paper_id=paper_id, filename="dot.epub", root=tmp_path, max_bytes=1024 * 1024)
+    assert saved.title == "Distributed Systems Handbook"
+
+    # A trailing newline in the mimetype entry is tolerated (stripped before comparison).
+    nl = _build_epub(mimetype=b"application/epub+zip\n")
+    saved_nl = await epubs.save_epub(_chunks(nl), paper_id=paper_id, filename="nl.epub", root=tmp_path, max_bytes=1024 * 1024)
+    assert saved_nl.title == "Distributed Systems Handbook"
+
+    # The first rootfile wins when container.xml lists several (a second, missing one is ignored).
+    multi = _build_epub(
+        container_xml=(
+            '<?xml version="1.0"?>'
+            '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+            '<rootfile full-path="OEBPS/content.opf"/><rootfile full-path="missing/other.opf"/>'
+            "</rootfiles></container>"
+        )
+    )
+    await epubs.save_epub(_chunks(multi), paper_id=paper_id, filename="multi.epub", root=tmp_path, max_bytes=1024 * 1024)
+    assert len(epubs.list_epubs(paper_id, tmp_path)) == 3
+
+
+@pytest.mark.parametrize(
+    "bad_epub",
+    [
+        # ".." in the middle of full-path is rejected before normalization could collapse it.
+        _build_epub(container_xml=_container_with("OEBPS/sub/../content.opf")),
+        # full-path naming a directory that is not an entry of the archive.
+        _build_epub(container_xml=_container_with("OEBPS/")),
+        # The mimetype entry name is case-sensitive.
+        _build_epub(mimetype=None, extra_entries={"MIMETYPE": b"application/epub+zip"}),
+        # Leading junk before the media type is not stripped away.
+        _build_epub(mimetype=b"xapplication/epub+zip"),
+        # container.xml under a differently cased directory is not accepted.
+        _build_epub(container_xml=None, extra_entries={"meta-inf/container.xml": DEFAULT_CONTAINER_XML.encode()}),
+        # A ".." directory entry.
+        _build_epub(extra_entries={"OEBPS/../": b""}),
+        # Whitespace-only OPF is invalid XML.
+        _build_epub(opf_xml=b"   \n  "),
+        # Undecodable bytes in the OPF are invalid XML.
+        _build_epub(opf_xml=b"\xff\xfe\x00<\x00p"),
+    ],
+)
+async def test_service_rejects_more_archive_and_rootfile_variants(tmp_path: Path, bad_epub: bytes) -> None:
+    paper_id = uuid.uuid4()
+    with pytest.raises(EpubError) as exc:
+        await epubs.save_epub(_chunks(bad_epub), paper_id=paper_id, filename="bad.epub", root=tmp_path, max_bytes=1024 * 1024)
+    assert exc.value.status_code == 422
+    assert _no_leftovers(tmp_path, paper_id)
+
+
+async def test_service_metadata_fallbacks_truncation_and_isbn_rules(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    long_title = "T" * (epubs.MAX_TITLE_LEN + 50)
+    long_author = "A" * (epubs.MAX_AUTHOR_LEN + 50)
+    # No <metadata> wrapper, a blank first title, a whitespace-only creator, an ISBN marked only by
+    # its id attribute, and an ISBN-13 with a checksum-valid but non-ISBN 977 prefix.
+    opf = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">'
+        "<dc:title>   </dc:title>"
+        f"<dc:title>{long_title}</dc:title>"
+        "<dc:creator> \t\n </dc:creator>"
+        f"<dc:creator>{long_author}</dc:creator>"
+        "<dc:creator>Line\nBroken\tName</dc:creator>"
+        "<dc:identifier>9771234567003</dc:identifier>"
+        '<dc:identifier id="isbn-id">0-13-110362-8</dc:identifier>'
+        "</package>"
+    )
+    saved = await epubs.save_epub(
+        _chunks(_build_epub(opf_xml=opf)), paper_id=paper_id, filename="meta.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert saved.title == "T" * epubs.MAX_TITLE_LEN
+    assert saved.authors == ["A" * epubs.MAX_AUTHOR_LEN, "Line Broken Name"]
+    assert saved.isbn == "0131103628"
+
+    # Metadata is persisted and re-read verbatim (non-ASCII and unescaped XML entities kept).
+    opf_unicode = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<dc:title>分散システム &amp; &lt;入門&gt;</dc:title><dc:creator>山田 太郎</dc:creator>"
+        "<dc:identifier>not-an-isbn-1234567890</dc:identifier>"
+        "</metadata></package>"
+    )
+    saved_u = await epubs.save_epub(
+        _chunks(_build_epub(opf_xml=opf_unicode)), paper_id=paper_id, filename="u.epub", root=tmp_path, max_bytes=1024 * 1024
+    )
+    assert saved_u.title == "分散システム & <入門>"
+    assert saved_u.isbn is None
+    listed = {e.id: e for e in epubs.list_epubs(paper_id, tmp_path)}
+    assert listed[saved_u.id].title == "分散システム & <入門>"
+    assert listed[saved_u.id].authors == ["山田 太郎"]
+
+
+@pytest.mark.parametrize(
+    ("raw_name", "expected"),
+    [
+        ("a\x00b.epub", "a_b.epub"),
+        ("Book.EPUB", "Book.EPUB"),
+        ("book.epub.exe", "book.epub.exe.epub"),
+        ("論文 第1版.epub", "論文 第1版.epub"),
+        ("C:\\Users\\x\\book.epub", "book.epub"),
+        ("<script>.epub", "_script_.epub"),
+    ],
+)
+def test_service_sanitize_filename_specific_outputs(raw_name: str, expected: str) -> None:
+    assert epubs._sanitize_filename(raw_name, uuid.uuid4()) == expected
+
+
+async def test_service_concurrent_uploads_cannot_exceed_per_paper_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    paper_id = uuid.uuid4()
+    raw = _build_epub()
+    monkeypatch.setattr(epubs, "MAX_EPUBS_PER_PAPER", 1)
+
+    async def _slow_chunks() -> AsyncIterator[bytes]:
+        # Yield between chunks so every upload passes the first limit check before any is stored.
+        for i in range(0, len(raw), 256):
+            await asyncio.sleep(0)
+            yield raw[i : i + 256]
+
+    results = await asyncio.gather(
+        *(
+            epubs.save_epub(_slow_chunks(), paper_id=paper_id, filename=f"c{n}.epub", root=tmp_path, max_bytes=1024 * 1024)
+            for n in range(3)
+        ),
+        return_exceptions=True,
+    )
+    ok = [r for r in results if not isinstance(r, BaseException)]
+    errors = [r for r in results if isinstance(r, EpubError)]
+    assert len(ok) == 1
+    assert len(errors) == 2 and all(e.status_code == 409 for e in errors)
+    assert [e.id for e in epubs.list_epubs(paper_id, tmp_path)] == [ok[0].id]
+    inc = tmp_path / ".incoming"
+    assert (not inc.exists()) or not list(inc.iterdir())
+
+
+async def test_service_orphan_halves_and_symlinked_meta_delete(tmp_path: Path) -> None:
+    paper_id = uuid.uuid4()
+    raw = _build_epub()
+    epub_dir = tmp_path / "epubs" / str(paper_id)
+    a = await epubs.save_epub(_chunks(raw), paper_id=paper_id, filename="a.epub", root=tmp_path, max_bytes=1024 * 1024)
+    b = await epubs.save_epub(_chunks(raw), paper_id=paper_id, filename="b.epub", root=tmp_path, max_bytes=1024 * 1024)
+    keep = await epubs.save_epub(_chunks(raw), paper_id=paper_id, filename="keep.epub", root=tmp_path, max_bytes=1024 * 1024)
+
+    # Meta missing (e.g. a crash between the two renames) or EPUB missing with meta left behind:
+    # hidden from the list, 404 on download, and delete cleans up the remaining half.
+    (epub_dir / f"{a.id}.meta.json").unlink()
+    (epub_dir / f"{b.id}.epub").unlink()
+    assert {e.id for e in epubs.list_epubs(paper_id, tmp_path)} == {keep.id}
+    for eid in (a.id, b.id):
+        with pytest.raises(FileNotFoundError):
+            epubs.get_epub_file(paper_id, eid, tmp_path)
+        assert epubs.delete_epub(paper_id, eid, tmp_path) is True
+        assert epubs.delete_epub(paper_id, eid, tmp_path) is False
+    assert not (epub_dir / f"{a.id}.epub").exists()
+    assert not (epub_dir / f"{b.id}.meta.json").exists()
+
+    # A symlinked meta pointing outside the library: delete removes only the link, never its target.
+    outside = tmp_path / "outside-meta.json"
+    outside.write_text((epub_dir / f"{keep.id}.meta.json").read_text(encoding="utf-8"), encoding="utf-8")
+    (epub_dir / f"{keep.id}.meta.json").unlink()
+    (epub_dir / f"{keep.id}.meta.json").symlink_to(outside)
+    assert epubs.list_epubs(paper_id, tmp_path) == []
+    with pytest.raises(FileNotFoundError):
+        epubs.get_epub_file(paper_id, keep.id, tmp_path)
+    assert epubs.delete_epub(paper_id, keep.id, tmp_path) is True
+    assert outside.is_file()
+    # The now-empty per-paper directory is removed.
+    assert not epub_dir.exists()
+
+
+async def test_service_symlinked_paper_dir_outside_library_is_never_followed(tmp_path: Path) -> None:
+    from app.services.storage.paths import PathTraversalError
+
+    root = tmp_path / "library"
+    root.mkdir()
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    victim = outside / "victim.txt"
+    victim.write_text("keep", encoding="utf-8")
+    paper_id = uuid.uuid4()
+    (root / "epubs").mkdir()
+    (root / "epubs" / str(paper_id)).symlink_to(outside, target_is_directory=True)
+
+    epubs.purge_for_paper(paper_id, root)
+    assert victim.read_text(encoding="utf-8") == "keep"
+    with pytest.raises(PathTraversalError):
+        epubs.list_epubs(paper_id, root)
+    with pytest.raises(PathTraversalError):
+        epubs.get_epub_file(paper_id, uuid.uuid4(), root)
+    with pytest.raises(PathTraversalError):
+        epubs.delete_epub(paper_id, uuid.uuid4(), root)
+    with pytest.raises(PathTraversalError):
+        await epubs.save_epub(_chunks(_build_epub()), paper_id=paper_id, filename="x.epub", root=root, max_bytes=1024 * 1024)
+    assert sorted(p.name for p in outside.iterdir()) == ["victim.txt"]
+
+
+async def test_api_input_validation_csrf_ai_only_pat_and_response_shape(
+    login, pat_client, make_client, resolver, storage
+) -> None:
+    _, c = await login("epub-input@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651893")
+    pid = paper["id"]
+    raw = _build_epub()
+    r0 = await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("in.epub", raw, EPUB_MEDIA_TYPE)})
+    assert r0.status_code == 201, r0.text
+    eid = r0.json()["id"]
+
+    # Missing file part / wrong field name / plain form value / empty upload -> 422 and nothing stored.
+    assert (await c.post(f"{API}/papers/{pid}/epubs")).status_code == 422
+    assert (
+        await c.post(f"{API}/papers/{pid}/epubs", files={"upload": ("in.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 422
+    assert (await c.post(f"{API}/papers/{pid}/epubs", data={"file": "not-a-file"})).status_code == 422
+    assert (
+        await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("empty.epub", b"", EPUB_MEDIA_TYPE)})
+    ).status_code == 422
+    # Malformed UUIDs on every route -> 422; unknown paper / attachment -> 404.
+    assert (await c.get(f"{API}/papers/not-a-uuid/epubs")).status_code == 422
+    assert (await c.delete(f"{API}/papers/{pid}/epubs/not-a-uuid")).status_code == 422
+    assert (
+        await c.post(f"{API}/papers/not-a-uuid/epubs", files={"file": ("x.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 422
+    assert (await c.get(f"{API}/papers/{uuid.uuid4()}/epubs")).status_code == 404
+    assert (await c.delete(f"{API}/papers/{pid}/epubs/{uuid.uuid4()}")).status_code == 404
+    assert [e["id"] for e in (await c.get(f"{API}/papers/{pid}/epubs")).json()] == [eid]
+    inc = storage.library / ".incoming"
+    assert (not inc.exists()) or not list(inc.iterdir())
+
+    # The client-declared content type is not trusted either way: the bytes decide.
+    assert (
+        await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("ct.epub", b"%PDF-1.7\n", EPUB_MEDIA_TYPE)})
+    ).status_code == 422
+    r_ct = await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("ct.epub", raw, "application/octet-stream")})
+    assert r_ct.status_code == 201
+    assert (await c.delete(f"{API}/papers/{pid}/epubs/{r_ct.json()['id']}")).status_code == 204
+
+    # List items expose only the schema fields (no server paths).
+    item = (await c.get(f"{API}/papers/{pid}/epubs")).json()[0]
+    assert set(item) == {"id", "filename", "title", "authors", "isbn", "size", "sha256", "uploaded_at"}
+    assert str(storage.library) not in str(item)
+
+    # Cookie session from a foreign Origin: unsafe methods are refused and nothing changes.
+    evil = make_client(origin="https://evil.example")
+    evil.cookies = c.cookies
+    assert (
+        await evil.post(f"{API}/papers/{pid}/epubs", files={"file": ("e.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 403
+    assert (await evil.delete(f"{API}/papers/{pid}/epubs/{eid}")).status_code == 403
+    assert [e["id"] for e in (await c.get(f"{API}/papers/{pid}/epubs")).json()] == [eid]
+
+    # A PAT with only use:ai cannot touch EPUBs at all.
+    c_ai = await pat_client(c, scopes=("use:ai",))
+    assert (await c_ai.get(f"{API}/papers/{pid}/epubs")).status_code == 403
+    assert (await c_ai.get(f"{API}/papers/{pid}/epubs/{eid}/download")).status_code == 403
+    assert (
+        await c_ai.post(f"{API}/papers/{pid}/epubs", files={"file": ("ai.epub", raw, EPUB_MEDIA_TYPE)})
+    ).status_code == 403
+    assert (await c_ai.delete(f"{API}/papers/{pid}/epubs/{eid}")).status_code == 403
+
+    # Unauthenticated -> 401.
+    anon = make_client()
+    assert (await anon.get(f"{API}/papers/{pid}/epubs")).status_code == 401
+    assert (await anon.get(f"{API}/papers/{pid}/epubs/{eid}/download")).status_code == 401
+    assert [e["id"] for e in (await c.get(f"{API}/papers/{pid}/epubs")).json()] == [eid]
+
+
+async def test_api_download_filename_encoding_and_conditional_variants(login, resolver, storage) -> None:
+    _, c = await login("epub-dl@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651894")
+    pid = paper["id"]
+    raw = _build_epub()
+
+    r = await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("論文 第1版.epub", raw, EPUB_MEDIA_TYPE)})
+    assert r.status_code == 201, r.text
+    eid = r.json()["id"]
+    assert r.json()["filename"] == "論文 第1版.epub"
+
+    dl = await c.get(f"{API}/papers/{pid}/epubs/{eid}/download")
+    assert dl.status_code == 200
+    cd = dl.headers["content-disposition"]
+    assert cd.startswith("attachment")
+    assert "filename*=utf-8''" in cd.lower()
+    assert "%E8%AB%96%E6%96%87" in cd  # 論文, percent-encoded
+    cd.encode("ascii")  # the header stays ASCII
+    etag = dl.headers["etag"]
+    assert etag == '"' + r.json()["sha256"] + '"'
+
+    # Weak validator, lists, and "*" all match; a different tag does not.
+    for inm in ("W/" + etag, '"other", ' + etag, "*"):
+        r304 = await c.get(f"{API}/papers/{pid}/epubs/{eid}/download", headers={"If-None-Match": inm})
+        assert r304.status_code == 304, inm
+        assert r304.content == b""
+        assert r304.headers["etag"] == etag
+        assert r304.headers["content-security-policy"] == EPUB_DOWNLOAD_CSP
+    r_other = await c.get(f"{API}/papers/{pid}/epubs/{eid}/download", headers={"If-None-Match": '"nope"'})
+    assert r_other.status_code == 200 and r_other.content == raw
+
+
+async def test_api_concurrent_deletes_of_the_same_attachment(login, resolver, storage) -> None:
+    import asyncio
+
+    _, c = await login("epub-race@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651895")
+    pid = paper["id"]
+    raw = _build_epub()
+    eid = (await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("r.epub", raw, EPUB_MEDIA_TYPE)})).json()["id"]
+    keep = (await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("k.epub", raw, EPUB_MEDIA_TYPE)})).json()["id"]
+
+    # Exactly one of several concurrent deletes succeeds; the others are clean 404s.
+    codes = sorted(
+        r.status_code for r in await asyncio.gather(*(c.delete(f"{API}/papers/{pid}/epubs/{eid}") for _ in range(4)))
+    )
+    assert codes == [204, 404, 404, 404]
+    # The sibling attachment is untouched.
+    assert [e["id"] for e in (await c.get(f"{API}/papers/{pid}/epubs")).json()] == [keep]
+    dl = await c.get(f"{API}/papers/{pid}/epubs/{keep}/download")
+    assert dl.status_code == 200 and dl.content == raw
+
+    # Concurrent deletes of the last attachment also remove the per-paper directory.
+    codes2 = sorted(
+        r.status_code for r in await asyncio.gather(*(c.delete(f"{API}/papers/{pid}/epubs/{keep}") for _ in range(3)))
+    )
+    assert codes2 == [204, 404, 404]
+    assert (await c.get(f"{API}/papers/{pid}/epubs")).json() == []
+    assert not (storage.library / "epubs" / pid).exists()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="race in app/api/v1/epubs.py download_paper_epub: the path is resolved before FileResponse stats/opens "
+    "it, so a DELETE landing in between makes the download fail (RuntimeError -> 500, or a truncated 200 after "
+    "the headers were sent) instead of a clean 404. Same pattern as GET /papers/{id}/file; not fixed here.",
+)
+async def test_api_download_racing_delete_returns_404(login, resolver, storage, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api.v1 import epubs as epubs_api
+
+    _, c = await login("epub-race-dl@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651896")
+    pid = paper["id"]
+    raw = _build_epub()
+    eid = (await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("r.epub", raw, EPUB_MEDIA_TYPE)})).json()["id"]
+
+    real_get = epubs.get_epub_file
+
+    def _get_then_concurrent_delete(paper_id, epub_id, root):
+        found = real_get(paper_id, epub_id, root)
+        # Deterministically reproduce a DELETE that completes right after the path was resolved.
+        assert epubs.delete_epub(paper_id, epub_id, root) is True
+        return found
+
+    monkeypatch.setattr(epubs_api.epubs, "get_epub_file", _get_then_concurrent_delete)
+    r = await c.get(f"{API}/papers/{pid}/epubs/{eid}/download")
+    assert r.status_code == 404
