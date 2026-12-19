@@ -94,6 +94,16 @@ export function doiFromUrl(url) {
     );
     return m ? m[1] : null;
   }
+  if (host === "pubs.rsc.org") {
+    const m = /^\/en\/content\/article(?:landing|html|pdf)\/\d{4}\/[a-z0-9-]+\/([a-z][a-z0-9]*\d[a-z0-9]*)(?:\.pdf)?\/?$/i.exec(
+      u.pathname,
+    );
+    return m && m[1].length >= 6 ? `10.1039/${m[1].toLowerCase()}` : null;
+  }
+  if (host === "iopscience.iop.org") {
+    const m = /^\/article\/(10\.\d{4,9}\/.+?)(?:\/(?:meta|pdf|ampdf))?\/?$/i.exec(u.pathname);
+    return m ? normalizeDoi(m[1]) : null;
+  }
   // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
   const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
   if (springer || /\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);
