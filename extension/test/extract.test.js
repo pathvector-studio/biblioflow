@@ -239,6 +239,47 @@ const cases = {
     pdfUrl:
       "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/fixture-item-0001/S000000002200001Xa.pdf/fixture-study.pdf",
   },
+  // Chemistry and physics publishers using standard citation_*/dc.* meta tags and public URL conventions.
+  acs: {
+    title: "Fixture Study on Catalytic Surface Reactions",
+    authors: ["Alice Example", "Bob Sample"],
+    year: 2024,
+    venue: "Journal of the American Chemical Society",
+    abstract: "Synthetic abstract for the ACS Publications fixture.",
+    doi: "10.1021/jacs.4c00001",
+    identifier: "10.1021/jacs.4c00001",
+    pdfUrl: "https://pubs.acs.org/doi/pdf/10.1021/jacs.4c00001",
+  },
+  rsc: {
+    title: "Fixture Synthesis of Porous Coordination Polymers",
+    authors: ["Carol Example", "Dan Sample"],
+    year: 2024,
+    venue: "Chemical Science",
+    abstract: "Synthetic abstract for the Royal Society of Chemistry fixture.",
+    doi: "10.1039/d4sc00001a",
+    identifier: "10.1039/d4sc00001a",
+    pdfUrl: "https://pubs.rsc.org/en/content/articlepdf/2024/sc/d4sc00001a",
+  },
+  iop: {
+    title: "Fixture Transport in Layered Semiconductor Nanowires",
+    authors: ["Erin Example", "Frank Sample"],
+    year: 2024,
+    venue: "Nanotechnology",
+    abstract: "Synthetic abstract for the IOP Publishing fixture.",
+    doi: "10.1088/1361-6528/ad0001",
+    identifier: "10.1088/1361-6528/ad0001",
+    pdfUrl: "https://iopscience.iop.org/article/10.1088/1361-6528/ad0001/pdf",
+  },
+  aip: {
+    title: "Fixture Study on Thin-Film Conductivity",
+    authors: ["Example, Grace", "Sample, Henry"],
+    year: 2024,
+    venue: "Journal of Applied Physics",
+    abstract: "Synthetic abstract for the AIP Publishing fixture.",
+    doi: "10.1063/5.0190001",
+    identifier: "10.1063/5.0190001",
+    pdfUrl: "https://pubs.aip.org/aip/jap/article-pdf/135/1/015101/19000001/015101_1_5.0190001.pdf",
+  },
 };
 
 for (const [name, expected] of Object.entries(cases)) {
@@ -725,4 +766,58 @@ test("extract: unrelated pages and non-article paths do not pick up a DOI", () =
   });
   assert.equal(prose.doi, null);
   assert.equal(prose.identifier, null);
+});
+
+test("extract: ACS, RSC, IOP, and AIP URL-only fallbacks and non-matching pages", () => {
+  const ids = {
+    "https://pubs.acs.org/doi/10.1021/jacs.4c00001": "10.1021/jacs.4c00001",
+    "https://pubs.acs.org/doi/full/10.1021/jacs.4c00001": "10.1021/jacs.4c00001",
+    "https://pubs.acs.org/doi/abs/10.1021/jacs.4c00001": "10.1021/jacs.4c00001",
+    "https://pubs.acs.org/doi/pdf/10.1021/jacs.4c00001": "10.1021/jacs.4c00001",
+    "https://pubs.acs.org/doi/epdf/10.1021/jacs.4c00001?ref=article_openPDF": "10.1021/jacs.4c00001",
+    "https://pubs.rsc.org/en/content/articlelanding/2024/sc/d4sc00001a": "10.1039/d4sc00001a",
+    "https://pubs.rsc.org/en/content/articlehtml/2024/sc/d4sc00001a": "10.1039/d4sc00001a",
+    "https://pubs.rsc.org/en/content/articlepdf/2024/sc/d4sc00001a": "10.1039/d4sc00001a",
+    "https://pubs.rsc.org/en/content/articlepdf/2024/sc/D4SC00001A/": "10.1039/d4sc00001a",
+    "https://iopscience.iop.org/article/10.1088/1361-6528/ad0001": "10.1088/1361-6528/ad0001",
+    "https://iopscience.iop.org/article/10.1088/1361-6528/ad0001/meta": "10.1088/1361-6528/ad0001",
+    "https://iopscience.iop.org/article/10.1088/1361-6528/ad0001/pdf": "10.1088/1361-6528/ad0001",
+    "https://iopscience.iop.org/article/10.1088/1361-6528/ad0001/ampdf": "10.1088/1361-6528/ad0001",
+    "https://iopscience.iop.org/article/10.3847/1538-4357/ad0001/pdf": "10.3847/1538-4357/ad0001",
+    "https://pubs.aip.org/doi/10.1063/5.0190001": "10.1063/5.0190001",
+    "https://aip.scitation.org/doi/pdf/10.1063/5.0190001": "10.1063/5.0190001",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    assert.equal(doiFromUrl(url), doi, url);
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+
+  const noDoi = [
+    "https://pubs.acs.org/journal/jacsat",
+    "https://pubs.acs.org/toc/jacsat/current",
+    "https://pubs.rsc.org/en/journals/journal/sc",
+    "https://pubs.rsc.org/en/content/articlelanding/2024/sc/about",
+    "https://pubs.rsc.org/en/content/articlelanding/2024/sc/v1",
+    "https://pubs.rsc.org/en/content/ebook/978-1-00000-000-0",
+    "https://evilpubs.rsc.org/en/content/articlelanding/2024/sc/d4sc00001a",
+    "https://example.com/en/content/articlelanding/2024/sc/d4sc00001a",
+    "https://iopscience.iop.org/journal/1361-6528",
+    "https://iopscience.iop.org/issue/1361-6528/35/1",
+    "https://iopscience.iop.org/article/editorial-note",
+    "https://iopscience.iop.org/article/10.1088/",
+    "https://pubs.aip.org/aip/jap/article/135/1/015101/3000001/Fixture-Study-on-Thin-Film-Conductivity",
+    "https://pubs.aip.org/aip/jap/article-pdf/135/1/015101/19000001/015101_1_5.0190001.pdf",
+    "https://pubs.aip.org/aip/jap/issue/135/1",
+    "https://blog.example.org/chemistry/review?ref=10.1021/jacs.4c00001",
+    "https://example.org/news/2024/physics-highlights",
+  ];
+  for (const url of noDoi) {
+    assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);
+    const r = extract({ url, metas: [{ name: "og:title", content: "Unrelated Page" }] });
+    assert.equal(r.doi, null, `extract(${url}).doi`);
+    assert.equal(r.identifier, null, `extract(${url}).identifier`);
+  }
 });
