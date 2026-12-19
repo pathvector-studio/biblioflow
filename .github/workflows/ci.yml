@@ -274,6 +274,12 @@ jobs:
       - run: docker compose --profile cloudflare config -q
       - run: docker compose --profile tailscale config -q
       - run: docker compose -f docker-compose.yml -f .github/plugin-stub/compose.yml config -q
+      # docs/examples/metadata-enrichment-plugin: `docker compose config` only (nothing is built or started), and
+      # its README, compose file, Dockerfile and plugin.py agree. Its unit tests use loopback servers only.
+      - name: Metadata enrichment plugin example
+        run: |
+          python3 scripts/check-plugin-example.py
+          python3 -m unittest discover -s docs/examples/metadata-enrichment-plugin
       - name: A second instance gets its own container and network names
         run: |
           out="$(BF_INSTANCE=biblioflow-prod COMPOSE_PROJECT_NAME=biblioflow-prod docker compose --profile cloudflare config --format json)"

@@ -13,8 +13,11 @@ RUN apt-get update \
  && python -m pip uninstall -y pip \
  && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12
 
+# compose.example.yml mounts a named volume on /state (STATE_DB_PATH). An empty named volume takes the
+# owner of the image's directory; without it the volume is root-owned and the app cannot create its SQLite file.
 RUN groupadd --gid "${GID}" app \
- && useradd --uid "${UID}" --gid "${GID}" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app
+ && useradd --uid "${UID}" --gid "${GID}" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app \
+ && install -d -o app -g app -m 0700 /state
 
 WORKDIR /app
 COPY plugin.py enrichment-map.example.json ./
