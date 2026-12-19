@@ -112,6 +112,24 @@ gateway の `.grype.yaml` ignore 再確認期限（`2026-12-22`）が近いた�
 - **`valkey/valkey`**（現在: `docker-compose.yml`・`.github/workflows/ci.yml` で `valkey/valkey:9-alpine`、push `2026-12-09`）:
   - **上流の現状**: GitHub Releases 最新は引き続き `9.2.2`（`2026-12-09` 公開）。Docker Hub の `9-alpine`（浮動タグ、`9.2.2-alpine` / `9.2-alpine` / `9-alpine3.25` / `alpine` と同一 digest `sha256:ae04a502...`）の最終 push も `2026-12-09` のままで、安定版の後継タグは未公開（`unstable` / `unstable-alpine` のみ `2026-12-18`〜`19` 更新だが不安定版のため対象外）。
 
+### 2026-12-19 `valkey/valkey` イメージの Grype 実測比較（`main` = `b41d82d`、#275 追跡）
+`specs/release-smoke.md` の 2026-12-19 事前点検（#275）で code scanning（`image-valkey-valkey`、`b41d82d` 時点）に high 9 件が出た既定起動サービス `biblioflow-redis`（`docker-compose.yml`・`.github/workflows/ci.yml` の `valkey/valkey:9-alpine`）について、安定版タグへの変更で解消できるかを CI と同じ Grype 固定イメージ（`anchore/grype:v0.121.0@sha256:621d56d1...`、`--platform linux/amd64 --only-fixed`）で実測比較した（`unstable*` 系は対象外。本 PR ではイメージタグ・`.grype.yaml` は変更していない）。
+
+- **現行タグの code scanning high 9 件の内訳**: すべて Alpine 3.25 の `busybox` / `busybox-binsh` / `ssl_client`（`1.38.0-r9`）由来の 3 CVE（`CVE-2026-124747`〔修正 `1.38.0-r12`〕、`CVE-2026-38755`〔修正 `1.38.0-r13`〕、`CVE-2026-38753`〔修正 `1.38.0-r10`〕）× 3 パッケージ = 9 件（ほかに medium 3 件: `CVE-2025-60876`〔修正 `1.38.0-r11`〕× 3）。ローカル Grype 実測でも同一の 12 件を再現した。
+- **現行タグと安定版候補の Grype 実測比較（`linux/amd64`、`--only-fixed`）**:
+
+| イメージ / タグ | Docker Hub push | Index digest（先頭） | Critical | High | Medium | Low | 備考 |
+|---|---|---|---:|---:|---:|---:|---|
+| `valkey/valkey:9-alpine`（現行） | `2026-12-09` | `sha256:ae04a502...` | 0 | 9 | 3 | 0 | `9.2-alpine` / `9-alpine3.25` / `alpine` と同一 digest |
+| `valkey/valkey:9.2.2-alpine` | `2026-12-09` | `sha256:ae04a502...` | 0 | 9 | 3 | 0 | 固定タグだが `9-alpine` と同一 digest・同一検出 |
+| `valkey/valkey:9.2.2-trixie` | `2026-12-09` | `sha256:1789cb99...` | 0 | 6 | 10 | 5 | `9.2.2` / `9-trixie` / `9` / `latest` と同一 digest。Debian 13 の `login.defs`/`passwd`（`CVE-2026-150246` ×2）・`libc6`/`libc-bin`（`CVE-2026-84243` ×2、`CVE-2026-136270` ×2）で high 6 が残り、総件数も 21 件に増加 |
+| `valkey/valkey:9.2.1-alpine3.24` | `2026-12-05` | `sha256:89a978da...` | 1 | 15 | 3 | 0 | 旧パッチ・Alpine 3.24。`zlib` `CVE-2026-4738`（Critical 1）と `busybox` 系 high 15 で悪化 |
+| `valkey/valkey:8.1.13-alpine` | `2026-12-09` | `sha256:bed06242...` | 0 | 9 | 3 | 0 | Valkey 8.1 系（メジャーダウングレード）でも同じ Alpine 3.25 `busybox 1.38.0-r9` のため同一 |
+
+- **結論と次の一手**:
+  - **タグ変更だけでは直らない（上流の再ビルド・新安定版待ち）**。`2026-12-09` 時点で公開されている安定版 Alpine 系はすべて `busybox 1.38.0-r9` を含み high 9 件が同じ。Debian trixie 版（`9.2.2-trixie`）へ切り替えても Debian 13 OS パッケージ由来の high 6 件（総計 21 件）が残り、解消しない。
+  - `docker-compose.yml`・`.github/workflows/ci.yml` の `valkey/valkey:9-alpine` は現行のまま維持し、`.grype.yaml` への ignore 追加もしない（他者イメージは `image-scan.yml` で報告のみでありリリースゲート外）。
+  - Docker Hub の `valkey/valkey:9-alpine` が `busybox >= 1.38.0-r13` を含む Alpine 3.25 で再ビルド（digest が `sha256:ae04a502...` から更新）されるか、後継の安定版（`9.2.3-alpine` 等）が公開された時点で、`image-scan.yml` またはローカル Grype で high 0 件を確認し、必要に応じてタグ更新 PR を検討する。
 ### 2026-12-19 cloudflared・tailscale 後継候補の grype 実測とタグ更新（`main` = `b41d82d`）
 上の再確認で挙げた後継候補 2 つを、`image-scan.yml` の `pinned` ジョブと同じ条件（`anchore/grype:v0.121.0@sha256:621d56d1...`、`registry:<image>`、`--only-fixed`、`linux/amd64`、grype DB ビルド `2026-12-18T06:20:06Z`）で現行タグと並べて実測した。方針は「候補で悪化せず、改善が確認できたものだけタグを更新する」。`caddy`・`valkey`・`pgvector` のタグと `.grype.yaml` の ignore（期限 `2026-12-22`）は対象外で変更していない。
 
