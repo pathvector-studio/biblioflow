@@ -4,3 +4,5 @@
 f18ee0f119ff05dfe89e747139f7a5450474ebc2:backend/tests/test_importers.py:generic-api-key:114
 # docs/valkey-scan-2026-12-19: a Debian package name in a grype comparison table, not a secret.
 40a2966ebdaf414e23f2857241c65a95ca952b2c:specs/security-baseline.md:generic-api-key:126
+# Squash merge of the valkey scan: same Debian package name line, new commit hash.
+dbcfb8500d5c992af1117ab336a2fcc3edb8fbff:specs/security-baseline.md:generic-api-key:126
