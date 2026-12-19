@@ -228,6 +228,16 @@ const cases = {
     identifier: "10.1093/example/gkac001",
     pdfUrl: "https://academic.oup.com/example-journal/article-pdf/51/1/123/48000000/gkac001.pdf",
   },
+  "oxford-academic-advance": {
+    title: "Fixture Advance Article on Sequence Alignment",
+    authors: ["Example, Mira", "Sample, Noel"],
+    year: 2024,
+    venue: "Example Nucleic Research",
+    abstract: "Abstract text for the Oxford Academic advance article fixture.",
+    doi: "10.1093/example/gkae001",
+    identifier: "10.1093/example/gkae001",
+    pdfUrl: "https://academic.oup.com/example-journal/advance-article-pdf/doi/10.1093/example/gkae001/50000001/gkae001.pdf",
+  },
   "cambridge-core": {
     title: "Fixture Study on Formal Logic",
     authors: ["Mona Example", "Nathan Sample"],
@@ -1026,4 +1036,73 @@ test("extract: J-STAGE, CiNii Research, Copernicus, and BMJ URL-only fallbacks a
   assert.equal(cinii.doi, null);
   assert.equal(cinii.arxivId, null);
   assert.equal(cinii.identifier, null);
+});
+
+test("extract: Oxford Academic, Taylor & Francis, and Sage URL-only fallbacks and non-matching pages", () => {
+  const ids = {
+    // Before, the generic `/doi/` rule kept OUP's numeric article id (`10.1093/example/gkae001/7600001`).
+    "https://academic.oup.com/example-journal/advance-article/doi/10.1093/example/gkae001/7600001": "10.1093/example/gkae001",
+    "https://academic.oup.com/example-journal/advance-article/doi/10.1093/example/gkae001/7600001/": "10.1093/example/gkae001",
+    "https://academic.oup.com/example-journal/advance-article-abstract/doi/10.1093/example/gkae001/7600001": "10.1093/example/gkae001",
+    "https://academic.oup.com/example-journal/advance-article-pdf/doi/10.1093/example/gkae001/50000001/gkae001.pdf":
+      "10.1093/example/gkae001",
+    "https://academic.oup.com/example-journal/article/doi/10.1093/example/gkae001/7600001?login=false": "10.1093/example/gkae001",
+    "https://academic.oup.com/example-endo/advance-article/doi/10.1210/example/dgae001/7600002": "10.1210/example/dgae001",
+    // Shapes the OUP rule does not read fall through to the generic rule, as before.
+    "https://academic.oup.com/example-journal/advance-article/doi/10.1093/example/gkae001": "10.1093/example/gkae001",
+    // Atypon view pages of Taylor & Francis and Sage go through the generic `/doi/` rule.
+    "https://www.tandfonline.com/doi/full/10.1080/00000000.2023.0000001": "10.1080/00000000.2023.0000001",
+    "https://www.tandfonline.com/doi/abs/10.1080/00000000.2023.0000001?journalCode=fixture": "10.1080/00000000.2023.0000001",
+    "https://journals.sagepub.com/doi/full/10.1177/0000000023000001": "10.1177/0000000023000001",
+    "https://journals.sagepub.com/doi/abs/10.1177/0000000023000001": "10.1177/0000000023000001",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    assert.equal(doiFromUrl(url), doi, url);
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+
+  // The advance article fixture without its citation_doi still gives the DOI from the URL alone.
+  const page = load("oxford-academic-advance");
+  const noMetaDoi = extract({ ...page, metas: page.metas.filter((m) => m.name !== "citation_doi") });
+  assert.equal(noMetaDoi.doi, "10.1093/example/gkae001");
+  assert.equal(noMetaDoi.identifier, "10.1093/example/gkae001");
+
+  // Issue-based OUP URLs, Cambridge Core, ScienceDirect, MDPI, and JMIR URLs hold no DOI that can be read reliably;
+  // listings, searches, and look-alike hosts give nothing.
+  const noDoi = [
+    "https://academic.oup.com/example-journal/article/51/1/123/6999999",
+    "https://academic.oup.com/example-journal/article-pdf/51/1/123/48000000/gkac001.pdf",
+    "https://academic.oup.com/example-journal/advance-articles",
+    "https://academic.oup.com/example-journal/issue/51/1",
+    "https://academic.oup.com/example-journal/search-results?q=10.1093/example/gkae001",
+    "https://academic.oup.com/journals",
+    "https://www.cambridge.org/core/journals/example-review/article/fixture-study/fixture-item-0001",
+    "https://www.cambridge.org/core/journals/example-review/issue/fixture-issue-0001",
+    "https://www.cambridge.org/core/search?q=10.1017/fix.2024.1",
+    "https://www.sciencedirect.com/journal/example-journal",
+    "https://www.sciencedirect.com/search?qs=10.1016/j.example.2024.000001",
+    "https://www.mdpi.com/2079-9292/13/4/701",
+    "https://www.jmir.org/2024/1/e50123",
+    "https://www.tandfonline.com/action/doSearch?AllField=10.1080/00000000.2023.0000001",
+    "https://www.tandfonline.com/toc/fixture/current",
+    "https://journals.sagepub.com/toc/fixture/1/1",
+    "https://journals.sagepub.com/action/doSearch?AllField=10.1177/0000000023000001",
+    "https://academic.oup.com.example.com/example-journal/advance-article/example/gkae001/7600001",
+    "https://example.com/example-journal/advance-article/example/gkae001/7600001",
+  ];
+  for (const url of noDoi) {
+    assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);
+    const r = extract({ url, metas: [{ name: "og:title", content: "Unrelated Page" }] });
+    assert.equal(r.doi, null, `extract(${url}).doi`);
+    assert.equal(r.identifier, null, `extract(${url}).identifier`);
+  }
+
+  // The OUP rule is scoped to academic.oup.com: on other hosts the generic rule reads the path as before.
+  assert.equal(
+    doiFromUrl("https://academic.oup.com.example.com/j/advance-article/doi/10.1093/example/gkae001/7600001"),
+    "10.1093/example/gkae001/7600001",
+  );
 });

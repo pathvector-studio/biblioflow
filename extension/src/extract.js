@@ -135,6 +135,16 @@ export function doiFromUrl(url) {
     );
     if (m) return `10.1136/${m[1].toLowerCase()}`;
   }
+  // Oxford Academic: pages published before an issue (and some continuous-publication ones) hold the DOI followed by
+  // the site's numeric article id (`/<journal>/advance-article/doi/10.1093/<journal>/<suffix>/<id>[/<file>]`); the
+  // generic rule below would keep that id. Only the `<prefix>/<journal>/<suffix>` shape of OUP's journal DOIs is
+  // read; other shapes fall through as before. Issue-based URLs (`/article/<vol>/<issue>/<page>/<id>`) hold no DOI.
+  if (host === "academic.oup.com") {
+    const m = /^\/[a-z0-9_-]+\/(?:advance-)?article(?:-abstract|-pdf)?\/doi\/(10\.\d{4,9}\/[a-z0-9._-]+\/[a-z0-9._-]+)\/\d{5,}(?:\/[^/]+)?\/?$/i.exec(
+      u.pathname,
+    );
+    if (m) return normalizeDoi(m[1]);
+  }
   // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
   const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
   if (springer || /\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);
