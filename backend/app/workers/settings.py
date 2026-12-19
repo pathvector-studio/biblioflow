@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.db.session import dispose_engine, get_engine
 from app.services import webhooks
+from app.services.metadata_plugins.enrich import ENRICH_MAX_TRIES, ENRICH_TIMEOUT
 from app.workers.tasks import (
     EMBED_MAX_TRIES,
     EMBED_TIMEOUT,
@@ -18,6 +19,7 @@ from app.workers.tasks import (
     deliver_webhook,
     dispatch_webhook_events,
     embed_paper,
+    enrich_paper,
     process_paper,
     purge_old_conversations,
     run_import_job,
@@ -64,6 +66,8 @@ class WorkerSettings:
         # Outgoing webhooks: the fan-out runs once; each delivery retries itself (Retry) up to MAX_ATTEMPTS times.
         func(dispatch_webhook_events, timeout=120, max_tries=1, keep_result=0),
         func(deliver_webhook, timeout=WEBHOOK_DELIVERY_TIMEOUT, max_tries=webhooks.MAX_ATTEMPTS, keep_result=0),
+        # Metadata plugins: queued as enrich:<paper_id>; a transient failure retries the whole try (Retry).
+        func(enrich_paper, timeout=ENRICH_TIMEOUT, max_tries=ENRICH_MAX_TRIES, keep_result=0),
     ]
     cron_jobs = [
         cron(scan_watch_folder, run_at_startup=True, unique=True, timeout=300, **watch_cron_schedule(get_settings().watch_poll_seconds)),

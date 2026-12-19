@@ -507,3 +507,18 @@ async def deliver_webhook(ctx: dict[str, Any], webhook_id: str, event: dict[str,
     if result.retry:
         raise Retry(defer=webhooks.retry_delay(attempt))
     return result.outcome
+
+
+# ------------------------------------------------------------------ metadata plugins (stage 2)
+async def enrich_paper(ctx: dict[str, Any], paper_id: str) -> str:
+    """Fill the empty bibliographic fields of one paper from ``METADATA_PLUGINS`` (job id ``enrich:<paper_id>``).
+
+    A transient plugin failure retries the whole try (``enrich.ENRICH_MAX_TRIES`` in all); the last try applies
+    what the plugins that answered gave. See ``app.services.metadata_plugins.enrich``."""
+    from app.services.metadata_plugins import enrich
+
+    attempt = int(ctx.get("job_try", 1))
+    result = await enrich.enrich(paper_id, attempt=attempt, sessionmaker=get_sessionmaker(), redis=ctx.get("redis"))
+    if result.retry:
+        raise Retry(defer=enrich.retry_delay(attempt))
+    return result.outcome
