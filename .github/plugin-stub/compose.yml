@@ -1,0 +1,41 @@
+# CI only (the compose job in .github/workflows/ci.yml): a test stub for the metadata plugin protocol, added the way
+# docs/integrations.md tells administrators to add a plugin. Not an official plugin and not shipped as an image.
+#   docker compose -f docker-compose.yml -f .github/plugin-stub/compose.yml up -d --wait
+# with METADATA_PLUGINS=stub=http://biblioflow-plugin-stub:8080 in .env.
+services:
+  biblioflow-plugin-stub:
+    build:
+      context: ./backend
+      args:
+        UID: ${APP_UID:-1000}
+        GID: ${APP_GID:-1000}
+    container_name: ${BF_INSTANCE:-biblioflow}-plugin-stub
+    command: ["python", "-I", "/stub/stub.py"]
+    # No env_file: the stub must not see BiblioFlow's .env.
+    volumes:
+      - ./.github/plugin-stub/stub.py:/stub/stub.py:ro
+    expose:
+      - "8080"
+    networks:
+      - biblioflow-plugins
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped

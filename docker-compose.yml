@@ -116,6 +116,11 @@ services:
     build: *backend-build
     container_name: ${BF_INSTANCE:-biblioflow}-worker
     command: ["arq", "app.workers.settings.WorkerSettings"]
+    # biblioflow-plugins: only the worker asks metadata plugins (METADATA_PLUGINS, empty by default = nothing is sent).
+    networks:
+      - biblioflow-internal
+      - biblioflow-edge
+      - biblioflow-plugins
     healthcheck:
       test: ["CMD", "python", "-c", "import os,redis; redis.Redis.from_url(os.environ['REDIS_URL']).ping()"]
       interval: 15s
@@ -331,6 +336,13 @@ networks:
   biblioflow-edge:
     name: ${BF_INSTANCE:-biblioflow}-edge
     driver: bridge
+  # Metadata plugins (docs/integrations.md, "Metadata plugins"): containers an administrator adds in an override file.
+  # Only the worker joins it, and it listens on no port, so a plugin cannot reach the API, the database or Valkey.
+  # Nothing else joins by default; a plugin that needs the internet also joins an egress network of its own.
+  biblioflow-plugins:
+    name: ${BF_INSTANCE:-biblioflow}-plugins
+    driver: bridge
+    internal: true
 
 volumes:
   pgdata:
