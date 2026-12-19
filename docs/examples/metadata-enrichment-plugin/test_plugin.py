@@ -7,8 +7,12 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import secrets
+import signal
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -488,6 +492,159 @@ class TestHttpEndToEndAndIdempotency(unittest.TestCase):
         self.assertEqual(status, 202)
         self.plugin.wait_idle()
         self.assertEqual(len(self.mock_api.requests), 2)
+
+
+class TestRealProcess(unittest.TestCase):
+    """``python3 plugin.py`` as a real process configured only by its environment (``PluginConfig.from_env``) and the
+    shipped ``enrichment-map.example.json``, bound to 127.0.0.1 and talking to the loopback mock API above.
+
+    The classes above run ``create_server`` in a thread with an in-memory map; this one covers ``main()``: start-up,
+    a found and a not-found enrichment, invalid deliveries, a configuration error and a clean SIGTERM shutdown.
+    """
+
+    HERE = Path(__file__).resolve().parent
+    FOUND_DOI = "10.1145/3651890"  # in enrichment-map.example.json
+    MISSING_DOI = "10.9999/not-in-the-map"
+
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        self.secret = _runtime_webhook_secret()
+        self.pat = _runtime_pat()
+        self.found_id = str(uuid.uuid4())
+        self.missing_id = str(uuid.uuid4())
+        self.mock_api = _MockBiblioFlowAPI(
+            self.pat,
+            {
+                self.found_id: {"id": self.found_id, "doi": self.FOUND_DOI, "year": None, "venue": None, "tags": []},
+                self.missing_id: {"id": self.missing_id, "doi": self.MISSING_DOI, "year": None, "venue": None, "tags": []},
+            },
+        )
+        self.addCleanup(self.mock_api.close)
+
+    def _env(self, **overrides: str) -> dict[str, str]:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("BIBLIOFLOW_", "PLUGIN_"))}
+        env.update(
+            BIBLIOFLOW_WEBHOOK_SECRET=self.secret,
+            BIBLIOFLOW_PAT=self.pat,
+            BIBLIOFLOW_API_URL=self.mock_api.base_url,
+            PLUGIN_HOST="127.0.0.1",
+            PLUGIN_PORT=str(self.port),
+            STATE_DB_PATH=str(Path(self.tmpdir.name) / "state.db"),
+            ENRICHMENT_MAP_PATH=str(self.HERE / "enrichment-map.example.json"),
+            PYTHONUNBUFFERED="1",
+        )
+        env.update(overrides)
+        return env
+
+    def _free_port(self) -> int:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            return s.getsockname()[1]
+
+    def _start(self) -> subprocess.Popen[bytes]:
+        self.port = self._free_port()
+        proc = subprocess.Popen(
+            [sys.executable, str(self.HERE / "plugin.py")],
+            env=self._env(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                self.fail(f"plugin exited early with {proc.returncode}")
+            try:
+                if _send_raw(("127.0.0.1", self.port), "GET", "/healthz", {})[0] == 200:
+                    return proc
+            except OSError:
+                time.sleep(0.05)
+        proc.kill()
+        self.fail("plugin did not answer /healthz")
+
+    def _deliver(self, paper_id: str, *, secret: str | None = None) -> int:
+        ev = _make_event("paper.created", subject_id=paper_id)
+        body = _encode_event(ev)
+        ts = str(int(time.time()))
+        headers = {
+            "Content-Type": "application/json",
+            "Content-Length": str(len(body)),
+            "X-BiblioFlow-Timestamp": ts,
+            "X-BiblioFlow-Signature": _sign(secret or self.secret, ts, body),
+            "X-BiblioFlow-Event-Id": ev["id"],
+            "X-BiblioFlow-Event": ev["type"],
+        }
+        return _send_raw(("127.0.0.1", self.port), "POST", "/webhook", headers, body)[0]
+
+    def _wait_for_requests(self, count: int) -> None:
+        deadline = time.monotonic() + 10
+        while len(self.mock_api.requests) < count and time.monotonic() < deadline:
+            time.sleep(0.05)
+        time.sleep(0.2)  # let a request that should not happen show up
+
+    def test_found_not_found_and_invalid_against_a_running_process(self) -> None:
+        proc = self._start()
+        try:
+            # found: the DOI is in the shipped map -> GET, then a fill-missing-only PATCH.
+            self.assertEqual(self._deliver(self.found_id), 202)
+            self._wait_for_requests(2)
+            self.assertEqual(
+                self.mock_api.requests,
+                [
+                    ("GET", f"/api/v1/papers/{self.found_id}", None),
+                    (
+                        "PATCH",
+                        f"/api/v1/papers/{self.found_id}",
+                        {"year": 2024, "venue": "ACM SIGCOMM", "publisher": "ACM", "tags": ["networking", "enriched"]},
+                    ),
+                ],
+            )
+
+            # not found: the DOI is not in the map -> GET only, no PATCH.
+            self.assertEqual(self._deliver(self.missing_id), 202)
+            self._wait_for_requests(3)
+            self.assertEqual(self.mock_api.requests[2:], [("GET", f"/api/v1/papers/{self.missing_id}", None)])
+
+            # invalid input: wrong signature -> 401, signed non-JSON -> 400, signed non-UUID subject -> 400.
+            self.assertEqual(self._deliver(self.found_id, secret=_runtime_webhook_secret()), 401)
+            ts = str(int(time.time()))
+            bad = b"{broken"
+            status, _ = _send_raw(
+                ("127.0.0.1", self.port),
+                "POST",
+                "/webhook",
+                {"Content-Length": str(len(bad)), "X-BiblioFlow-Timestamp": ts, "X-BiblioFlow-Signature": _sign(self.secret, ts, bad)},
+                bad,
+            )
+            self.assertEqual(status, 400)
+            self.assertEqual(self._deliver("../tokens"), 400)
+            time.sleep(0.2)
+            self.assertEqual(len(self.mock_api.requests), 3)
+        finally:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                out, _ = proc.communicate(timeout=10)
+            except Exception:
+                proc.kill()
+                raise
+        self.assertEqual(proc.returncode, 0)
+        log = out.decode("utf-8", "replace")
+        self.assertIn("enriched fields", log)
+        self.assertIn("nothing to enrich", log)
+        self.assertNotIn(self.secret, log)
+        self.assertNotIn(self.pat, log)
+
+    def test_missing_configuration_exits_2_without_listening(self) -> None:
+        self.port = self._free_port()
+        result = subprocess.run(
+            [sys.executable, str(self.HERE / "plugin.py")],
+            env=self._env(BIBLIOFLOW_PAT=""),
+            capture_output=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"BIBLIOFLOW_PAT is required", result.stderr)
+        self.assertNotIn(self.secret.encode(), result.stderr + result.stdout)
 
 
 if __name__ == "__main__":
