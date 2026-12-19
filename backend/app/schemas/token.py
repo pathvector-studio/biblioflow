@@ -14,7 +14,11 @@ class TokenCreate(BaseModel):
     scopes: list[Scope] = Field(min_length=1)
     expires_in_days: int | None = Field(default=90, ge=1, le=3650)
 
-    _no_nul = field_validator("name")(reject_nul)
+    @field_validator("name", mode="before")
+    @classmethod
+    def _clean_name(cls, v: object) -> object:
+        # Strip before the length check so a blank name is a 422 (same as WorkspaceCreate).
+        return reject_nul(v.strip()) if isinstance(v, str) else v
 
     @field_validator("scopes")
     @classmethod
