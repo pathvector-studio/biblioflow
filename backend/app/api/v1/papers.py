@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
+import stat
 import uuid
 from collections.abc import AsyncIterator
-from pathlib import PurePosixPath
-from typing import Any
+from contextlib import asynccontextmanager
+from pathlib import Path, PurePosixPath
+from typing import Any, BinaryIO
 
+import anyio
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -773,6 +777,48 @@ def _etag_matches(header: str | None, etag: str) -> bool:
     return header.strip() == "*" or etag in {t.strip().removeprefix("W/") for t in header.split(",")}
 
 
+class OpenedFileResponse(FileResponse):
+    """A ``FileResponse`` that streams a file already opened by the handler.
+
+    Plain ``FileResponse`` stats and opens the path only when it is sent, after the handler has returned,
+    so a concurrent delete in between turns into a 500 (``RuntimeError``) or a cut-off 200. Opening first
+    lets the handler answer a clean 404, and once open the descriptor keeps the whole file readable even if
+    it is unlinked. Streaming, ranges and HEAD are Starlette's; only the path-based steps are replaced.
+    """
+
+    def __init__(self, file: BinaryIO, stat_result: os.stat_result, path: Path, **kwargs: Any) -> None:
+        self._file = file
+        super().__init__(path, stat_result=stat_result, **kwargs)
+
+    @classmethod
+    def open(cls, path: Path, **kwargs: Any) -> OpenedFileResponse:
+        """Open ``path`` now; raise ``FileNotFoundError`` if it is gone or not a regular file."""
+        try:
+            file = open(path, "rb")  # noqa: SIM115 - closed by __call__
+        except (IsADirectoryError, NotADirectoryError):
+            raise FileNotFoundError(path) from None
+        try:
+            st = os.fstat(file.fileno())
+            if not stat.S_ISREG(st.st_mode):
+                raise FileNotFoundError(path)
+            return cls(file, st, path, **kwargs)
+        except BaseException:
+            file.close()
+            raise
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        # "http.response.pathsend" would make the server reopen the path; serve from the descriptor instead.
+        extensions = {k: v for k, v in scope.get("extensions", {}).items() if k != "http.response.pathsend"}
+        try:
+            await super().__call__({**scope, "extensions": extensions}, receive, send)
+        finally:
+            self._file.close()
+
+    @asynccontextmanager
+    async def _open_file(self) -> AsyncIterator[anyio.AsyncFile[bytes]]:
+        yield anyio.AsyncFile(self._file)  # closed by __call__ (Starlette opens at most once per response)
+
+
 @router.get("/{paper_id}/file", response_model=None)
 async def get_paper_file(
     paper_id: uuid.UUID,
@@ -795,10 +841,14 @@ async def get_paper_file(
         if _etag_matches(request.headers.get("if-none-match"), headers["ETag"]):
             return Response(status_code=304, headers=headers)
     filename = re.sub(r"[^A-Za-z0-9._-]", "_", PurePosixPath(paper.relative_file_path).name) or "paper.pdf"
-    return FileResponse(
-        path,
-        media_type="application/pdf",
-        filename=filename,
-        content_disposition_type="inline",
-        headers=headers,
-    )
+    try:
+        # Opened here so a file removed after the check above is a 404, not a 500 or a cut-off 200.
+        return OpenedFileResponse.open(
+            path,
+            media_type="application/pdf",
+            filename=filename,
+            content_disposition_type="inline",
+            headers=headers,
+        )
+    except FileNotFoundError:
+        raise not_found() from None

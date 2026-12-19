@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 
 import pytest
@@ -284,6 +285,78 @@ async def test_file_download(login, resolver, storage, enqueued):
     assert (await a.get(f"{API}/papers/{nofile['id']}/file")).status_code == 404
 
     pdf_files(storage.library)[0].unlink()
+    assert (await a.get(f"{API}/papers/{pid}/file")).status_code == 404
+
+
+async def test_file_download_racing_delete_returns_404(login, resolver, storage, enqueued, monkeypatch):
+    # Same shape as the EPUB download race: the file disappears after the handler checked it but before it
+    # is opened. This used to surface as a 500 (FileResponse's RuntimeError) instead of a clean 404.
+    from app.api.v1 import papers as papers_api
+
+    _, a = await login("a@example.com")
+    data = make_pdf(["arXiv:2405.12345v1 [cs.NI]"])
+    r = await _upload(a, data)
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    (stored,) = pdf_files(storage.library)
+
+    real_resolve = papers_api.resolve_in_library
+
+    def _resolve_then_delete_after_check(relative, root):
+        path = real_resolve(relative, root)
+
+        class _DeletedAfterCheck(type(path)):
+            def is_file(self) -> bool:
+                found = super().is_file()
+                self.unlink()  # a concurrent removal lands right after the existence check
+                return found
+
+        return _DeletedAfterCheck(path)
+
+    monkeypatch.setattr(papers_api, "resolve_in_library", _resolve_then_delete_after_check)
+    for headers in ({}, {"Range": "bytes=0-9"}, {"If-None-Match": '"other"'}):
+        stored.write_bytes(data)  # re-arm the race for each case
+        r = await a.get(f"{API}/papers/{pid}/file", headers=headers)
+        assert r.status_code == 404, (headers, r.status_code)
+        assert r.json() == {"detail": "Not found"}
+        assert not stored.exists()
+
+
+async def test_file_download_deleted_after_open_is_served_whole(login, resolver, storage, enqueued, monkeypatch):
+    # Once the handler has opened the PDF, removing it no longer affects the response: the full body (or the
+    # requested range) is sent with a Content-Length that matches it, never a cut-off 200.
+    from app.api.v1 import papers as papers_api
+
+    _, a = await login("a@example.com")
+    data = make_pdf(["arXiv:2405.12345v1 [cs.NI]"])
+    r = await _upload(a, data)
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    etag = f'"{hashlib.sha256(data).hexdigest()}"'
+    (stored,) = pdf_files(storage.library)
+
+    real_open = papers_api.OpenedFileResponse.open.__func__
+
+    def _open_then_delete(cls, path, **kwargs):
+        response = real_open(cls, path, **kwargs)
+        path.unlink()  # a concurrent removal lands after the open, before the body is sent
+        return response
+
+    monkeypatch.setattr(papers_api.OpenedFileResponse, "open", classmethod(_open_then_delete))
+    f = await a.get(f"{API}/papers/{pid}/file")
+    assert f.status_code == 200 and f.content == data
+    assert f.headers["content-length"] == str(len(data))
+    assert f.headers["etag"] == etag and f.headers["content-type"] == "application/pdf"
+    assert f.headers["content-disposition"].startswith("inline")
+    assert not stored.exists()
+
+    stored.write_bytes(data)
+    ranged = await a.get(f"{API}/papers/{pid}/file", headers={"Range": "bytes=0-9"})
+    assert ranged.status_code == 206 and ranged.content == data[:10] and ranged.headers["etag"] == etag
+    assert ranged.headers["content-range"] == f"bytes 0-9/{len(data)}"
+    assert not stored.exists()
+
+    # With the file gone for good, the next download is a plain 404.
     assert (await a.get(f"{API}/papers/{pid}/file")).status_code == 404
 
 

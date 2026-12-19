@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import uuid
 import zipfile
@@ -1274,12 +1275,6 @@ async def test_api_concurrent_deletes_of_the_same_attachment(login, resolver, st
     assert not (storage.library / "epubs" / pid).exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="race in app/api/v1/epubs.py download_paper_epub: the path is resolved before FileResponse stats/opens "
-    "it, so a DELETE landing in between makes the download fail (RuntimeError -> 500, or a truncated 200 after "
-    "the headers were sent) instead of a clean 404. Same pattern as GET /papers/{id}/file; not fixed here.",
-)
 async def test_api_download_racing_delete_returns_404(login, resolver, storage, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.api.v1 import epubs as epubs_api
 
@@ -1299,4 +1294,39 @@ async def test_api_download_racing_delete_returns_404(login, resolver, storage, 
 
     monkeypatch.setattr(epubs_api.epubs, "get_epub_file", _get_then_concurrent_delete)
     r = await c.get(f"{API}/papers/{pid}/epubs/{eid}/download")
+    # Used to be a 500 (FileResponse's RuntimeError) or a cut-off 200; the handler now opens the file itself.
     assert r.status_code == 404
+    assert r.json() == {"detail": "Not found"}
+    assert (await c.get(f"{API}/papers/{pid}/epubs")).json() == []
+
+
+async def test_api_download_deleted_after_open_is_served_whole(
+    login, resolver, storage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.api.v1 import epubs as epubs_api
+
+    _, c = await login("epub-race-open@example.com")
+    paper = await _create_paper(c, resolver, doi="10.1145/3651897")
+    pid = paper["id"]
+    raw = _build_epub()
+    eid = (await c.post(f"{API}/papers/{pid}/epubs", files={"file": ("r.epub", raw, EPUB_MEDIA_TYPE)})).json()["id"]
+
+    real_open = epubs_api.OpenedFileResponse.open.__func__
+
+    def _open_then_concurrent_delete(cls, path, **kwargs):
+        response = real_open(cls, path, **kwargs)
+        # A DELETE that completes after the handler opened the file but before the body is sent.
+        assert epubs.delete_epub(uuid.UUID(pid), uuid.UUID(eid), storage.library) is True
+        assert not path.exists()
+        return response
+
+    monkeypatch.setattr(epubs_api.OpenedFileResponse, "open", classmethod(_open_then_concurrent_delete))
+    r = await c.get(f"{API}/papers/{pid}/epubs/{eid}/download")
+    # The open descriptor keeps the whole file: a complete 200 with the headers of the normal download.
+    assert r.status_code == 200 and r.content == raw
+    assert r.headers["content-length"] == str(len(raw))
+    assert r.headers["etag"] == '"' + hashlib.sha256(raw).hexdigest() + '"'
+    assert r.headers["content-security-policy"] == EPUB_DOWNLOAD_CSP
+    assert r.headers["content-disposition"].startswith("attachment")
+    # Afterwards it is gone for good.
+    assert (await c.get(f"{API}/papers/{pid}/epubs/{eid}/download")).status_code == 404
