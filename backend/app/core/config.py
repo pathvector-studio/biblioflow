@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.services.metadata_plugins.config import MetadataPlugin, parse_metadata_plugins
 from app.services.storage.paths import DEFAULT_TEMPLATE, validate_template
 
 SESSION_COOKIE_NAME = "bf_session"
@@ -14,7 +15,10 @@ EMBEDDING_DIMENSION = 1024  # fixed by the DB schema (vector(1024))
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(case_sensitive=False, extra="ignore", env_ignore_empty=True)
+    # hide_input_in_errors: a startup error names the setting, never its value (secrets, plugin URL paths).
+    model_config = SettingsConfigDict(
+        case_sensitive=False, extra="ignore", env_ignore_empty=True, hide_input_in_errors=True
+    )
 
     database_url: SecretStr
     test_database_url: SecretStr | None = None
@@ -51,6 +55,9 @@ class Settings(BaseSettings):
     # Outgoing webhooks (specs/plugin-system.md, Q2): private addresses are refused unless the admin lists the host
     # name or a CIDR here (comma separated, e.g. "n8n.lab.example,10.20.0.0/16"). Loopback and link-local stay refused.
     webhook_allowed_private_hosts: str = ""
+    # Metadata plugins (specs/plugin-stage2-metadata.md 6): "name=url,..." (at most 4, in priority order). Empty = off.
+    # A SecretStr because a URL path may carry a token; checked when the settings load (a bad value stops startup).
+    metadata_plugins: SecretStr = SecretStr("")
 
     # Chat / vision (Phase 3d). Off by default (`none`): chat and explain-region answer 503 `llm_disabled`.
     # The model string handed to LiteLLM is built from the provider (see `app.services.llm`).
@@ -110,6 +117,17 @@ class Settings(BaseSettings):
     @classmethod
     def _check_template(cls, v: str) -> str:
         return validate_template(v)
+
+    @field_validator("metadata_plugins")
+    @classmethod
+    def _check_metadata_plugins(cls, v: SecretStr) -> SecretStr:
+        parse_metadata_plugins(v.get_secret_value())
+        return v
+
+    @property
+    def metadata_plugin_list(self) -> tuple[MetadataPlugin, ...]:
+        """The configured plugins in priority order (empty when ``METADATA_PLUGINS`` is unset)."""
+        return parse_metadata_plugins(self.metadata_plugins.get_secret_value())
 
     @model_validator(mode="after")
     def _check_dim(self) -> Settings:
