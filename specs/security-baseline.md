@@ -142,3 +142,25 @@ gateway の `.grype.yaml` ignore 再確認期限（`2026-12-22`）が近いた�
 
 - **cloudflared → `2026.12.2` に更新した**: 現行の high 16 件（Go stdlib `go1.27.4` 4 件、`golang.org/x/net v0.62.0` 1 件、Debian 13 `libssl3t64` 9 件・`libc6` 2 件）がすべて消え、修正版のある検出は 0 件になった。`linux/amd64`・`linux/arm64` の両方で `USER 65532:65532`・`ENTRYPOINT ["cloudflared"]`・`NO_AUTOUPDATE=true` が現行と同じで、healthcheck が使う `cloudflared tunnel ready` も存在する。compose の `command`・`profiles: ["cloudflare"]`・ネットワーク・`read_only` は変えていない。
 - **tailscale は `v1.106.5` のまま（改善なし）**: digest は別だが、検出は件数・内容とも同一だった（3 バイナリ `tailscale`・`tailscaled`・`containerboot` の Go stdlib `go1.27.4` 4 件 + `x/net v0.62.0` 1 件 = 15 件と、Alpine の `busybox` / `busybox-binsh` / `ssl_client` `1.37.0-r32` の 4 件 × 3 = 12 件）。2026-12-17 時点の code scanning では 15 件だったが、grype DB の更新で busybox の 12 件が加わった。Go `1.27.5+` と新しい Alpine パッケージを含む上流版（`v1.106.7` 以降が Docker Hub に出たとき）を同じ方法で測り直す。
+
+### 2026-12-19 `pgvector/pgvector` イメージの Grype 実測比較（`main` = `dbcfb85`）
+code scanning（`image-pgvector-pgvector`）で high 10 件が報告されている既定起動サービス `biblioflow-db`（`docker-compose.yml`・`.github/workflows/ci.yml` の `pgvector/pgvector:pg16`）について、pg16 系の安定版タグへの変更で解消できるかを CI と同じ Grype 固定イメージ（`anchore/grype:v0.121.0@sha256:621d56d1...`、`--platform linux/amd64 --only-fixed`、Grype DB ビルド `2026-12-18T06:20:06Z`）で実測比較した（`unstable` 系は対象外。本 PR ではイメージタグ・`.grype.yaml` は変更していない）。
+
+- **現行タグの code scanning high 10 件の内訳**: すべて Debian 13（trixie）の OS パッケージ由来で、ローカル Grype 実測でも同一の 10 件（総計 38 件: high 10 / medium 18 / low 10）を再現した。
+  - shadow 系パッケージ（`login.defs` ほか、`1:4.17.4-2` → 修正 `1:4.17.5-0+deb13u1`）: `CVE-2026-150246` × 2
+  - glibc 系パッケージ（`libc6`・`libc-bin`・`libc-l10n`・`locales`、`2.41-12+deb13u5` → 修正 `2.41-12+deb13u6`）: `CVE-2026-84243` × 4、`CVE-2026-136270` × 4
+- **現行タグと安定版 pg16 候補の Grype 実測比較（`linux/amd64`、`--only-fixed`）**:
+
+| イメージ / タグ | Docker Hub push | Index digest（先頭） | Critical | High | Medium | Low | 備考 |
+|---|---|---|---:|---:|---:|---:|---|
+| `pgvector/pgvector:pg16`（現行） | `2026-12-08` | `sha256:e6d8e5e3...` | 0 | 10 | 18 | 10 | `1.0.0-pg16` / `pg16-trixie` / `1.0.0-pg16-trixie` と同一 digest |
+| `pgvector/pgvector:1.0.0-pg16` | `2026-12-08` | `sha256:e6d8e5e3...` | 0 | 10 | 18 | 10 | 固定タグだが `pg16` と同一 digest・同一検出 |
+| `pgvector/pgvector:1.0.0-pg16-bookworm` | `2026-12-08` | `sha256:074426f8...` | 0 | 29 | 31 | 6 | `pg16-bookworm` と同一 digest。Debian 12 ベースで high が増加し collation 差リスクあり |
+| `pgvector/pgvector:0.8.7-pg16-trixie` | `2026-11-12` | `sha256:c28c0b70...` | 0 | 74 | 112 | 22 | 旧版・旧 Debian 13 ベースで大幅に悪化 |
+| `pgvector/pgvector:0.8.7-pg16-bookworm` | `2026-11-12` | `sha256:484e8380...` | 0 | 29 | 32 | 6 | `0.8.7-pg16` と同一 digest。旧版 Debian 12 ベースで悪化 |
+
+- **bookworm 候補で増加した high 29 件の主な内訳**: Debian 12 の `util-linux` 系 9 パッケージ（`CVE-2026-53613`・`CVE-2026-53615` × 9 = 18 件）、`libpam` 系 4 パッケージ（`CVE-2025-6020` × 4）、glibc 系 4 パッケージ（`CVE-2026-136270` × 4）、shadow 系 2 パッケージ（`CVE-2026-150246` × 2）、`zlib1g`（`CVE-2026-85091` × 1）。なお、上流 `pgvector/pgvector` には Alpine 版タグの提供がなく、新メジャー系列（`pg17`〜`pg19`）も同日 `2026-12-08` ビルドの Debian 13 ベースかつ既存 `pgdata` との互換性がない。
+- **結論と次の一手**:
+  - **pg16 系のタグ変更では直らない（上流の再ビルド待ち）**。現行 `pg16` と最新固定タグ `1.0.0-pg16` / `pg16-trixie` は同一 digest・同一検出（high 10 件）であり、bookworm 候補（high 29 件）や旧 `0.8.7` 系（high 29〜74 件）へ切り替えると脆弱性件数が悪化し、bookworm への変更は glibc / collation 差によるインデックス再構築リスクも伴う。
+  - `docker-compose.yml`・`.github/workflows/ci.yml` の `pgvector/pgvector:pg16` は現行のまま維持し、`.grype.yaml` への ignore 追加もしない（他者イメージは `image-scan.yml` で報告のみでありリリースゲート外）。
+  - Docker Hub の `pgvector/pgvector:pg16` が修正済み Debian 13 パッケージ（shadow `1:4.17.5-0+deb13u1`・glibc `2.41-12+deb13u6` 以降）を取り込んで再ビルド（現行の digest から更新）された時点で、`image-scan.yml` またはローカル Grype で high 0 件を確認する（浮動タグ `pg16` のため再ビルド後は次回 pull / CI 実行で自動反映される）。
