@@ -2,6 +2,55 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-19: v0.5.0（MINOR）事前点検の更新（今の `main`）
+
+- 対象: `main` = `907fa67`（#271 まで。2026-12-16 の点検 `78fef8c` から 88 コミット）。リリース PR はまだないので、2026-12-16 の節と同じく**リリース PR のマージ後のコミットでもう一度行う**前提の事前点検。
+- やったこと: GitHub の CI・code scanning・Dependabot の状態を `gh` で読み、CI の `upgrade`・`compose`・`installer` ジョブのログを読み、手元で `scripts/version.py check` を実行し、`CHANGELOG.md` の `[Unreleased]` と `git` の履歴を突き合わせた。本番・タグ・リリース・デプロイ・ブラウザには触れていない。GitHub 側の状態（アラートの dismiss など）も変えていない。
+- 凡例は 2026-12-16 の節と同じ（✅ 充足 ／ ❌ 未充足 ／ ⏳ かおるの判断待ち ／ 🔁 リリースコミットで再確認）。
+
+### 一時インスタンスでの手動確認は今回は行っていない
+
+- 2026-12-15 と同じ手順（`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポートを分けた一時インスタンスで `install.sh` と `scripts/upgrade-test.sh`）を予定していたが、このセッションでは**環境変数を付けたコマンド（`UPGRADE_INSTANCE=… scripts/upgrade-test.sh …`・`BIBLIOFLOW_DIR=… bash install.sh` など）がエージェントの権限設定で承認待ちになり、実行できなかった**。どちらのスクリプトもインスタンス名・ディレクトリ・ポートを環境変数でしか受け取らない。既定値（プロジェクト名 `biblioflow`・ポート 3000・`~/biblioflow`）のまま動かすと開発環境とぶつかるので、その形でも実行していない。一時インスタンスは起動しておらず、片付けるコンテナ・ボリューム・イメージもない。
+- 代わりに、同じ内容を自動で行う `907fa67` の CI のジョブ（`upgrade`・`compose`・`installer`）の結果とログを記録した（下の表の 8〜10）。手動での再確認は、環境変数を渡せるセッション（または保守者の手元）で、2026-12-15 の節のコマンドをインスタンス名とポートだけ変えて行う。
+- 前回の手動確認（`bef68e3`）からの製品の差分のうち、インストール・アップグレードに関わるもの: マイグレーションの追加はない（head は今も `0016`）。`install.sh`・`docker-compose.yml`・`deploy/`・`backend/Dockerfile` は 2026-12-16 の点検（`78fef8c`）以降に変更がない。`78fef8c` 以降で関係するのは、frontend の依存の patch/minor 更新（#224）と、`scripts/backup.sh`・`scripts/version.py` の入力検査の最小修正（#204・#263）だけ。
+
+### チェックリスト（`RELEASING.md` の 2 と条件付きリリースの前提）
+
+| # | 項目 | 確かめた方法 | 結果 |
+|---|---|---|---|
+| 1 | private-info | `907fa67` の push の CI `private-info` ジョブ | ✅ success 🔁 |
+| 2 | CI 全 pass | `907fa67` の push: CI（zizmor・compose・extension・mcp・version・private-info・frontend・installer・backend・upgrade）、API compatibility、Audit、CodeQL、Image scan | ✅ すべて success（CI run `50428261182` の 10 ジョブ、API compatibility `50428260852`、Audit `50428260856`、CodeQL `50428260874`、Image scan `50428260867`）。その前の #272・#270・#269 の push の CI は後続の push で取り消された（`cancelled`。concurrency の想定どおり） 🔁 |
+| 3 | CodeQL の open high/critical | `code-scanning/alerts?state=open` を tool 別に集計 | ✅ 0 件（open の CodeQL アラート自体が 0） |
+| 4 | 自前イメージ（api・frontend・gateway）の open high/critical | `code-scanning/alerts?state=open` をカテゴリ・重要度別に集計（最新の解析は `907fa67`） | ✅ 0 件（`image-backend` は medium 10・low 2・note 2、`image-gateway` は medium 7・low 1、`image-frontend` は open なし） |
+| 5 | 他者のイメージ（compose に固定）の high/critical | 同上 | ⏳ 報告のみ（ゲートではない）。下の「code scanning の残り」。12-16 から増えている |
+| 6 | Dependabot | オープン PR（`author:app/dependabot`）、`dependabot/alerts?state=open` | ✅ オープン PR 0・open アラート 0 |
+| 7 | `VERSION` と `scripts/version.py check` | `cat VERSION`、`python3 scripts/version.py check` | ✅ `0.4.0`、check は出力なしで終了コード 0。0.5.0 への変更はリリース PR で行う（本 PR では変えていない） |
+| 8 | 新規インストール | 自動: `907fa67` の CI `installer`（shellcheck、`BIBLIOFLOW_NO_START=1` の準備、意味検索の no／yes で `.env` が作られる）と `compose`（起動・ゲートウェイ経由のスモーク・`backup.sh` → `restore.sh --check`）。手動: 今回は未実施（上の節） | ✅ 自動は success。手動は 2026-12-15（`bef68e3`）が最後 🔁 |
+| 9 | アップグレード | 自動: `907fa67` の CI `upgrade`。手動: 今回は未実施 | ✅ v0.4.0 を `install.sh` で入れ、v0.4.0 の `deploy.sh` で `907fa67` に更新して `deployed 907fa67; 8 services running`。アップグレード前の Cookie・PAT が使える、`alembic current` = `heads` = `0016 (head)`、論文・タグ・ノート・ファイル・キーワード検索が更新前と同じ 🔁 |
+| 10 | 復元のチェック（`restore.sh --check`） | 同じ `upgrade` ジョブ（更新前のバックアップ）と `compose` ジョブ | ✅ `upgrade`: `biblioflow_restore_check` への復元、件数が `MANIFEST`（`users=1 workspaces=1 papers=3 annotations=0`）と一致、PDF・EPUB・スナップショットの照合を通過。`compose`: 空のデータで同じく通過 |
+| 11 | 手動のブラウザ確認（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示） | — | ⏳ 未実施のまま。保守者の判断・操作待ち（決めていない） |
+| 12 | API の変更と CHANGELOG の `### Breaking` | `907fa67` の `API compatibility` の実行ログ | ⏳ 自動の比較は今も働いていない（`v0.3.0 has no docs/api/openapi.json … comparison skipped`、#270 で足した `docs/api/plugin-protocol.json` も同じく skip）。#139 を Breaking に書くかは**かおるの判断待ちのまま**（下の節） |
+| 13 | CHANGELOG `[Unreleased]` の棚卸し | `78fef8c..907fa67` の各コミットが `CHANGELOG.md` に触れているか、`[Unreleased]` を通読 | ✅ 88 コミットのうち `CHANGELOG.md` に触れていないのは 7 件で、Dependabot の 4 件（#223〜#226）と境界テストの 3 件（#222・#230・#237。#222 は最小修正を含む）。#230 は後の行に載っている。#222・#237 は文書同期の行（「documentation only」）にだけ出てくる（下の「棚卸しのメモ」） |
+| 14 | リリースノートとして読めるか | `[Unreleased]` を通読 | ⏳ 本 PR の 1 行を足す前で Added 24・Changed 75・Fixed 25・Security 5・Upgrade notes 5 行（12-16 は Changed 16）。Changed の大半が境界テストと内部文書の同期の記録で、利用者向けのリリースノートとしてはさらに長くなった。整理するかはリリース PR でかおるが決める |
+| 15 | Upgrade notes が新しい `.env` キーを覆うか | `git diff v0.4.0..HEAD -- .env.example` で増えたキーと Upgrade notes を照合 | ✅ 増えたのは `OA_PDF_FETCH_ENABLED`・`UNPAYWALL_EMAIL`・`BOOK_LOOKUP_ENABLED`・`WEBHOOK_ALLOWED_PRIVATE_HOSTS` の 4 つで、すべて Upgrade notes にある。マイグレーション `0010`〜`0016` の行もある |
+
+### 棚卸しのメモ（`[Unreleased]`）
+
+- #222（Watch Folder・フォルダ取り込みの境界テスト）は `MissingGreenlet` の最小修正を含むが、`### Fixed` に行がなく、文書同期の行（#219〜#226）に名前が出るだけ。Fixed に足すか、テストの記録としてまとめるかは、リリースノートの整理（14）と一緒にリリース PR で決める（本 PR では足していない）。
+- `### Breaking` の見出しはない（#139 の判断待ちのため。12-16 と同じ）。
+
+### code scanning の残り（他者のイメージ、ゲートではない）
+
+- 今のカテゴリ（最新の解析が `907fa67`）の high: `image-tailscale-tailscale`（`v1.106.5`）27、`image-cloudflare-cloudflared`（`2026.12.0`）16、`image-pgvector-pgvector`（`pg16`）10、`image-valkey-valkey`（`9-alpine`）9。critical はない。12-16 は tailscale・valkey が high 0、cloudflared 11、pgvector 8 だったので、タグは変わらずに脆弱性データベース側の更新で増えた。Dependabot から新しいタグの PR は出ていない。valkey は既定で起動するサービス、cloudflared・tailscale は profile を選んだときだけ起動する。
+- 古いカテゴリ（タグ入りの名前、もう更新されない）は 12-16 と同じ: `image-caddy-2.11.9-alpine`（high 23・critical 1）、`image-cloudflare-cloudflared-2026.10.7`（high 14）、`image-tailscale-tailscale-v1.106.4`（high 21・critical 1）、`image-tailscale-tailscale-v1.104.4`（high 2）。dismiss するか解析を削除するかは**かおるの判断待ちのまま**。
+- **次の一手**: valkey が既定で動くので、新しいタグ（または digest）で直るかを Dependabot か `specs/security-baseline.md` の手順で確かめる。直す版があれば通常の依存更新の PR で取り込む（本 PR ではしていない）。
+
+### 判断待ち（本 PR では決めていない）
+
+- #139（ゴミ箱のソフトデリート）を `### Breaking` に書くか: 2026-12-16 の節の A / B のまま、かおるの判断待ち。
+- 手動のブラウザ確認（11）: 未実施のまま、保守者の操作待ち。
+- MINOR リリースをするかどうかの判定そのもの・リリースノートの整理・古いカテゴリのアラート: かおるの判断待ち。
+
 ## 2026-12-16: v0.5.0（MINOR）判定前の最終点検（読み取りのみ）
 
 - 対象: `main` = `78fef8c`（#177〜#181・#183〜#185 まで。点検時点では #182 はオープンで未マージだったが、その後 #182 は `6130079` でマージ済み）。リリース PR はまだないので、`RELEASING.md` の「On the merged release commit」の点検は、**リリース PR のマージ後のコミットでもう一度行う**前提の事前点検。
