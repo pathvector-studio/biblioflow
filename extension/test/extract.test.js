@@ -116,6 +116,57 @@ const cases = {
     identifier: "10.1002/(sici)0000-0000(199706)35:4<405::aid-abc1>3.0.co;2-g",
     pdfUrl: "https://onlinelibrary.wiley.com/doi/pdf/10.1002/(SICI)0000-0000(199706)35:4%3C405::AID-ABC1%3E3.0.CO;2-G",
   },
+  // Additional OA publishers using standard citation_* meta tags and public URL conventions.
+  frontiers: {
+    title: "A Frontiers Style Fixture on Distributed Queues",
+    authors: ["Alice Example", "Bob Sample"],
+    year: 2024,
+    venue: "Frontiers in Computer Science",
+    abstract: "Synthetic abstract for the Frontiers fixture.",
+    doi: "10.3389/fcomp.2024.1234567",
+    identifier: "10.3389/fcomp.2024.1234567",
+    pdfUrl: "https://www.frontiersin.org/journals/computer-science/articles/10.3389/fcomp.2024.1234567/pdf",
+  },
+  mdpi: {
+    title: "An MDPI Style Fixture on Low-Power Sensors",
+    authors: ["Carol Example", "Dan Sample"],
+    year: 2024,
+    venue: "Electronics",
+    abstract: "Synthetic abstract for the MDPI fixture.",
+    doi: "10.3390/electronics13040701",
+    identifier: "10.3390/electronics13040701",
+    pdfUrl: "https://www.mdpi.com/2079-9292/13/4/701/pdf",
+  },
+  peerj: {
+    title: "A PeerJ Style Fixture on Open Reproducibility",
+    authors: ["Erin Example", "Frank Sample"],
+    year: 2023,
+    venue: "PeerJ",
+    abstract: "Synthetic abstract for the PeerJ fixture.",
+    doi: "10.7717/peerj.12345",
+    identifier: "10.7717/peerj.12345",
+    pdfUrl: "https://peerj.com/articles/12345.pdf",
+  },
+  elife: {
+    title: "An eLife Style Fixture on Cellular Signaling",
+    authors: ["Grace Example", "Henry Sample"],
+    year: 2023,
+    venue: "eLife",
+    abstract: "Synthetic abstract for the eLife fixture.",
+    doi: "10.7554/elife.85111",
+    identifier: "10.7554/elife.85111",
+    pdfUrl: "https://cdn.elifesciences.org/articles/85111/elife-85111-v2.pdf",
+  },
+  jmir: {
+    title: "A JMIR Style Fixture on Telehealth Usability",
+    authors: ["Iris Example", "Jude Sample"],
+    year: 2024,
+    venue: "Journal of Medical Internet Research",
+    abstract: "Synthetic abstract for the JMIR fixture.",
+    doi: "10.2196/50123",
+    identifier: "10.2196/50123",
+    pdfUrl: "https://www.jmir.org/2024/1/e50123/PDF",
+  },
 };
 
 for (const [name, expected] of Object.entries(cases)) {
@@ -474,4 +525,58 @@ test("extract: abstract from meta tags, priority and cap", () => {
   assert.equal(extract({ ...base, metas: [{ name: "DC.Description", content: "DC" }, { name: "description", content: "D" }] }).abstract, "DC");
   assert.equal(extract({ ...base, metas: [] }).abstract, null);
   assert.equal(extract({ ...base, metas: [{ name: "citation_abstract", content: "x".repeat(60_000) }] }).abstract.length, 50_000);
+});
+
+test("extract: Frontiers, PeerJ, and eLife URL-only fallbacks and non-matching pages", () => {
+  const urls = {
+    "https://www.frontiersin.org/journals/computer-science/articles/10.3389/fcomp.2024.1234567/full": "10.3389/fcomp.2024.1234567",
+    "https://www.frontiersin.org/journals/computer-science/articles/10.3389/fcomp.2024.1234567/pdf": "10.3389/fcomp.2024.1234567",
+    "https://www.frontiersin.org/articles/10.3389/fnins.2023.1000001/full": "10.3389/fnins.2023.1000001",
+    "https://frontiersin.org/articles/10.3389/fnins.2023.1000001/pdf": "10.3389/fnins.2023.1000001",
+    "https://peerj.com/articles/12345/": "10.7717/peerj.12345",
+    "https://www.peerj.com/articles/12345.pdf": "10.7717/peerj.12345",
+    "https://peerj.com/articles/cs-1234/": "10.7717/peerj-cs.1234",
+    "https://peerj.com/articles/cs-1234.pdf": "10.7717/peerj-cs.1234",
+    "https://peerj.com/articles/matsci-42/": "10.7717/peerj-matsci.42",
+    "https://elifesciences.org/articles/85111": "10.7554/elife.85111",
+    "https://www.elifesciences.org/articles/85111/figures": "10.7554/elife.85111",
+    "https://elifesciences.org/articles/85111v2": "10.7554/elife.85111",
+    "https://cdn.elifesciences.org/articles/85111/elife-85111-v2.pdf": "10.7554/elife.85111",
+  };
+  for (const [url, doi] of Object.entries(urls)) {
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+
+  // Unrelated pages on these hosts, look-alike hosts, and non-publisher URLs must not pick up a DOI.
+  const noDoi = [
+    "https://www.frontiersin.org/journals/computer-science",
+    "https://www.frontiersin.org/articles/editorial-guidelines",
+    "https://www.frontiersin.org/journals/computer-science/articles/not-a-doi/full",
+    "https://evilfrontiersin.org/articles/10.3389/fcomp.2024.1234567/full",
+    "https://peerj.com/articles/",
+    "https://peerj.com/articles/about/",
+    "https://peerj.com/articles/unknown-1234/",
+    "https://peerj.com/blog/post/12345/",
+    "https://evilpeerj.com/articles/12345/",
+    "https://elifesciences.org/articles",
+    "https://elifesciences.org/articles/123",
+    "https://elifesciences.org/articles/editorial",
+    "https://elifesciences.org/about/people",
+    "https://evilelifesciences.org/articles/85111",
+    "https://www.mdpi.com/2079-9292/13/4/701/pdf",
+    "https://www.jmir.org/2024/1/e50123/PDF",
+    "https://example.com/articles/10.3389/fcomp.2024.1234567/full",
+    "https://example.com/articles/85111",
+    "https://news.example.org/2024/06/12/science-update",
+    "https://docs.example.org/guide?ref=10.3389/fcomp.2024.1234567",
+  ];
+  for (const url of noDoi) {
+    assert.equal(doiFromUrl(url), null, url);
+    const r = extract({ url, metas: [{ name: "og:title", content: "Unrelated Page" }] });
+    assert.equal(r.doi, null, url);
+    assert.equal(r.identifier, null, url);
+  }
 });
