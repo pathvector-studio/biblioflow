@@ -416,3 +416,61 @@ test("save: sends abstract on metadata-only when present and omits it when absen
     assert.equal("abstract" in JSON.parse(noAbs.calls[1].init.body), false);
   }
 });
+
+// ---- save-flow error audit: trashed conflicts, malformed success bodies (no false "saved", no second paper)
+
+test("save: a 409 paper_in_trash with the trashed paper's id is an error on both paths, not 'exists'", async () => {
+  // The server's ingest service sends paper_id with paper_in_trash; that paper opens as 404, so it is not "in your library".
+  const trashedUpload = client(() => resp(409, { detail: "paper_in_trash", paper_id: "p-trash" }));
+  await assert.rejects(
+    save({ meta: { identifier: "x", title: "T", authors: [] }, pdf: { bytes: new Uint8Array([1]) }, client: trashedUpload.c }),
+    (e) => e instanceof ApiError && e.code === "conflict" && e.message === "paper_in_trash",
+  );
+  assert.equal(trashedUpload.calls.length, 1);
+
+  // Metadata-only: the identifier is in the trash; never fall back to the title (it would add a second paper).
+  const trashedWishlist = client(() => resp(409, { detail: "paper_in_trash", paper_id: "p-trash" }));
+  await assert.rejects(
+    save({ meta: { identifier: "10.1145/1", title: "T", authors: [] }, pdf: { reason: "no_pdf" }, client: trashedWishlist.c }),
+    (e) => e instanceof ApiError && e.code === "conflict" && e.paperId === "p-trash",
+  );
+  assert.equal(trashedWishlist.calls.length, 1);
+
+  // The other 409s with an id are still "exists" (upload: "Paper already has a PDF"; metadata-only: "Paper already exists").
+  const hasPdf = client(() => resp(409, { detail: "Paper already has a PDF", paper_id: "p1" }));
+  assert.equal((await save({ meta: { identifier: "x" }, pdf: { bytes: new Uint8Array([1]) }, client: hasPdf.c })).kind, "exists");
+  const already = client(() => resp(409, { detail: "Paper already exists", paper_id: "p2" }));
+  assert.equal((await save({ meta: { identifier: "x", title: "T", authors: [] }, pdf: null, client: already.c })).kind, "exists");
+});
+
+test("save: a 2xx JSON body without a paper id is not reported as saved", async () => {
+  for (const body of [{}, [], { id: 123 }, { id: "" }, { detail: "ok" }]) {
+    const up = client(() => resp(201, body));
+    await assert.rejects(
+      save({ meta: { identifier: "x", title: "T", authors: [] }, pdf: { bytes: new Uint8Array([1]) }, client: up.c }),
+      (e) => e instanceof ApiError && e.code === "server",
+      JSON.stringify(body),
+    );
+    assert.equal(up.calls.length, 1, "no metadata-only fallback after an upload answered 2xx");
+
+    // A 2xx to the identifier request may have created the paper: no second request by title.
+    const wl = client(() => resp(201, body));
+    await assert.rejects(
+      save({ meta: { identifier: "10.1145/1", title: "T", authors: [] }, pdf: { reason: "no_pdf" }, client: wl.c }),
+      (e) => e instanceof ApiError && e.code === "server",
+      JSON.stringify(body),
+    );
+    assert.equal(wl.calls.length, 1, JSON.stringify(body));
+  }
+});
+
+test("save: a network error on the identifier request is not retried by title (could double-save)", async () => {
+  const { c, calls } = client(() => {
+    throw new TypeError("The network connection was lost.");
+  });
+  await assert.rejects(
+    save({ meta: { identifier: "10.1145/1", title: "T", authors: [] }, pdf: { reason: "no_pdf" }, client: c }),
+    { code: "network" },
+  );
+  assert.equal(calls.length, 1);
+});
