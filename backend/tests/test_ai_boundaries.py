@@ -294,13 +294,8 @@ async def test_explain_rect_out_of_schema_bounds_is_422(login, resolver, fake, r
     assert (await explain(c, paper, rect=rect)).status_code == 422 and fake.calls == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="known, app-wide: FastAPI's default 422 handler echoes the NaN input and JSONResponse refuses to encode it "
-    "(500). Rect(allow_inf_nan=False) does refuse the value, so nothing reaches the model or the budget.",
-)
 async def test_explain_rect_with_nan_or_infinity_is_422(login, resolver, fake):
-    _, c = await login("a@example.com")
+    user, c = await login("a@example.com")
     paper = await paper_with_pages(c)
     for value in ("NaN", "Infinity", "-Infinity"):
         raw = (
@@ -310,7 +305,13 @@ async def test_explain_rect_with_nan_or_infinity_is_422(login, resolver, fake):
         r = await c.post(f"{API}/papers/{paper}/explain-region", content=raw,
                          headers={"content-type": "application/json"})
         assert r.status_code == 422, (value, r.text)
+        detail = r.json()["detail"]
+        assert isinstance(detail, list) and detail
+        assert detail[0]["loc"] == ["body", "rect", "x1"]
+        assert detail[0]["input"] == value
     assert fake.calls == []
+    assert await get_redis().get(llm.daily_requests_key(user.id)) is None
+    assert await get_redis().get(f"bf:ai:streams:{user.id}") is None
 
 
 async def test_explain_question_of_exactly_1000_characters_is_accepted(login, resolver, fake):
@@ -323,8 +324,8 @@ async def test_explain_question_of_exactly_1000_characters_is_accepted(login, re
 
 @pytest.mark.parametrize("bad", ["nan", "inf", "-inf"])
 def test_rect_refuses_non_finite_numbers(bad):
-    """The schema refuses NaN / infinity before the handler runs (the 500 is only in rendering the 422, see the
-    xfail above), so such a request never reaches the model or the daily budget."""
+    """The schema refuses NaN / infinity before the handler runs, so such a request never reaches the model or the
+    daily budget."""
     with pytest.raises(ValidationError):
         Rect(x1=float(bad), y1=1, x2=2, y2=3, width=612, height=792)
     with pytest.raises(ValidationError):
