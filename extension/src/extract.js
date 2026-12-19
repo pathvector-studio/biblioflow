@@ -74,6 +74,20 @@ export function doiFromUrl(url) {
     const m = /^\/articles\/([a-z0-9][a-z0-9-]*)/i.exec(u.pathname);
     return m && /^(s?\d|d\d)/i.test(m[1]) ? `10.1038/${m[1].toLowerCase()}` : null;
   }
+  if (host === "www.frontiersin.org" || host === "frontiersin.org") {
+    const m = /^\/(?:journals\/[^/]+\/)?articles\/(10\.3389\/[^/]+)(?:\/|$)/i.exec(u.pathname);
+    return m ? normalizeDoi(m[1]) : null;
+  }
+  if (host === "peerj.com" || host === "www.peerj.com") {
+    const plain = /^\/articles\/(\d+)(?:\.pdf)?(?:\/|$)/i.exec(u.pathname);
+    if (plain) return `10.7717/peerj.${plain[1]}`;
+    const sub = /^\/articles\/(cs|achem|ichem|ochem|pchem|matsci)-(\d+)(?:\.pdf)?(?:\/|$)/i.exec(u.pathname);
+    return sub ? `10.7717/peerj-${sub[1].toLowerCase()}.${sub[2]}` : null;
+  }
+  if (host === "elifesciences.org" || host === "www.elifesciences.org" || host === "cdn.elifesciences.org") {
+    const m = /^\/articles\/(\d{5,})(?:v\d+)?(?:\/|$)/i.exec(u.pathname);
+    return m ? `10.7554/elife.${m[1]}` : null;
+  }
   if (host === "www.biorxiv.org" || host === "biorxiv.org" || host === "www.medrxiv.org" || host === "medrxiv.org") {
     const m = /^\/content\/(10\.1101\/\d+(?:\.\d+)*)(?:v\d+)?(?:\.(?:full(?:\.pdf(?:\+html)?)?|abstract|pdf|article-info|article-metrics))?\/?$/i.exec(
       u.pathname,
