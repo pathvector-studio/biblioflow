@@ -111,3 +111,16 @@ gateway の `.grype.yaml` ignore 再確認期限（`2026-12-22`）が近いた�
   - **上流の新タグ（後継候補）**: Docker Hub の安定版最新は引き続き **`v1.106.6`**（`2026-12-15` push、digest `sha256:b6f00ab1...`）。GitHub Releases 最新の **`v1.106.7`**（`2026-12-16` 公開）は 2026-12-19 時点でも Docker Hub では 404（未公開。`unstable-v1.107.297` 等は `2026-12-18` push だが不安定版のため対象外）。`v1.106.6` は 2026-12-17 確認のとおり Go `1.27.4` / `x/net v0.62.0` のままのため、タグ変更は保守者判断待ち。
 - **`valkey/valkey`**（現在: `docker-compose.yml`・`.github/workflows/ci.yml` で `valkey/valkey:9-alpine`、push `2026-12-09`）:
   - **上流の現状**: GitHub Releases 最新は引き続き `9.2.2`（`2026-12-09` 公開）。Docker Hub の `9-alpine`（浮動タグ、`9.2.2-alpine` / `9.2-alpine` / `9-alpine3.25` / `alpine` と同一 digest `sha256:ae04a502...`）の最終 push も `2026-12-09` のままで、安定版の後継タグは未公開（`unstable` / `unstable-alpine` のみ `2026-12-18`〜`19` 更新だが不安定版のため対象外）。
+
+### 2026-12-19 cloudflared・tailscale 後継候補の grype 実測とタグ更新（`main` = `b41d82d`）
+上の再確認で挙げた後継候補 2 つを、`image-scan.yml` の `pinned` ジョブと同じ条件（`anchore/grype:v0.121.0@sha256:621d56d1...`、`registry:<image>`、`--only-fixed`、`linux/amd64`、grype DB ビルド `2026-12-18T06:20:06Z`）で現行タグと並べて実測した。方針は「候補で悪化せず、改善が確認できたものだけタグを更新する」。`caddy`・`valkey`・`pgvector` のタグと `.grype.yaml` の ignore（期限 `2026-12-22`）は対象外で変更していない。
+
+| イメージ | digest（index） | critical | high | medium | low | unknown |
+|---|---|---|---|---|---|---|
+| `cloudflare/cloudflared:2026.12.0`（現行） | `sha256:cfe98613...` | 0 | **16** | 9 | 3 | 0 |
+| `cloudflare/cloudflared:2026.12.2`（候補） | `sha256:1984c699...` | 0 | **0** | 0 | 0 | 0 |
+| `tailscale/tailscale:v1.106.5`（現行） | `sha256:9119cc18...` | 0 | **27** | 6 | 3 | 1 |
+| `tailscale/tailscale:v1.106.6`（候補） | `sha256:b6f00ab1...` | 0 | **27** | 6 | 3 | 1 |
+
+- **cloudflared → `2026.12.2` に更新した**: 現行の high 16 件（Go stdlib `go1.27.4` 4 件、`golang.org/x/net v0.62.0` 1 件、Debian 13 `libssl3t64` 9 件・`libc6` 2 件）がすべて消え、修正版のある検出は 0 件になった。`linux/amd64`・`linux/arm64` の両方で `USER 65532:65532`・`ENTRYPOINT ["cloudflared"]`・`NO_AUTOUPDATE=true` が現行と同じで、healthcheck が使う `cloudflared tunnel ready` も存在する。compose の `command`・`profiles: ["cloudflare"]`・ネットワーク・`read_only` は変えていない。
+- **tailscale は `v1.106.5` のまま（改善なし）**: digest は別だが、検出は件数・内容とも同一だった（3 バイナリ `tailscale`・`tailscaled`・`containerboot` の Go stdlib `go1.27.4` 4 件 + `x/net v0.62.0` 1 件 = 15 件と、Alpine の `busybox` / `busybox-binsh` / `ssl_client` `1.37.0-r32` の 4 件 × 3 = 12 件）。2026-12-17 時点の code scanning では 15 件だったが、grype DB の更新で busybox の 12 件が加わった。Go `1.27.5+` と新しい Alpine パッケージを含む上流版（`v1.106.7` 以降が Docker Hub に出たとき）を同じ方法で測り直す。
