@@ -32,8 +32,8 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 # Snapshot
 
 
-def build() -> dict[str, Any]:
-    """The OpenAPI document of /api/v1, built from the code with placeholder settings (no connection is made)."""
+def placeholder_settings() -> None:
+    """Put the backend on sys.path and give it placeholder settings, so the environment cannot change a snapshot."""
     sys.path.insert(0, str(ROOT / "backend"))
     from app.core.config import Settings  # noqa: PLC0415 (needs the backend on sys.path)
 
@@ -48,6 +48,11 @@ def build() -> dict[str, Any]:
         REDIS_URL="redis://localhost:6379/0",
         JWT_SECRET=placeholder,
     )
+
+
+def build() -> dict[str, Any]:
+    """The OpenAPI document of /api/v1, built from the code with placeholder settings (no connection is made)."""
+    placeholder_settings()
     from app.main import create_app  # noqa: PLC0415
 
     spec = create_app().openapi()  # independent of ENABLE_DOCS (which only decides whether it is served)
@@ -76,18 +81,28 @@ def cmd_check() -> int:
 
 
 class Differ:
-    def __init__(self, old: dict[str, Any], new: dict[str, Any]) -> None:
+    """Directions of `schema`: "request" (the client sends it, the server reads it), "response" (the server sends
+    it, the client reads it) and "sent" (like "response", but also a removed enum value and a new required property
+    are breaking: scripts/plugin_protocol.py uses it for the plugin request, specs/plugin-stage2-metadata.md 7).
+
+    `strict_bounds` (off for /api/v1) also treats a tighter length / range / pattern or newly forbidden extra
+    properties in "request" schemas as breaking."""
+
+    ref_prefix = "#/components/schemas/"
+
+    def __init__(self, old: dict[str, Any], new: dict[str, Any], *, strict_bounds: bool = False) -> None:
         self.old, self.new = old, new
+        self.strict_bounds = strict_bounds
         self.breaking: list[str] = []
         self.compatible: list[str] = []
 
     # -- helpers ------------------------------------------------------------------------------------------------
 
-    @staticmethod
-    def _resolve(doc: dict[str, Any], schema: Any) -> tuple[dict[str, Any], str | None]:
+    def _resolve(self, doc: dict[str, Any], schema: Any) -> tuple[dict[str, Any], str | None]:
         """Follow $ref (also a lone $ref inside allOf, which older FastAPI emits for fields with a description)."""
         seen: set[str] = set()
         name = None
+        prefix = self.ref_prefix
         while isinstance(schema, dict):
             ref = schema.get("$ref")
             if ref is None and len(schema.get("allOf") or []) == 1:
@@ -95,11 +110,13 @@ class Differ:
             if not ref or ref in seen:
                 break
             seen.add(ref)
-            prefix = "#/components/schemas/"
             if not ref.startswith(prefix):
                 raise ValueError(f"unsupported $ref {ref!r} (only {prefix}...)")
             name = ref[len(prefix) :]
-            schema = doc.get("components", {}).get("schemas", {}).get(name, {})
+            defs: Any = doc
+            for key in prefix[2:].strip("/").split("/"):
+                defs = defs.get(key, {}) if isinstance(defs, dict) else {}
+            schema = defs.get(name, {}) if isinstance(defs, dict) else {}
         return (schema if isinstance(schema, dict) else {}), name
 
     def _types(self, doc: dict[str, Any], schema: Any, depth: int = 0) -> set[str]:
@@ -159,13 +176,20 @@ class Differ:
     # -- schemas ------------------------------------------------------------------------------------------------
 
     def schema(self, where: str, old: Any, new: Any, direction: str, seen: frozenset[tuple[str, str]] = frozenset()) -> None:
-        """direction: "request" (the client sends it) or "response" (the client reads it)."""
+        """direction: "request" (the client sends it), "response" (the client reads it) or "sent" (see the class)."""
         old_types, new_types = self._types(self.old, old), self._types(self.new, new)
-        if direction == "response":
+        if direction in ("response", "sent"):
             # A client reading the field must still understand every value: no new type (e.g. becoming nullable).
             if old_types and (not new_types or not new_types <= old_types):
-                self.breaking.append(f"{where}: response type changed from {_fmt(old_types)} to {_fmt(new_types)}")
+                self.breaking.append(f"{where}: {direction} type changed from {_fmt(old_types)} to {_fmt(new_types)}")
                 return
+            if direction == "sent":
+                # The reader may rely on getting a value it got before (e.g. a `kind`); adding one is compatible.
+                old_enum, new_enum = self._enum(self.old, old), self._enum(self.new, new)
+                if old_enum is not None and new_enum is not None:
+                    gone = [v for v in old_enum if v not in new_enum]
+                    if gone:
+                        self.breaking.append(f"{where}: enum value(s) {', '.join(map(json.dumps, gone))} no longer sent")
         else:
             # Every value a client sent before must still be accepted.
             if new_types and (not old_types or not old_types <= new_types):
@@ -179,6 +203,8 @@ class Differ:
 
         o, oname = self._unwrap(self.old, old)
         n, nname = self._unwrap(self.new, new)
+        if self.strict_bounds and direction == "request":
+            self._bounds(where, o, n)
         if oname and nname:
             key = (oname, nname)
             if key in seen:
@@ -197,15 +223,18 @@ class Differ:
         oreq, nreq = set(o.get("required") or []), set(n.get("required") or [])
         for name in sorted(op.keys() | np_.keys()):
             at = f"{where}.{name}"
-            if direction == "response":
+            if direction in ("response", "sent"):
                 if name not in np_:
-                    self.breaking.append(f"{at}: response property removed")
+                    self.breaking.append(f"{at}: {direction} property removed")
                     continue
                 if name not in op:
-                    self.compatible.append(f"{at}: response property added")
+                    if direction == "sent" and name in nreq:
+                        self.breaking.append(f"{at}: new required sent property")
+                    else:
+                        self.compatible.append(f"{at}: {direction} property added")
                     continue
                 if name in oreq and name not in nreq:
-                    self.breaking.append(f"{at}: response property no longer required (may be missing)")
+                    self.breaking.append(f"{at}: {direction} property no longer required (may be missing)")
             else:
                 if name not in op:
                     if name in nreq:
@@ -219,6 +248,22 @@ class Differ:
                 if name not in oreq and name in nreq:
                     self.breaking.append(f"{at}: request property became required")
             self.schema(at, op[name], np_[name], direction, seen)
+
+    _LOWER = ("minLength", "minItems", "minimum", "exclusiveMinimum")
+    _UPPER = ("maxLength", "maxItems", "maximum", "exclusiveMaximum")
+
+    def _bounds(self, where: str, o: dict[str, Any], n: dict[str, Any]) -> None:
+        """A value accepted before must still be accepted (only with strict_bounds, for "request" schemas)."""
+        for key in self._LOWER + self._UPPER:
+            ov, nv = o.get(key), n.get(key)
+            if nv is None or ov == nv:
+                continue
+            if ov is None or (nv > ov if key in self._LOWER else nv < ov):
+                self.breaking.append(f"{where}: {key} tightened from {ov} to {nv}")
+        if n.get("pattern") is not None and n.get("pattern") != o.get("pattern"):
+            self.breaking.append(f"{where}: pattern changed")
+        if n.get("additionalProperties") is False and o.get("additionalProperties") is not False:
+            self.breaking.append(f"{where}: unknown properties no longer accepted")
 
     # -- operations ---------------------------------------------------------------------------------------------
 

@@ -1,0 +1,209 @@
+{
+  "$defs": {
+    "MetadataPluginAuthor": {
+      "properties": {
+        "family": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "given": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Given"
+        }
+      },
+      "required": [
+        "family"
+      ],
+      "title": "MetadataPluginAuthor",
+      "type": "object"
+    },
+    "MetadataPluginRequest": {
+      "description": "The body of ``POST {base_url}/resolve``. Plugins must ignore properties they do not know.",
+      "properties": {
+        "kind": {
+          "description": "What `query` is",
+          "enum": [
+            "arxiv",
+            "doi",
+            "title"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "limit": {
+          "default": 1,
+          "description": "At most this many results are wanted",
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "description": "A DOI, an arXiv id or a title",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "version": {
+          "const": "1",
+          "default": "1",
+          "description": "Protocol version",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "query",
+        "kind",
+        "limit"
+      ],
+      "title": "MetadataPluginRequest",
+      "type": "object"
+    },
+    "MetadataPluginResponse": {
+      "description": "The body of a ``200`` reply to ``/resolve``. An empty ``results`` means \"not found\"; only the first is used.",
+      "properties": {
+        "results": {
+          "items": {
+            "$ref": "#/$defs/MetadataPluginResult"
+          },
+          "title": "Results",
+          "type": "array"
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "title": "MetadataPluginResponse",
+      "type": "object"
+    },
+    "MetadataPluginResult": {
+      "description": "One record. Only ``title`` is required; BiblioFlow fills only fields that are empty on the paper.",
+      "properties": {
+        "abstract": {
+          "anyOf": [
+            {
+              "maxLength": 50000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Abstract"
+        },
+        "arxiv_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Normalized without the version suffix",
+          "title": "Arxiv Id"
+        },
+        "authors": {
+          "items": {
+            "$ref": "#/$defs/MetadataPluginAuthor"
+          },
+          "maxItems": 500,
+          "title": "Authors",
+          "type": "array"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "maxLength": 255,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Normalized to lowercase without the resolver URL",
+          "title": "Doi"
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publisher"
+        },
+        "title": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "venue": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Venue"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "MetadataPluginResult",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST {base_url}/resolve: BiblioFlow sends `request` and accepts `response` (HTTP 200, application/json). Each side ignores properties it does not know. specs/plugin-stage2-metadata.md",
+  "request": {
+    "$ref": "#/$defs/MetadataPluginRequest"
+  },
+  "response": {
+    "$ref": "#/$defs/MetadataPluginResponse"
+  },
+  "title": "BiblioFlow metadata plugin protocol",
+  "version": "1"
+}

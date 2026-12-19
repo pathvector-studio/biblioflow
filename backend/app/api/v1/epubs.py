@@ -6,11 +6,10 @@ import uuid
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import Principal, get_paper_for_user, require_scopes
-from app.api.v1.papers import FILE_CACHE_CONTROL, _etag_matches, _rate_limit
+from app.api.v1.papers import FILE_CACHE_CONTROL, OpenedFileResponse, _etag_matches, _rate_limit
 from app.core.config import get_settings
 from app.core.errors import not_found
 from app.core.security import SCOPE_READ_PAPERS, SCOPE_WRITE_PAPERS
@@ -77,7 +76,7 @@ async def download_paper_epub(
     request: Request,
     principal: Principal = Depends(require_scopes(SCOPE_READ_PAPERS)),
     db: AsyncSession = Depends(get_db),
-) -> FileResponse | Response:
+) -> Response:
     """Download a saved EPUB attachment (always as an attachment, never rendered inline)."""
     paper = await get_paper_for_user(db, paper_id, principal, WorkspaceRole.viewer)
     try:
@@ -92,13 +91,17 @@ async def download_paper_epub(
     }
     if _etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
-    return FileResponse(
-        path,
-        media_type=EPUB_MEDIA_TYPE,
-        filename=filename,
-        content_disposition_type="attachment",
-        headers=headers,
-    )
+    try:
+        # Opened here so a DELETE landing after the lookup is a 404, not a 500 or a cut-off 200.
+        return OpenedFileResponse.open(
+            path,
+            media_type=EPUB_MEDIA_TYPE,
+            filename=filename,
+            content_disposition_type="attachment",
+            headers=headers,
+        )
+    except FileNotFoundError:
+        raise not_found() from None
 
 
 @router.delete("/{paper_id}/epubs/{epub_id}", status_code=204)
