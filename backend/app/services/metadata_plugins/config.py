@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 from dataclasses import dataclass
 
 import httpx
@@ -35,11 +36,21 @@ class MetadataPlugin:
         return f"MetadataPlugin(name={self.name!r})"
 
 
+# Hosts the C resolver reads as an IPv4 address even though they are not dotted quads ("127.1", "2130706433",
+# "0x7f.0.0.1", "0177.0.0.1"): getaddrinfo turns them into the address without DNS, so they are checked as one.
+_NUMERIC_HOST_RE = re.compile(r"^(?:0x[0-9a-f]*|[0-9]+)(?:\.(?:0x[0-9a-f]*|[0-9]+)){0,3}\.?$", re.IGNORECASE)
+
+
 def _refused_ip(host: str) -> bool:
     try:
-        ip = ipaddress.ip_address(host.strip("[]"))
+        ip: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(host.strip("[]"))
     except ValueError:
-        return False
+        if not _NUMERIC_HOST_RE.fullmatch(host):
+            return False
+        try:
+            ip = ipaddress.IPv4Address(socket.inet_aton(host.rstrip(".")))
+        except OSError:
+            raise ValueError("the URL host is not a valid address") from None
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     return ip.is_loopback or ip.is_link_local or ip.is_unspecified
@@ -60,9 +71,15 @@ def _check_url(raw: str) -> str:
         raise ValueError("the URL must not contain credentials")
     if not host:
         raise ValueError("the URL has no host")
+    if u.port is not None and not 0 < u.port <= 65535:
+        raise ValueError("the URL has an invalid port")
     if _refused_ip(host):
         raise ValueError("loopback, link-local and unspecified addresses are not allowed")
-    return str(u.copy_with(path=u.path.rstrip("/") or "/")).rstrip("/")
+    try:
+        # u.path is decoded: an encoded control character ("%00") makes httpx refuse to build the URL again.
+        return str(u.copy_with(path=u.path.rstrip("/") or "/")).rstrip("/")
+    except httpx.InvalidURL:
+        raise ValueError("the URL is not valid") from None
 
 
 def parse_metadata_plugins(raw: str) -> tuple[MetadataPlugin, ...]:

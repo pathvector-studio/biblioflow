@@ -147,6 +147,67 @@ def test_bad_setting_stops_startup_without_echoing_it(raw):
     assert "METADATA_PLUGINS" in str(err.value) or "metadata_plugins" in str(err.value)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "labdb=http://plain-path-segment@plugin.example.com/x",  # user name only
+        "labdb=http://:plain-path-segment@plugin.example.com/x",  # password only
+        # The resolver reads these as loopback / link-local / unspecified addresses without DNS.
+        "labdb=http://127.1/plain-path-segment",
+        "labdb=http://2130706433/plain-path-segment",
+        "labdb=http://0x7f.0.0.1/plain-path-segment",
+        "labdb=http://0X7F000001/plain-path-segment",
+        "labdb=http://0177.0.0.1/plain-path-segment",
+        "labdb=http://127.0.0.1./plain-path-segment",
+        "labdb=http://2852039166/plain-path-segment",  # 169.254.169.254
+        "labdb=http://169.254.43518/plain-path-segment",
+        "labdb=http://0/plain-path-segment",
+        "labdb=http://999.0.0.1/plain-path-segment",  # numeric but not an address
+        # Encoded control characters in the path: httpx cannot rebuild the URL.
+        "labdb=http://plugin.example/plain-path-segment%00",
+        "labdb=http://plugin.example/plain-path-segment%0a",
+        "labdb=http://plugin.example/plain-path-segment%7f",
+        "labdb=http://plugin.example:99999/plain-path-segment",
+        "labdb=http://plugin.example:0/plain-path-segment",
+    ],
+)
+def test_more_bad_settings_stop_startup_without_echoing_them(raw):
+    with pytest.raises(ValidationError) as err:
+        _settings(metadata_plugins=raw)
+    text = str(err.value)
+    assert "plain-path-segment" not in text
+    assert "METADATA_PLUGINS entry 1 (labdb)" in text
+
+
+def test_setting_error_names_the_entry_by_position_only():
+    raw = "labdb=http://a.example/x, dblp=http://169.254.169.254/plain-path-segment"
+    with pytest.raises(ValueError) as err:
+        parse_metadata_plugins(raw)
+    assert str(err.value) == (
+        "METADATA_PLUGINS entry 2 (dblp): loopback, link-local and unspecified addresses are not allowed"
+    )
+    with pytest.raises(ValueError) as err:
+        parse_metadata_plugins("labdb=http://a.example/plain-path-segment,labdb=http://b.example/plain-path-segment")
+    assert str(err.value) == "METADATA_PLUGINS entry 2: the name 'labdb' is used twice"
+    with pytest.raises(ValueError) as err:
+        parse_metadata_plugins(",".join(["labdb=http://a.example/plain-path-segment"] * (MAX_PLUGINS + 1)))
+    assert str(err.value) == f"METADATA_PLUGINS lists {MAX_PLUGINS + 1} plugins; at most {MAX_PLUGINS} are allowed"
+
+
+def test_empty_entries_do_not_count_towards_the_limit():
+    raw = ",, ".join(f"p{i}=http://p{i}.example" for i in range(MAX_PLUGINS)) + ", ,"
+    assert [p.name for p in parse_metadata_plugins(raw)] == [f"p{i}" for i in range(MAX_PLUGINS)]
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["10.1", "167772161", "0xa.0.0.1", "192.168.1.10", "1lab.example", "dead.beef.example", "biblioflow-plugin-labdb"],
+)
+def test_private_numeric_addresses_and_digit_led_hostnames_are_allowed(host):
+    (plugin,) = parse_metadata_plugins(f"labdb=http://{host}:8080/api")
+    assert plugin.resolve_url == f"http://{host}:8080/api/resolve"
+
+
 def test_four_plugins_and_private_addresses_are_allowed():
     raw = ",".join(f"p{i}=http://10.0.0.{i + 1}:8080" for i in range(MAX_PLUGINS))
     assert len(parse_metadata_plugins(raw)) == MAX_PLUGINS
