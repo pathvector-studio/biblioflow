@@ -13,12 +13,17 @@ export function splitAuthor(name) {
   return { family: parts.pop().slice(0, 200), given: parts.join(" ").slice(0, 200) };
 }
 
+function abstractValue(meta) {
+  return typeof meta.abstract === "string" && meta.abstract.trim() ? meta.abstract.slice(0, 50_000) : undefined;
+}
+
 export function titlePayload(meta, workspaceId) {
   return {
     title: meta.title.slice(0, 1000),
     authors: meta.authors.slice(0, 500).filter(Boolean).map(splitAuthor).filter((a) => a.family),
     year: meta.year || undefined,
     venue: meta.venue ? meta.venue.slice(0, 500) : undefined,
+    abstract: abstractValue(meta),
     workspace_id: workspaceId || undefined,
   };
 }
@@ -47,7 +52,13 @@ export async function save({ meta, pdf, client, workspaceId, now = Date.now() })
 
   const reason = (pdf && pdf.reason) || "no_pdf";
   const attempts = [];
-  if (meta.identifier) attempts.push({ identifier: meta.identifier, workspace_id: workspaceId || undefined });
+  if (meta.identifier) {
+    attempts.push({
+      identifier: meta.identifier,
+      abstract: abstractValue(meta),
+      workspace_id: workspaceId || undefined,
+    });
+  }
   if (meta.title) attempts.push(titlePayload(meta, workspaceId));
   if (!attempts.length) throw new ApiError("invalid", "nothing to save");
   let last;

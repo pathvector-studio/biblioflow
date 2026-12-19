@@ -329,6 +329,8 @@ async def create_metadata_only(
         meta = PaperMetadata.model_validate(result.results[0].model_dump(exclude={"bibtex"}))
         if body.item_type is not None:
             meta = meta.model_copy(update={"item_type": ItemType(body.item_type)})
+        if not meta.abstract and body.abstract and body.abstract.strip():
+            meta = meta.model_copy(update={"abstract": body.abstract})
     else:
         assert body.title is not None
         meta = PaperMetadata(
@@ -338,6 +340,7 @@ async def create_metadata_only(
             authors=body.authors,
             year=body.year,
             venue=body.venue,
+            abstract=body.abstract,
             item_type=ItemType(body.item_type) if body.item_type is not None else ItemType.paper,
             source="manual",
         )

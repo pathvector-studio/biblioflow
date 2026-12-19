@@ -135,13 +135,14 @@ class MetadataOnlyIn(BaseModel):
     authors: list[Author] = Field(default_factory=list, max_length=500)
     year: int | None = Field(default=None, ge=1, le=9999)
     venue: str | None = Field(default=None, max_length=500)
+    abstract: str | None = Field(default=None, max_length=50_000)
     item_type: PaperItemType | None = None
     workspace_id: uuid.UUID | None = None
     tags: list[str] = Field(default_factory=list)
 
     _tags = field_validator("tags")(_check_tags)
     _authors = field_validator("authors")(_check_authors)
-    _no_nul = field_validator("identifier", "title", "venue")(reject_nul)
+    _no_nul = field_validator("identifier", "title", "venue", "abstract")(reject_nul)
 
     @field_validator("identifier", "title")
     @classmethod

@@ -42,9 +42,11 @@ async def test_nul_in_metadata_only_fields_is_rejected(login, resolver):
     for body in (
         {"title": bad},
         {"title": "T", "venue": bad},
+        {"title": "T", "abstract": bad},
         {"title": "T", "authors": [{"family": bad}]},
         {"title": "T", "authors": [{"family": "Smith", "given": bad}]},
         {"identifier": f"10.1145/{bad}"},
+        {"identifier": "2405.12345", "abstract": bad},
     ):
         r = await c.post(f"{API}/papers/metadata-only", json=body)
         assert r.status_code == 422, (body, r.status_code, r.text)

@@ -284,12 +284,14 @@ async def test_metadata_only_exact_limits_and_workspace_boundaries(login, resolv
         json={
             "title": "T" * 1000,
             "venue": "V" * 500,
+            "abstract": "A" * 50_000,
             "year": 1,
             "authors": [{"family": f"A{i}"} for i in range(500)],
         },
     )
     assert r_ok.status_code == 201, r_ok.text
     assert len(r_ok.json()["title"]) == 1000 and len(r_ok.json()["authors"]) == 500
+    assert len(r_ok.json()["abstract"]) == 50_000
 
     r_y9999 = await c.post(f"{API}/papers/metadata-only", json={"title": "Year max", "year": 9999})
     assert r_y9999.status_code == 201 and r_y9999.json()["year"] == 9999
@@ -298,6 +300,8 @@ async def test_metadata_only_exact_limits_and_workspace_boundaries(login, resolv
     for bad in (
         {"title": "T" * 1001},
         {"title": "T", "venue": "V" * 501},
+        {"title": "T", "abstract": "A" * 50_001},
+        {"identifier": "2405.12345", "abstract": "A" * 50_001},
         {"title": "T", "year": 10000},
         {"title": "T", "authors": [{"family": f"A{i}"} for i in range(501)]},
         {"identifier": "10.1145/" + "a" * 500},
@@ -321,6 +325,57 @@ async def test_metadata_only_exact_limits_and_workspace_boundaries(login, resolv
     resolver.error = ValueError("malformed identifier")
     r_val = await c.post(f"{API}/papers/metadata-only", json={"identifier": "2405.12345"})
     assert r_val.status_code == 422
+
+
+async def test_metadata_only_abstract_handling(login, resolver):
+    _, c = await login("a@example.com")
+
+    # Title path: omitted -> None, non-empty -> saved, null -> None, empty string -> "" (matches PaperPatch/venue)
+    p_omitted = await add_wishlist(c, "No abstract field")
+    assert p_omitted["abstract"] is None
+
+    p_text = await add_wishlist(c, "With abstract", abstract="Extracted summary.")
+    assert p_text["abstract"] == "Extracted summary."
+
+    p_null = await add_wishlist(c, "Null abstract", abstract=None)
+    assert p_null["abstract"] is None
+
+    p_empty = await add_wishlist(c, "Empty abstract", abstract="")
+    assert p_empty["abstract"] == ""
+
+    # Identifier path: upstream abstract wins when present
+    r_upstream = await c.post(
+        f"{API}/papers/metadata-only",
+        json={"identifier": "2405.12345", "abstract": "Client summary"},
+    )
+    assert r_upstream.status_code == 201, r_upstream.text
+    assert r_upstream.json()["abstract"] == "An abstract."
+
+    # Identifier path: client abstract fills in when upstream has no abstract
+    resolver.add(make_meta(identifier="10.1145/1000001", title="No upstream abstract", abstract=None))
+    r_fill = await c.post(
+        f"{API}/papers/metadata-only",
+        json={"identifier": "10.1145/1000001", "abstract": "Page abstract"},
+    )
+    assert r_fill.status_code == 201, r_fill.text
+    assert r_fill.json()["abstract"] == "Page abstract"
+
+    # Identifier path: empty/whitespace client abstract does not replace None with blank
+    resolver.add(make_meta(identifier="10.1145/1000002", title="Blank client abstract", abstract=None))
+    r_blank = await c.post(
+        f"{API}/papers/metadata-only",
+        json={"identifier": "10.1145/1000002", "abstract": "   "},
+    )
+    assert r_blank.status_code == 201, r_blank.text
+    assert r_blank.json()["abstract"] is None
+
+    # Duplicate identifier still returns 409 and does not backfill the existing paper's empty abstract
+    r_dup = await c.post(
+        f"{API}/papers/metadata-only",
+        json={"identifier": "10.1145/1000002", "abstract": "Late abstract"},
+    )
+    assert r_dup.status_code == 409
+    assert (await c.get(f"{API}/papers/{r_blank.json()['id']}")).json()["abstract"] is None
 
 
 async def test_metadata_only_rate_limit(login, resolver):

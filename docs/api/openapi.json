@@ -2472,6 +2472,18 @@
       },
       "MetadataOnlyIn": {
         "properties": {
+          "abstract": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abstract"
+          },
           "authors": {
             "items": {
               "$ref": "#/components/schemas/Author"
