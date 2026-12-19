@@ -5,7 +5,7 @@ test_nul_inputs.py, and test_security.py:
 - Schema & crypto unit edges: default 90-day expiry, exact 1/100-char & Unicode names,
   NUL positions, scope deduplication/sorting and invalid variants, extra field stripping,
   PAT uniqueness and hash determinism, multi-scope require_scopes error formatting, and
-  an xfail reproducer for whitespace-only token names.
+  rejection of whitespace-only token names.
 - API & lifecycle edges: unauthenticated POST/DELETE 401s, unsupported HTTP methods 405,
   CSRF on session mutations, PAT+session precedence on /tokens, all-3-scope PAT denial on
   session-only routes, system-admin cross-user isolation, malformed/uppercase/hard-deleted
@@ -108,12 +108,6 @@ def test_token_create_schema_invalid_inputs(payload):
         TokenCreate(**payload)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bug in app/schemas/token.py: TokenCreate does not strip name before min_length=1, "
-    "so whitespace-only token names ('   ', '\\t\\n') are accepted and stored verbatim instead of 422 "
-    "(unlike WorkspaceCreate, CollectionCreate, and SavedSearchCreate).",
-)
 @pytest.mark.parametrize("blank_name", ["   ", "\t\n"])
 def test_token_create_rejects_whitespace_only_name(blank_name):
     with pytest.raises(ValidationError):

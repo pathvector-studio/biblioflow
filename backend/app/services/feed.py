@@ -45,14 +45,15 @@ def format_authors(raw: Sequence[Any] | None) -> tuple[str, ...]:
     names: list[str] = []
     for entry in raw or ():
         if isinstance(entry, dict):
-            family = str(entry.get("family") or "").strip()
-            given = str(entry.get("given") or "").strip()
+            family = sanitize_xml_text(str(entry.get("family") or "")).strip()
+            given = sanitize_xml_text(str(entry.get("given") or "")).strip()
         else:
-            family = str(getattr(entry, "family", "") or "").strip()
-            given = str(getattr(entry, "given", "") or "").strip()
+            family = sanitize_xml_text(str(getattr(entry, "family", "") or "")).strip()
+            given = sanitize_xml_text(str(getattr(entry, "given", "") or "")).strip()
+        # Sanitize before stripping so control-only names are dropped (like tags), not emitted as an empty <name/>.
         name = f"{given} {family}".strip() if given else family
         if name:
-            names.append(sanitize_xml_text(name))
+            names.append(name)
     return tuple(names)
 
 

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { inflateRawSync } from "node:zlib";
 import { build, readVersion, zipDir } from "../build.mjs";
 import { buildManifest, ICONS, OPTIONAL_HOSTS, PERMISSIONS } from "../manifest.mjs";
 
@@ -200,4 +201,245 @@ test("locales: non-empty messages and matching placeholders between en and ja", 
     const jaPh = Object.keys(ja[key].placeholders || {}).sort();
     assert.deepEqual(enPh, jaPh, `placeholders match for ${key}`);
   }
+});
+
+// ---- Firefox MV3 & Chrome MV3 built-artifact verification (zip + dist)
+
+function readZipEntries(buf) {
+  const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(end >= 0, "EOCD signature");
+  const count = buf.readUInt16LE(end + 10);
+  let p = buf.readUInt32LE(end + 16);
+  const entries = new Map();
+  for (let i = 0; i < count; i++) {
+    assert.equal(buf.readUInt32LE(p), 0x02014b50, "central directory signature");
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const uncompSize = buf.readUInt32LE(p + 24);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const localOffset = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
+    p += 46 + nameLen + extraLen + commentLen;
+
+    assert.equal(buf.readUInt32LE(localOffset), 0x04034b50, `local header signature for ${name}`);
+    const lhNameLen = buf.readUInt16LE(localOffset + 26);
+    const lhExtraLen = buf.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + lhNameLen + lhExtraLen;
+    const raw = buf.subarray(dataStart, dataStart + compSize);
+    let content;
+    if (method === 0) content = Buffer.from(raw);
+    else if (method === 8) content = inflateRawSync(raw);
+    else assert.fail(`unsupported zip compression method ${method} for ${name}`);
+    assert.equal(content.length, uncompSize, `uncompressed size for ${name}`);
+    entries.set(name, content);
+  }
+  return entries;
+}
+
+function assertSafeRelativePath(rel, label) {
+  assert.equal(typeof rel, "string", `${label} is a string`);
+  assert.ok(rel.length > 0, `${label} is non-empty`);
+  assert.ok(!rel.startsWith("/") && !rel.includes("\\") && !rel.split("/").includes(".."), `${label} is a safe relative path`);
+}
+
+function assertPngDimensions(buf, px, label) {
+  assert.ok(buf && buf.length >= 24, `${label} exists and has PNG IHDR`);
+  assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${label} PNG signature`);
+  assert.equal(buf.readUInt32BE(16), px, `${label} width`);
+  assert.equal(buf.readUInt32BE(20), px, `${label} height`);
+}
+
+function collectManifestMsgKeys(value, out = new Set()) {
+  if (typeof value === "string") {
+    for (const m of value.matchAll(/__MSG_([A-Za-z0-9_]+)__/g)) out.add(m[1]);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectManifestMsgKeys(item, out);
+  } else if (value && typeof value === "object") {
+    for (const v of Object.values(value)) collectManifestMsgKeys(v, out);
+  }
+  return out;
+}
+
+function collectRelativeImports(source) {
+  const specs = [];
+  const re = /(?:^|[;\s])(?:import|export)\s[^"'`]*?from\s*["']([^"']+)["']|(?:^|[;\s])import\s*["']([^"']+)["']/gm;
+  for (const m of source.matchAll(re)) specs.push(m[1] ?? m[2]);
+  return specs;
+}
+
+function resolveZipRelative(fromFile, spec) {
+  const parts = fromFile.split("/").slice(0, -1);
+  for (const seg of spec.split("/")) {
+    if (seg === "." || seg === "") continue;
+    if (seg === "..") parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join("/");
+}
+
+test("firefox MV3 build artifact: manifest, background, gecko settings, permissions, icons, and locales", () => {
+  const ver = readVersion();
+  const files = build();
+  const zipPath = files.find((f) => f.endsWith(`biblioflow-clipper-firefox-${ver}.zip`));
+  assert.ok(zipPath, "firefox zip produced");
+
+  const entries = readZipEntries(readFileSync(zipPath));
+  const rawManifest = entries.get("manifest.json");
+  assert.ok(rawManifest, "manifest.json present in firefox zip");
+  assert.deepEqual(rawManifest, readFileSync(join(root, "dist", "firefox", "manifest.json")));
+
+  const m = JSON.parse(rawManifest.toString("utf8"));
+  assert.deepEqual(m, buildManifest("firefox", ver));
+
+  // Top-level Firefox MV3 requirements.
+  assert.equal(m.manifest_version, 3);
+  assert.match(m.version, /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/);
+  assert.equal(m.version, ver);
+  assert.ok(m.homepage_url.startsWith("https://"), "homepage_url uses HTTPS");
+  assert.equal(m.minimum_chrome_version, undefined, "no Chrome-only minimum_chrome_version in Firefox manifest");
+  assert.equal(m.key, undefined, "no Chrome-only key field in Firefox manifest");
+  assert.equal(m.update_url, undefined, "no Chrome-only update_url field in Firefox manifest");
+
+  // Background format: Firefox MV3 uses background.scripts (non-persistent event page), not service_worker.
+  assert.ok(m.background && typeof m.background === "object");
+  assert.deepEqual(m.background.scripts, ["src/background.js"]);
+  assert.equal(m.background.type, "module");
+  assert.equal(m.background.service_worker, undefined);
+  assert.equal(m.background.page, undefined);
+  assert.equal(m.background.persistent, undefined);
+  for (const script of m.background.scripts) {
+    assertSafeRelativePath(script, "background.scripts entry");
+    const scriptBuf = entries.get(script);
+    assert.ok(scriptBuf && scriptBuf.length > 0, `${script} present in firefox zip`);
+    for (const spec of collectRelativeImports(scriptBuf.toString("utf8"))) {
+      assert.ok(spec.startsWith("./") || spec.startsWith("../"), `${script} only uses relative imports (${spec})`);
+      const target = resolveZipRelative(script, spec);
+      assert.ok(entries.has(target), `import ${spec} from ${script} resolves to ${target} in firefox zip`);
+    }
+  }
+
+  // browser_specific_settings.gecko and data_collection_permissions (AMO MV3 requirements).
+  assert.ok(m.browser_specific_settings && m.browser_specific_settings.gecko);
+  const gecko = m.browser_specific_settings.gecko;
+  assert.match(gecko.id, /^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/i, "gecko.id is a valid braced UUID");
+  assert.match(gecko.strict_min_version, /^\d+\.\d+(?:\.\d+)?$/);
+  assert.ok(Number(gecko.strict_min_version.split(".")[0]) >= 109, "strict_min_version supports Firefox MV3 (>= 109)");
+  assert.equal(gecko.strict_min_version, "128.0", "strict_min_version preserved pending maintainer decision");
+  assert.deepEqual(Object.keys(gecko.data_collection_permissions), ["required"]);
+  assert.deepEqual(gecko.data_collection_permissions, { required: ["none"] });
+
+  // Permissions: minimal MV3 API permissions, runtime-only optional_host_permissions, no content_scripts.
+  assert.deepEqual([...m.permissions].sort(), ALLOWED);
+  for (const perm of m.permissions) {
+    assert.ok(!/[:/*<>]/.test(perm), `permission ${perm} is an API permission, not a host match pattern`);
+  }
+  assert.equal(m.host_permissions, undefined);
+  assert.equal(m.optional_permissions, undefined);
+  assert.deepEqual(m.optional_host_permissions, ["https://*/*", "http://*/*"]);
+  for (const pat of m.optional_host_permissions) {
+    assert.match(pat, /^https?:\/\/\*\/\*$/, `valid MV3 host pattern: ${pat}`);
+  }
+  assert.equal(m.content_scripts, undefined);
+
+  // Icons and UI entrypoints exist inside the Firefox zip with valid PNG headers and exact dimensions.
+  assert.deepEqual(Object.keys(m.icons).sort(), ["128", "16", "48", "96"]);
+  assert.deepEqual(Object.keys(m.action.default_icon).sort(), ["128", "16", "48"]);
+  for (const [label, iconMap] of [["icons", m.icons], ["action.default_icon", m.action.default_icon]]) {
+    for (const [size, rel] of Object.entries(iconMap)) {
+      assertSafeRelativePath(rel, `${label}[${size}]`);
+      assertPngDimensions(entries.get(rel), Number(size), `firefox zip ${rel}`);
+    }
+  }
+  assertSafeRelativePath(m.action.default_popup, "action.default_popup");
+  assert.ok(entries.has(m.action.default_popup), "popup.html in firefox zip");
+  assertSafeRelativePath(m.options_ui.page, "options_ui.page");
+  assert.equal(m.options_ui.open_in_tab, true);
+  assert.ok(entries.has(m.options_ui.page), "options.html in firefox zip");
+  for (const asset of ["popup.js", "options.js", "ui.css"]) {
+    assert.ok(entries.has(asset), `${asset} in firefox zip`);
+  }
+
+  // Locales inside the Firefox zip cover default_locale and every __MSG_*__ key in manifest.json.
+  assert.equal(m.default_locale, "en");
+  const localeFiles = [...entries.keys()].filter((n) => n.startsWith("_locales/") && n.endsWith("/messages.json")).sort();
+  assert.deepEqual(localeFiles, ["_locales/en/messages.json", "_locales/ja/messages.json"]);
+  assert.ok(entries.has(`_locales/${m.default_locale}/messages.json`), "default_locale messages.json in firefox zip");
+
+  const msgKeysInManifest = collectManifestMsgKeys(m);
+  assert.deepEqual([...msgKeysInManifest].sort(), ["action_title", "ext_description", "ext_name"]);
+
+  let baselineKeys = null;
+  for (const lf of localeFiles) {
+    const localeCode = lf.split("/")[1];
+    assert.match(localeCode, /^[a-z]{2}(_[A-Z]{2})?$/, `valid locale code: ${localeCode}`);
+    const catalog = JSON.parse(entries.get(lf).toString("utf8"));
+    const keys = Object.keys(catalog).sort();
+    if (baselineKeys === null) baselineKeys = keys;
+    else assert.deepEqual(keys, baselineKeys, `${lf} keys match other locales`);
+
+    for (const k of msgKeysInManifest) {
+      assert.ok(k in catalog, `${lf} defines __MSG_${k}__`);
+      assert.equal(typeof catalog[k].message, "string");
+      assert.ok(catalog[k].message.trim().length > 0, `${lf}.${k} is non-empty`);
+    }
+    assert.ok(catalog.ext_name.message.length <= 45, `${lf}.ext_name fits AMO name limit`);
+    assert.ok(catalog.ext_description.message.length <= 132, `${lf}.ext_description fits store description limit`);
+  }
+});
+
+test("chrome MV3 build artifact: no regression and exact manifest diff from firefox", () => {
+  const ver = readVersion();
+  const files = build();
+  const chromeZip = files.find((f) => f.endsWith(`biblioflow-clipper-chrome-${ver}.zip`));
+  const firefoxZip = files.find((f) => f.endsWith(`biblioflow-clipper-firefox-${ver}.zip`));
+  assert.ok(chromeZip && firefoxZip, "both chrome and firefox zips produced");
+
+  const chromeEntries = readZipEntries(readFileSync(chromeZip));
+  const firefoxEntries = readZipEntries(readFileSync(firefoxZip));
+
+  const rawChromeManifest = chromeEntries.get("manifest.json");
+  assert.ok(rawChromeManifest, "manifest.json present in chrome zip");
+  assert.deepEqual(rawChromeManifest, readFileSync(join(root, "dist", "chrome", "manifest.json")));
+
+  const chrome = JSON.parse(rawChromeManifest.toString("utf8"));
+  const firefox = JSON.parse(firefoxEntries.get("manifest.json").toString("utf8"));
+  assert.deepEqual(chrome, buildManifest("chrome", ver));
+
+  // Chrome MV3 specific fields intact.
+  assert.equal(chrome.manifest_version, 3);
+  assert.equal(chrome.minimum_chrome_version, "110");
+  assert.deepEqual(chrome.background, { service_worker: "src/background.js", type: "module" });
+  assert.equal(chrome.background.scripts, undefined);
+  assert.equal(chrome.background.page, undefined);
+  assert.equal(chrome.background.persistent, undefined);
+  assert.equal(chrome.browser_specific_settings, undefined);
+  assert.ok(chromeEntries.has(chrome.background.service_worker), "service_worker present in chrome zip");
+  assert.ok(chromeEntries.has(chrome.action.default_popup), "popup.html present in chrome zip");
+  assert.ok(chromeEntries.has(chrome.options_ui.page), "options.html present in chrome zip");
+
+  for (const [size, rel] of Object.entries(chrome.icons)) {
+    assertPngDimensions(chromeEntries.get(rel), Number(size), `chrome zip ${rel}`);
+  }
+  for (const [size, rel] of Object.entries(chrome.action.default_icon)) {
+    assertPngDimensions(chromeEntries.get(rel), Number(size), `chrome zip action ${rel}`);
+  }
+
+  // Every non-manifest file in the Chrome zip is byte-for-byte identical to Firefox.
+  assert.deepEqual([...chromeEntries.keys()].sort(), [...firefoxEntries.keys()].sort());
+  for (const [name, buf] of chromeEntries.entries()) {
+    if (name === "manifest.json") continue;
+    assert.deepEqual(buf, firefoxEntries.get(name), `shared asset ${name} identical in chrome and firefox zips`);
+  }
+
+  // Manifest diff between Chrome and Firefox is strictly limited to the three browser-specific keys.
+  const stripBrowserSpecific = (obj) => {
+    const copy = { ...obj };
+    delete copy.minimum_chrome_version;
+    delete copy.background;
+    delete copy.browser_specific_settings;
+    return copy;
+  };
+  assert.deepEqual(stripBrowserSpecific(chrome), stripBrowserSpecific(firefox));
 });
