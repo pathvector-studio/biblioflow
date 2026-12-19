@@ -17,15 +17,24 @@ import {
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
-// Hand-rolled meta parser for the fixtures (only <meta> tags and the leading url comment).
+// Hand-rolled parser for the fixtures: the leading url comment, <meta> tags (attributes in any order, like
+// collectPage reads them), and the inline script holding IEEE Xplore's record (page.js passes it as `embedded`).
+const unescape = (s) =>
+  s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
 function load(name) {
   const html = readFileSync(join(dir, `${name}.html`), "utf8");
   const url = /<!-- url: (\S+) -->/.exec(html)[1];
   const metas = [];
-  for (const m of html.matchAll(/<meta\s+(name|property)="([^"]+)"\s+content="([^"]*)"\s*>/g)) {
-    metas.push({ name: m[2], content: m[3].replaceAll("&amp;", "&") });
+  for (const tag of html.matchAll(/<meta\s([^>]*)>/g)) {
+    const attrs = Object.fromEntries([...tag[1].matchAll(/([\w:-]+)="([^"]*)"/g)].map((a) => [a[1].toLowerCase(), unescape(a[2])]));
+    const metaName = attrs.name || attrs.property;
+    if (metaName && attrs.content) metas.push({ name: metaName, content: attrs.content });
   }
-  return { url, metas };
+  // The fixtures are our own files: cut out the script around the record with plain string search (no tag regex).
+  let embedded = null;
+  const at = html.indexOf("xplGlobal.document.metadata");
+  if (at >= 0) embedded = html.slice(html.indexOf(">", html.lastIndexOf("<script", at)) + 1, html.indexOf("</script", at));
+  return { url, metas, embedded };
 }
 
 const cases = {
@@ -66,6 +75,46 @@ const cases = {
     year: 2018,
     doi: "10.1371/journal.pone.0000001",
     pdfUrl: "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0000001&type=printable",
+  },
+  // Fixtures shaped like the current pages of the four priority publishers (made-up values, not fetched).
+  "ieee-xplore": {
+    title: "Fixture Routing for Example Data Center Networks",
+    authors: ["Alice Example", "Bob Sample"],
+    year: 2022,
+    venue: "2022 Example Conference on Networking (ECN)",
+    abstract: "We describe a fixture used only for tests.",
+    doi: "10.1109/ecn.2022.9100001",
+    identifier: "10.1109/ecn.2022.9100001",
+    pdfUrl: "https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=9100001&ref=",
+  },
+  "acm-dl": {
+    title: "Fixture Load Balancing for Example Fabrics",
+    authors: ["Tester, Carol", "Checker, Dan Q."],
+    year: 2024,
+    abstract: "An abstract written for this fixture.",
+    doi: "10.1145/3651890.3672245",
+    identifier: "10.1145/3651890.3672245",
+    pdfUrl: "https://dl.acm.org/doi/pdf/10.1145/3651890.3672245",
+  },
+  "springer-chapter": {
+    title: "Fixture Chapter on Example Verification",
+    authors: ["Mustermann, Max", "Musterfrau, Erika"],
+    year: 2020,
+    venue: "International Example Conference",
+    abstract: "Chapter abstract for the fixture.",
+    doi: "10.1007/978-3-030-00001-1_2",
+    identifier: "10.1007/978-3-030-00001-1_2",
+    pdfUrl: "https://link.springer.com/content/pdf/10.1007/978-3-030-00001-1_2.pdf",
+  },
+  "wiley-sici": {
+    title: "An Older Wiley Style Fixture",
+    authors: ["Erin Example"],
+    year: 1997,
+    venue: "Example Journal of Fixtures",
+    abstract: "Abstract text for the older Wiley fixture.",
+    doi: "10.1002/(sici)0000-0000(199706)35:4<405::aid-abc1>3.0.co;2-g",
+    identifier: "10.1002/(sici)0000-0000(199706)35:4<405::aid-abc1>3.0.co;2-g",
+    pdfUrl: "https://onlinelibrary.wiley.com/doi/pdf/10.1002/(SICI)0000-0000(199706)35:4%3C405::AID-ABC1%3E3.0.CO;2-G",
   },
 };
 
@@ -371,4 +420,58 @@ test("ieeeMetas and splitJoinedName: edge cases and host scoping", () => {
   });
   assert.deepEqual(offAcm.authors, ["HintonGeoffrey"]);
   assert.equal(offAcm.pdfUrl, null);
+});
+
+// ---- the PDF itself open in the tab: no meta tags, only the URL (background.js still calls extract)
+test("extract: publisher PDF URLs alone still give the DOI", () => {
+  const ids = {
+    "https://link.springer.com/content/pdf/10.1007/s00000-020-0001-2.pdf": "10.1007/s00000-020-0001-2",
+    "https://link.springer.com/content/pdf/10.1007/978-3-030-00001-1_2.pdf?pdf=inline%20link": "10.1007/978-3-030-00001-1_2",
+    "https://link.springer.com/book/10.1007/978-3-030-00001-1": "10.1007/978-3-030-00001-1",
+    "https://link.springer.com/rwe/10.1007/978-3-030-00002-8_5-1": "10.1007/978-3-030-00002-8_5-1",
+    "https://link.springer.com/protocol/10.1007/978-1-0000-0000-0_3": "10.1007/978-1-0000-0000-0_3",
+    "https://onlinelibrary.wiley.com/doi/epdf/10.1002/abc.12345": "10.1002/abc.12345",
+    "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1002/abc.12345?download=true": "10.1002/abc.12345",
+    "https://agupubs.onlinelibrary.wiley.com/doi/pdf/10.1029/2020GL000001": "10.1029/2020gl000001",
+    "https://dl.acm.org/doi/pdf/10.1145/3651890.3672245": "10.1145/3651890.3672245",
+    "https://dl.acm.org/doi/epdf/10.1145/3651890": "10.1145/3651890",
+    "https://www.nature.com/articles/s41586-021-03819-2.pdf": "10.1038/s41586-021-03819-2",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+  // Other SpringerLink paths and the same paths on another host are not read as DOIs.
+  assert.equal(doiFromUrl("https://link.springer.com/journal/10.1007"), null);
+  assert.equal(doiFromUrl("https://example.com/content/pdf/10.1007/s00000-020-0001-2.pdf"), null);
+  assert.equal(doiFromUrl("https://example.com/book/10.1007/978-3-030-00001-1"), null);
+  // IEEE's PDF viewer has only the article number, which the server does not resolve: no identifier (known gap).
+  assert.equal(extract({ url: "https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9100001", metas: [] }).identifier, null);
+});
+
+test("normalizeDoi: SICI DOIs with < > ( ) ; and balanced trailing parentheses", () => {
+  const sici = "10.1002/(sici)0000-0000(199706)35:4<405::aid-abc1>3.0.co;2-g";
+  assert.equal(normalizeDoi("10.1002/(SICI)0000-0000(199706)35:4<405::AID-ABC1>3.0.CO;2-G"), sici);
+  assert.equal(normalizeDoi("doi:10.1002/(SICI)0000-0000(199706)35:4%3C405::AID-ABC1%3E3.0.CO;2-G"), sici);
+  assert.equal(doiFromUrl("https://onlinelibrary.wiley.com/doi/10.1002/(SICI)0000-0000(199706)35:4%3C405::AID-ABC1%3E3.0.CO;2-G"), sici);
+  // A ")" that closes one inside the DOI stays; an unmatched one (prose around the DOI) goes.
+  assert.equal(normalizeDoi("10.1000/abc(1)"), "10.1000/abc(1)");
+  assert.equal(normalizeDoi("(see 10.1000/abc(1))."), "10.1000/abc(1)");
+  assert.equal(normalizeDoi("(10.1016/S0140-6736(20)30183-5)"), "10.1016/s0140-6736(20)30183-5");
+  assert.equal(normalizeDoi("<10.1145/3651890>"), "10.1145/3651890");
+  assert.equal(normalizeDoi("10.1145/3651890>.,"), "10.1145/3651890");
+});
+
+test("extract: abstract from meta tags, priority and cap", () => {
+  const base = { url: "https://example.com/p" };
+  assert.equal(extract({ ...base, metas: [{ name: "og:description", content: "OG" }] }).abstract, "OG");
+  assert.equal(
+    extract({ ...base, metas: [{ name: "og:description", content: "OG" }, { name: "citation_abstract", content: "Full" }] }).abstract,
+    "Full",
+  );
+  assert.equal(extract({ ...base, metas: [{ name: "DC.Description", content: "DC" }, { name: "description", content: "D" }] }).abstract, "DC");
+  assert.equal(extract({ ...base, metas: [] }).abstract, null);
+  assert.equal(extract({ ...base, metas: [{ name: "citation_abstract", content: "x".repeat(60_000) }] }).abstract.length, 50_000);
 });

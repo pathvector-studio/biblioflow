@@ -1,7 +1,8 @@
 // Pure metadata extraction. Input: { url, metas: [{name, content}], title?, embedded? } or a document-like object
 // (anything with querySelectorAll and location.href). No DOM or browser APIs are used, so Node can test it.
 
-const DOI_RE = /10\.\d{4,9}\/[^\s"'<>?#]+/i;
+// `<` and `>` are allowed: Wiley's older SICI DOIs contain them (`10.1002/(SICI)…<…>3.0.CO;2-E`).
+const DOI_RE = /10\.\d{4,9}\/[^\s"'?#]+/i;
 const ARXIV_NEW = /\b(\d{4}\.\d{4,5})(?:v\d+)?\b/;
 const ARXIV_OLD = /\b([a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?\b/;
 const PII_RE = /\/pii\/(S[0-9X]{16,17})/i;
@@ -17,10 +18,19 @@ export function normalizeDoi(raw) {
   s = s.replace(/^doi:\s*/i, "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
   const m = DOI_RE.exec(s);
   if (!m) return null;
-  return m[0]
-    .replace(/[.,;:)\]]+$/, "")
-    .replace(/\.pdf$/i, "")
-    .toLowerCase();
+  return trimDoiTail(m[0]).replace(/\.pdf$/i, "").toLowerCase();
+}
+
+// Drop trailing punctuation, but keep a closing parenthesis that closes one inside the DOI
+// (SICI-style DOIs such as `10.1002/(sici)…` can end with one).
+function trimDoiTail(s) {
+  const count = (ch) => s.split(ch).length - 1;
+  for (;;) {
+    const last = s.slice(-1);
+    if (last && ".,;:]>".includes(last)) s = s.slice(0, -1);
+    else if (last === ")" && count(")") > count("(")) s = s.slice(0, -1);
+    else return s;
+  }
 }
 
 export function normalizeArxiv(raw) {
@@ -64,7 +74,9 @@ export function doiFromUrl(url) {
     const m = /^\/articles\/([a-z0-9][a-z0-9-]*)/i.exec(u.pathname);
     return m && /^(s?\d|d\d)/i.test(m[1]) ? `10.1038/${m[1].toLowerCase()}` : null;
   }
-  if (/\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);
+  // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
+  const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
+  if (springer || /\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);
   return null;
 }
 
@@ -158,6 +170,7 @@ export function ieeeMetas(script) {
   add("citation_doi", md.doi);
   add("citation_publication_date", md.publicationYear);
   add("citation_journal_title", md.publicationTitle || md.displayPublicationTitle);
+  add("citation_abstract", md.abstract);
   for (const a of Array.isArray(md.authors) ? md.authors.slice(0, 100) : []) add("citation_author", a && a.name);
   const number = str(md.articleNumber);
   if (/^\d{1,12}$/.test(number)) {
@@ -220,6 +233,8 @@ export function extract(input) {
     arxivFromUrl(url) ||
     arxivFromUrl(pick(idx, "citation_pdf_url") || "") ||
     arxivFromUrl(pick(idx, "citation_abstract_html_url") || "");
+  const abstractRaw = pick(idx, "citation_abstract", "dc.description", "dcterms.abstract", "description", "og:description");
+  const abstract = abstractRaw ? abstractRaw.slice(0, 50_000) : null; // the server's limit for abstracts
   const pii = piiFromUrl(url) || (pick(idx, "citation_pii") || "").toUpperCase() || null;
 
   let pdfUrl = null;
@@ -234,5 +249,5 @@ export function extract(input) {
   }
 
   const identifier = arxivId || doi || pii || null;
-  return { found: Boolean(title || identifier), title, authors, year, venue, doi, arxivId, pii, identifier, pdfUrl, url };
+  return { found: Boolean(title || identifier), title, authors, year, venue, abstract, doi, arxivId, pii, identifier, pdfUrl, url };
 }
