@@ -46,6 +46,7 @@ from app.services.metadata_plugins.client import (
     default_client_factory,
 )
 from app.services.metadata_plugins.config import MetadataPlugin
+from app.services.metadata_plugins.trigger import enrich_job_id  # noqa: F401 - re-exported; queued by ``trigger``
 
 logger = logging.getLogger("biblioflow.metadata_plugins")
 
@@ -64,10 +65,6 @@ VALKEY_TIMEOUT = 1.0
 FILL_FIELDS = ("doi", "arxiv_id", "year", "venue", "publisher", "abstract", "authors")
 # What the plugin was asked about. A change between the read and the lock makes the answers ``stale``.
 QUERY_FIELDS = ("doi", "arxiv_id", "title")
-
-
-def enrich_job_id(paper_id: uuid.UUID | str) -> str:
-    return f"enrich:{paper_id}"
 
 
 def retry_delay(attempt: int) -> int:

@@ -28,6 +28,7 @@ from app.services import webhooks
 from app.services.metadata import identifiers
 from app.services.metadata.bibtex import citekey_base, make_bibtex
 from app.services.metadata.item_types import item_type_from_bibtex
+from app.services.metadata_plugins.trigger import request_enrichment
 from app.services.pdf import InvalidPdf, PdfInfo, has_pdf_magic, inspect_pdf_isolated
 from app.services.storage.files import PlacementError, StagedFile, discard, place_file
 from app.services.storage.paths import (
@@ -461,6 +462,8 @@ async def ingest_pdf(
             pass
         raise
     await webhooks.emit(paper.workspace_id, event, [paper.id], pool=redis_pool_for_enqueue)
+    if event == "paper.created":
+        await request_enrichment([paper.id], pool=redis_pool_for_enqueue)
     await queue.enqueue_process_paper(paper.id, redis_pool_for_enqueue)
     return paper
 
@@ -509,6 +512,7 @@ async def create_metadata_only(
         raise _conflict_from(exc) from None
     assert created is not None
     await webhooks.emit(workspace_id, "paper.created", [created.id])
+    await request_enrichment([created.id])
     return created
 
 

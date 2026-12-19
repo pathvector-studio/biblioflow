@@ -31,6 +31,7 @@ from app.services.import_folder import UnsafePath, resolve_in_folder, workspace_
 from app.services.importers import ImportFormatError
 from app.services.importers.isolated import FOLDER_TIMEOUT_SECONDS, parse_file_isolated
 from app.services.ingest import IngestError, ingest_pdf, safe_original_name
+from app.services.metadata_plugins.trigger import request_enrichment
 from app.services.pdf import InvalidPdf
 from app.services.storage.files import TooLarge, receive_stream
 
@@ -240,10 +241,9 @@ async def _run(
         assert workspace is not None
         outcome = await import_apply.run_import(mdb, workspace=workspace, user_id=user_id, parsed=parsed, dry_run=False)
         await mdb.commit()
-    await webhooks.emit(
-        workspace_id, "paper.created", [r.paper_id for r in outcome.results if r.status == "new" and r.paper_id],
-        pool=enqueue_pool, sessionmaker=sessionmaker,
-    )
+    created = [r.paper_id for r in outcome.results if r.status == "new" and r.paper_id]
+    await webhooks.emit(workspace_id, "paper.created", created, pool=enqueue_pool, sessionmaker=sessionmaker)
+    await request_enrichment(created, pool=enqueue_pool)
 
     with_pdfs = [r for r in outcome.results if r.paper_id is not None and r.attachments]
     for r in outcome.results:
