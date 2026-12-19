@@ -2,6 +2,32 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-20: 一時インスタンスでのアップグレード手動確認（`main` = `5256a06`）
+
+- 対象: `main` = `5256a06`（#298 まで）。v0.4.0 → `5256a06`。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）。
+- 目的: 2026-12-19 の節で未実施だった一時インスタンスでの手動確認を、本番・開発のスタックが動いているマシンで、分離した一時インスタンスで行う。
+- 分離条件: `UPGRADE_INSTANCE=biblioflow-upgtest1220`（`BF_INSTANCE`・`COMPOSE_PROJECT_NAME` に入る）、`UPGRADE_PORT=3310`（開始前に未使用を確認）、`UPGRADE_WORK` は `/tmp` 配下の専用ディレクトリ。意味検索はオフ（`scripts/upgrade-test.sh` の既定、モデルは取得していない）。環境変数はチェックアウト内の一時ラッパーで `export` してから `scripts/upgrade-test.sh` を呼んだ（ラッパーはコミットしていない）。失敗時も `down` と作業ディレクトリの削除を行う `trap` を付けた。
+- 開始前と終了後に `docker ps` で本番（`biblioflow-prod-*`）・開発（`biblioflow-*`）の全コンテナが同じ状態（healthy、稼働時間は継続）であることを確認した。既存のコンテナ・ボリューム・ネットワークには触れていない。
+
+| フェーズ | 結果 |
+|---|---|
+| prev-tag | `v0.4.0` |
+| install | ✅ `install.sh`（`BIBLIOFLOW_REF=v0.4.0`、`BIBLIOFLOW_NO_START=1` で準備 → インスタンス名を `.env` に追記 → 起動）。`EMBEDDING_PROVIDER=none`、readyz 応答 |
+| seed | ✅ ユーザー作成・ログイン（セッション Cookie を保持）・PAT 発行（表示なし）・PDF 2 件アップロード・BibTeX 1 件取り込み・タグとノート・両 PDF の索引完了・更新前の状態記録・`backup.sh`（DB 52K、PDF 2 件） |
+| upgrade | ✅ v0.4.0 の `deploy.sh` で `5256a06` へ（deploy 前バックアップ → build → `up --wait`）。`deployed 5256a06; 8 services running` |
+| verify | ✅ 更新前のセッション Cookie で `/auth/me` が `session` のまま 200、更新前の PAT で `/papers/light` が 200。`alembic current` = `heads` = `0016 (head)`。論文・タグ・ノート・ファイル（sha256）・キーワード検索が更新前と一致。更新前のバックアップの `restore.sh --check` が通過（`users=1 workspaces=1 papers=3 annotations=0` が `MANIFEST` と一致、PDF あり、EPUB・スナップショット 0 件で整合） |
+| down と片付け | ✅ `scripts/upgrade-test.sh down` でコンテナ 8・ボリューム 3（`pgdata`・`valkeydata`・`models`）・ネットワーク 3（`internal`・`edge`・`plugins`）を削除。作業ディレクトリを削除。一時インスタンスがビルドしたイメージ 5 つ（`biblioflow-upgtest1220-*`）も削除。終了後、`upgtest1220` の名前を持つコンテナ・ボリューム・ネットワークは 0 |
+
+- **Cookie と PAT**: どちらもアップグレード後も使えた（API レベル。ブラウザでの見え方は下の「未確認」）。
+- **気づいたこと（既存の設計、製品の修正はしていない）**: gateway のイメージ名は `docker-compose.yml` で `biblioflow-gateway:local` に固定されていてインスタンス名が付かないため、一時インスタンスのビルドで同じタグが付け替わった。Caddyfile はバインドマウントで、イメージは固定ダイジェストの `caddy` に `apk upgrade` の層だけ（全層キャッシュ、作成日時は元のまま）なので中身は同じ。動いている本番の gateway は自分のイメージのまま変化なし（`deploy.sh` は毎回ビルドする）。別インスタンスと同じマシンで試すときの注意として記録する。
+
+### 今回確認していないこと
+
+- **新規インストールの分岐（意味検索 yes／no で `.env` が作られる）**: CI の `installer` ジョブで確認済みのため、今回は繰り返していない（上の install は no の経路だけ）。
+- **ブラウザでの確認**（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示）: 今回は API レベル（Cookie ジャーの同じ Cookie）で代替した。実ブラウザでの確認は保守者の操作待ちのまま。
+- **実 https の受け手への webhook の通し送信**: 認証情報なしでできる範囲（127.0.0.1 の受け手の例は #299 で検証済み）を超えるため対象外、未確認。
+- 意味検索のモデル取得・LLM: 対象外（既定どおりオフ）。
+
 ## 2026-12-19: v0.5.0（MINOR）事前点検の更新（`main` = `31fa0e1`、#273〜#285 反映）
 
 - 対象: `main` = `31fa0e1`（#285 まで。同日の前回点検 `907fa67` から 13 コミット: プラグイン段階 2 S2〜S5〔#276・#279・#283・#284〕、ブラウザ拡張の出版社対応第 1〜3 弾〔#277・#280・#282〕、非有限浮動小数点の 422 修正〔#273〕、`cloudflared` の `2026.12.2` 更新〔#278〕、gateway 再確認前点検・valkey/pgvector の Grype 実測比較記録〔#274・#281・#285〕、前回の事前点検〔#275〕）。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提の判断材料の更新。
