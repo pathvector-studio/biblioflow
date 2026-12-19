@@ -130,3 +130,15 @@ gateway の `.grype.yaml` ignore 再確認期限（`2026-12-22`）が近いた�
   - **タグ変更だけでは直らない（上流の再ビルド・新安定版待ち）**。`2026-12-09` 時点で公開されている安定版 Alpine 系はすべて `busybox 1.38.0-r9` を含み high 9 件が同じ。Debian trixie 版（`9.2.2-trixie`）へ切り替えても Debian 13 OS パッケージ由来の high 6 件（総計 21 件）が残り、解消しない。
   - `docker-compose.yml`・`.github/workflows/ci.yml` の `valkey/valkey:9-alpine` は現行のまま維持し、`.grype.yaml` への ignore 追加もしない（他者イメージは `image-scan.yml` で報告のみでありリリースゲート外）。
   - Docker Hub の `valkey/valkey:9-alpine` が `busybox >= 1.38.0-r13` を含む Alpine 3.25 で再ビルド（digest が `sha256:ae04a502...` から更新）されるか、後継の安定版（`9.2.3-alpine` 等）が公開された時点で、`image-scan.yml` またはローカル Grype で high 0 件を確認し、必要に応じてタグ更新 PR を検討する。
+### 2026-12-19 cloudflared・tailscale 後継候補の grype 実測とタグ更新（`main` = `b41d82d`）
+上の再確認で挙げた後継候補 2 つを、`image-scan.yml` の `pinned` ジョブと同じ条件（`anchore/grype:v0.121.0@sha256:621d56d1...`、`registry:<image>`、`--only-fixed`、`linux/amd64`、grype DB ビルド `2026-12-18T06:20:06Z`）で現行タグと並べて実測した。方針は「候補で悪化せず、改善が確認できたものだけタグを更新する」。`caddy`・`valkey`・`pgvector` のタグと `.grype.yaml` の ignore（期限 `2026-12-22`）は対象外で変更していない。
+
+| イメージ | digest（index） | critical | high | medium | low | unknown |
+|---|---|---|---|---|---|---|
+| `cloudflare/cloudflared:2026.12.0`（現行） | `sha256:cfe98613...` | 0 | **16** | 9 | 3 | 0 |
+| `cloudflare/cloudflared:2026.12.2`（候補） | `sha256:1984c699...` | 0 | **0** | 0 | 0 | 0 |
+| `tailscale/tailscale:v1.106.5`（現行） | `sha256:9119cc18...` | 0 | **27** | 6 | 3 | 1 |
+| `tailscale/tailscale:v1.106.6`（候補） | `sha256:b6f00ab1...` | 0 | **27** | 6 | 3 | 1 |
+
+- **cloudflared → `2026.12.2` に更新した**: 現行の high 16 件（Go stdlib `go1.27.4` 4 件、`golang.org/x/net v0.62.0` 1 件、Debian 13 `libssl3t64` 9 件・`libc6` 2 件）がすべて消え、修正版のある検出は 0 件になった。`linux/amd64`・`linux/arm64` の両方で `USER 65532:65532`・`ENTRYPOINT ["cloudflared"]`・`NO_AUTOUPDATE=true` が現行と同じで、healthcheck が使う `cloudflared tunnel ready` も存在する。compose の `command`・`profiles: ["cloudflare"]`・ネットワーク・`read_only` は変えていない。
+- **tailscale は `v1.106.5` のまま（改善なし）**: digest は別だが、検出は件数・内容とも同一だった（3 バイナリ `tailscale`・`tailscaled`・`containerboot` の Go stdlib `go1.27.4` 4 件 + `x/net v0.62.0` 1 件 = 15 件と、Alpine の `busybox` / `busybox-binsh` / `ssl_client` `1.37.0-r32` の 4 件 × 3 = 12 件）。2026-12-17 時点の code scanning では 15 件だったが、grype DB の更新で busybox の 12 件が加わった。Go `1.27.5+` と新しい Alpine パッケージを含む上流版（`v1.106.7` 以降が Docker Hub に出たとき）を同じ方法で測り直す。

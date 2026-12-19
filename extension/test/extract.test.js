@@ -116,6 +116,78 @@ const cases = {
     identifier: "10.1002/(sici)0000-0000(199706)35:4<405::aid-abc1>3.0.co;2-g",
     pdfUrl: "https://onlinelibrary.wiley.com/doi/pdf/10.1002/(SICI)0000-0000(199706)35:4%3C405::AID-ABC1%3E3.0.CO;2-G",
   },
+  // Additional publisher and preprint shapes based on documented URL formats and citation_*/dc.* meta tags.
+  biorxiv: {
+    title: "Fixture Preprint on Cellular Dynamics",
+    authors: ["Alice Example", "Bob Sample"],
+    year: 2024,
+    venue: "bioRxiv",
+    abstract: "Abstract text for the bioRxiv fixture.",
+    doi: "10.1101/2024.05.01.592001",
+    identifier: "10.1101/2024.05.01.592001",
+    pdfUrl: "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v2.full.pdf",
+  },
+  medrxiv: {
+    title: "Fixture Clinical Cohort Analysis",
+    authors: ["Clara Example", "David Sample"],
+    year: 2024,
+    venue: "medRxiv",
+    abstract: "Abstract text for the medRxiv fixture.",
+    doi: "10.1101/2024.06.10.24308700",
+    identifier: "10.1101/2024.06.10.24308700",
+    pdfUrl: "https://www.medrxiv.org/content/10.1101/2024.06.10.24308700v1.full.pdf",
+  },
+  pmc: {
+    title: "Fixture Open Access Biomedical Study",
+    authors: ["Eva Example", "Frank Sample"],
+    year: 2023,
+    venue: "Example Journal of Biomedicine",
+    abstract: "Abstract text for the PubMed Central fixture.",
+    doi: "10.1000/pmc.example.2023.01",
+    identifier: "10.1000/pmc.example.2023.01",
+    pdfUrl: "https://pmc.ncbi.nlm.nih.gov/articles/PMC0000001/pdf/example-article.pdf",
+  },
+  tandfonline: {
+    title: "Fixture Study on Historical Methods",
+    authors: ["Grace Example", "Henry Sample"],
+    year: 2023,
+    venue: "Example Journal of Humanities",
+    abstract: "Abstract text for the Taylor and Francis fixture.",
+    doi: "10.1080/00000000.2023.0000001",
+    identifier: "10.1080/00000000.2023.0000001",
+    pdfUrl: null,
+  },
+  sage: {
+    title: "Fixture Survey on Organizational Learning",
+    authors: ["Irene Example", "Jack Sample"],
+    year: 2023,
+    venue: "Example Organization Studies",
+    abstract: "Abstract text for the Sage Journals fixture.",
+    doi: "10.1177/0000000023000001",
+    identifier: "10.1177/0000000023000001",
+    pdfUrl: "https://journals.sagepub.com/doi/pdf/10.1177/0000000023000001",
+  },
+  "oxford-academic": {
+    title: "Fixture Genome Sequence Analysis",
+    authors: ["Example, Karen", "Sample, Leo"],
+    year: 2023,
+    venue: "Example Nucleic Research",
+    abstract: "Abstract text for the Oxford Academic fixture.",
+    doi: "10.1093/example/gkac001",
+    identifier: "10.1093/example/gkac001",
+    pdfUrl: "https://academic.oup.com/example-journal/article-pdf/51/1/123/48000000/gkac001.pdf",
+  },
+  "cambridge-core": {
+    title: "Fixture Study on Formal Logic",
+    authors: ["Mona Example", "Nathan Sample"],
+    year: 2022,
+    venue: "Example Review of Logic",
+    abstract: "Abstract text for the Cambridge Core fixture.",
+    doi: "10.1017/s000000002200001x",
+    identifier: "10.1017/s000000002200001x",
+    pdfUrl:
+      "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/fixture-item-0001/S000000002200001Xa.pdf/fixture-study.pdf",
+  },
 };
 
 for (const [name, expected] of Object.entries(cases)) {
@@ -474,4 +546,81 @@ test("extract: abstract from meta tags, priority and cap", () => {
   assert.equal(extract({ ...base, metas: [{ name: "DC.Description", content: "DC" }, { name: "description", content: "D" }] }).abstract, "DC");
   assert.equal(extract({ ...base, metas: [] }).abstract, null);
   assert.equal(extract({ ...base, metas: [{ name: "citation_abstract", content: "x".repeat(60_000) }] }).abstract.length, 50_000);
+});
+
+test("extract: bioRxiv, medRxiv, Taylor & Francis, and Sage URL-only fallbacks", () => {
+  const ids = {
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v1": "10.1101/2024.05.01.592001",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v2.full": "10.1101/2024.05.01.592001",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v2.full.pdf": "10.1101/2024.05.01.592001",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v2.full.pdf+html": "10.1101/2024.05.01.592001",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v1.abstract": "10.1101/2024.05.01.592001",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v1.article-info": "10.1101/2024.05.01.592001",
+    "https://biorxiv.org/content/10.1101/123456v1": "10.1101/123456",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001": "10.1101/2024.05.01.592001",
+    "https://www.medrxiv.org/content/10.1101/2024.06.10.24308700v1": "10.1101/2024.06.10.24308700",
+    "https://www.medrxiv.org/content/10.1101/2024.06.10.24308700v1.full.pdf": "10.1101/2024.06.10.24308700",
+    "https://medrxiv.org/content/10.1101/2024.06.10.24308700v3.full.pdf+html": "10.1101/2024.06.10.24308700",
+    "https://www.tandfonline.com/doi/pdf/10.1080/00000000.2023.0000001?needAccess=true": "10.1080/00000000.2023.0000001",
+    "https://www.tandfonline.com/doi/epdf/10.1080/00000000.2023.0000001": "10.1080/00000000.2023.0000001",
+    "https://journals.sagepub.com/doi/pdf/10.1177/0000000023000001": "10.1177/0000000023000001",
+    "https://journals.sagepub.com/doi/epub/10.1177/0000000023000001": "10.1177/0000000023000001",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+});
+
+test("extract: non-DOI dc.identifier does not shadow a DOI in dc.identifier.uri", () => {
+  const r = extract({
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC0000001/",
+    metas: [
+      { name: "dc.title", content: "Fixture With URI Fallback" },
+      { name: "dc.identifier", content: "PMC0000001" },
+      { name: "dc.identifier.uri", content: "https://doi.org/10.1000/uri.fallback.1" },
+    ],
+  });
+  assert.equal(r.doi, "10.1000/uri.fallback.1");
+  assert.equal(r.identifier, "10.1000/uri.fallback.1");
+});
+
+test("extract: unrelated pages and non-article paths do not pick up a DOI", () => {
+  const noDoiUrls = [
+    "https://example.com/blog/post",
+    "https://example.com/content/10.1101/2024.05.01.592001v1",
+    "https://evilbiorxiv.org/content/10.1101/2024.05.01.592001v1",
+    "https://evilmedrxiv.org/content/10.1101/2024.06.10.24308700v1",
+    "https://www.biorxiv.org/content/about-biorxiv",
+    "https://www.biorxiv.org/collection/bioinformatics",
+    "https://www.biorxiv.org/content/10.1101/2024.05.01.592001v1/supplementary",
+    "https://www.medrxiv.org/search/example",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC0000001/",
+    "https://academic.oup.com/example-journal/article/51/1/123/6999999",
+    "https://www.cambridge.org/core/journals/example-review/article/fixture-study/fixture-item-0001",
+    "https://www.tandfonline.com/journals/example",
+    "https://journals.sagepub.com/home/example",
+    "https://en.wikipedia.org/wiki/Digital_object_identifier",
+    "https://docs.example.org/guide/10.1101/overview",
+  ];
+  for (const url of noDoiUrls) {
+    assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, null, `extract(${url}).doi`);
+    assert.equal(r.identifier, null, `extract(${url}).identifier`);
+    assert.equal(r.found, false, `extract(${url}).found`);
+  }
+
+  // Prose mentioning a DOI in title or description meta tags is not extracted as a DOI.
+  const prose = extract({
+    url: "https://example.com/notes/reading-list",
+    metas: [
+      { name: "og:title", content: "Notes on 10.1101/2024.05.01.592001" },
+      { name: "description", content: "See https://doi.org/10.1080/00000000.2023.0000001 for background." },
+    ],
+  });
+  assert.equal(prose.doi, null);
+  assert.equal(prose.identifier, null);
 });
