@@ -280,6 +280,11 @@ jobs:
         run: |
           python3 scripts/check-plugin-example.py
           python3 -m unittest discover -s docs/examples/metadata-enrichment-plugin
+      # docs/integrations.md's plugin override with biblioflow-plugins-egress added: `docker compose config` only (no
+      # plugin is started and nothing leaves the runner). The plugin is on the plugin and egress networks only, and no
+      # BiblioFlow service joins the egress network, for the default and a second instance.
+      - name: Metadata plugin egress override
+        run: python3 scripts/check-plugin-egress.py
       - name: A second instance gets its own container and network names
         run: |
           out="$(BF_INSTANCE=biblioflow-prod COMPOSE_PROJECT_NAME=biblioflow-prod docker compose --profile cloudflare config --format json)"
