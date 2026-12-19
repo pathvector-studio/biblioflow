@@ -49,6 +49,9 @@ jobs:
       # docs/api/openapi.json is built from the code (specs/v1-compat.md R1); on a mismatch the step prints the command to rebuild it.
       - name: OpenAPI snapshot matches the code
         run: uv run python ../scripts/openapi.py check
+      # docs/api/plugin-protocol.json is built from app/schemas/metadata_plugin.py (specs/plugin-stage2-metadata.md 7).
+      - name: Plugin protocol snapshot matches the code
+        run: uv run python ../scripts/plugin_protocol.py check
       - name: Run tests (integration tests must not be skipped)
         # pipefail: without it the step's status is tee's, and failing tests left the job green.
         run: |
