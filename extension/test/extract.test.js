@@ -30,8 +30,10 @@ function load(name) {
     const metaName = attrs.name || attrs.property;
     if (metaName && attrs.content) metas.push({ name: metaName, content: attrs.content });
   }
-  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const embedded = scripts.find((s) => s.includes("xplGlobal.document.metadata")) || null;
+  // The fixtures are our own files: cut out the script around the record with plain string search (no tag regex).
+  let embedded = null;
+  const at = html.indexOf("xplGlobal.document.metadata");
+  if (at >= 0) embedded = html.slice(html.indexOf(">", html.lastIndexOf("<script", at)) + 1, html.indexOf("</script", at));
   return { url, metas, embedded };
 }
 
