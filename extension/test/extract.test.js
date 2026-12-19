@@ -375,6 +375,39 @@ const cases = {
     identifier: "10.1136/bmj-2023-076000",
     pdfUrl: "https://www.bmj.com/content/bmj/384/bmj-2023-076000.full.pdf",
   },
+  // General-science society publishers whose pages carry the DOI in `/doi/<doi>` URLs.
+  science: {
+    title: "Fixture Measurement of Example Quantum Coherence",
+    authors: ["Uma Example", "Victor Sample"],
+    year: 2024,
+    venue: "Science",
+    abstract: "Synthetic abstract for the Science fixture.",
+    doi: "10.1126/science.adf0001",
+    identifier: "10.1126/science.adf0001",
+    arxivId: null,
+    pii: null,
+    pdfUrl: null,
+  },
+  pnas: {
+    title: "Fixture Model of Example Population Dynamics",
+    authors: ["Wendy Example", "Xavier Sample"],
+    year: 2023,
+    venue: "Proceedings of the National Academy of Sciences",
+    abstract: "Synthetic abstract for the PNAS fixture.",
+    doi: "10.1073/pnas.2300001120",
+    identifier: "10.1073/pnas.2300001120",
+    pdfUrl: null,
+  },
+  "royal-society": {
+    title: "Fixture Survey of Example Seabird Foraging",
+    authors: ["Yara Example", "Zane Sample"],
+    year: 2024,
+    venue: "Royal Society Open Science",
+    abstract: "Synthetic abstract for the Royal Society Publishing fixture.",
+    doi: "10.1098/rsos.240001",
+    identifier: "10.1098/rsos.240001",
+    pdfUrl: null,
+  },
 };
 
 for (const [name, expected] of Object.entries(cases)) {
@@ -1036,6 +1069,68 @@ test("extract: J-STAGE, CiNii Research, Copernicus, and BMJ URL-only fallbacks a
   assert.equal(cinii.doi, null);
   assert.equal(cinii.arxivId, null);
   assert.equal(cinii.identifier, null);
+});
+
+test("extract: Science, PNAS, and Royal Society Publishing URL-only fallbacks and non-matching pages", () => {
+  const ids = {
+    "https://www.science.org/doi/10.1126/science.adf0001": "10.1126/science.adf0001",
+    "https://www.science.org/doi/full/10.1126/science.adf0001": "10.1126/science.adf0001",
+    "https://www.science.org/doi/abs/10.1126/science.adf0001": "10.1126/science.adf0001",
+    "https://www.science.org/doi/pdf/10.1126/science.adf0001": "10.1126/science.adf0001",
+    "https://www.science.org/doi/epdf/10.1126/science.adf0001": "10.1126/science.adf0001",
+    "https://www.science.org/doi/10.1126/sciadv.adk0001": "10.1126/sciadv.adk0001",
+    "https://science.org/doi/10.1126/scirobotics.adk0002/": "10.1126/scirobotics.adk0002",
+    "https://www.pnas.org/doi/10.1073/pnas.2300001120": "10.1073/pnas.2300001120",
+    "https://www.pnas.org/doi/full/10.1073/pnas.2300001120": "10.1073/pnas.2300001120",
+    "https://www.pnas.org/doi/pdf/10.1073/pnas.2300001120?download=true": "10.1073/pnas.2300001120",
+    "https://www.pnas.org/doi/epdf/10.1073/pnas.2300001120": "10.1073/pnas.2300001120",
+    "https://royalsocietypublishing.org/doi/10.1098/rsos.240001": "10.1098/rsos.240001",
+    "https://royalsocietypublishing.org/doi/full/10.1098/rspa.2024.0001": "10.1098/rspa.2024.0001",
+    "https://royalsocietypublishing.org/doi/pdf/10.1098/rstb.2023.0001": "10.1098/rstb.2023.0001",
+    "https://royalsocietypublishing.org/doi/epdf/10.1098/rsif.2024.0001": "10.1098/rsif.2024.0001",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    assert.equal(doiFromUrl(url), doi, url);
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+
+  // Journal homes, tables of contents, searches, and supplementary files (not the article itself) give nothing.
+  // Cell Press URLs hold a PII-style item number (`S0092-8674(23)00001-0`), not the DOI, so they give nothing either.
+  const noDoi = [
+    "https://www.science.org/",
+    "https://www.science.org/journal/science",
+    "https://www.science.org/toc/science/383/6678",
+    "https://www.science.org/action/doSearch?AllField=10.1126%2Fscience.adf0001",
+    "https://www.science.org/doi/suppl/10.1126/science.adf0001/suppl_file/science.adf0001_sm.pdf",
+    "https://www.pnas.org/toc/pnas/current",
+    "https://www.pnas.org/action/doSearch?AllField=10.1073%2Fpnas.2300001120",
+    "https://www.pnas.org/doi/suppl/10.1073/pnas.2300001120/suppl_file/pnas.2300001120.sapp.pdf",
+    "https://royalsocietypublishing.org/journal/rsos",
+    "https://royalsocietypublishing.org/toc/rsos/11/3",
+    "https://royalsocietypublishing.org/action/doSearch?AllField=10.1098%2Frsos.240001",
+    "https://royalsocietypublishing.org/doi/suppl/10.1098/rsos.240001/suppl_file/rsos240001supp1.pdf",
+    "https://www.cell.com/cell/fulltext/S0092-8674(23)00001-0",
+    "https://www.cell.com/cell/pdf/S0092-8674(23)00001-0.pdf",
+    "https://www.cell.com/cell/home",
+  ];
+  for (const url of noDoi) {
+    assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);
+    const r = extract({ url, metas: [{ name: "og:title", content: "Unrelated Page" }] });
+    assert.equal(r.doi, null, `extract(${url}).doi`);
+    assert.equal(r.identifier, null, `extract(${url}).identifier`);
+  }
+
+  // Only supplementary files change: the supplement landing page keeps the article DOI, and a DOI of another
+  // registrant on these hosts falls through to the generic `/doi/` rule as before.
+  assert.equal(doiFromUrl("https://www.science.org/doi/suppl/10.1126/science.adf0001"), "10.1126/science.adf0001");
+  assert.equal(doiFromUrl("https://www.pnas.org/doi/10.1000/fixture.1"), "10.1000/fixture.1");
+  // Look-alike hosts do not get the host rule.
+  assert.equal(doiFromUrl("https://evilscience.org/toc/science/383/6678"), null);
+  assert.equal(doiFromUrl("https://www.science.org.example.com/journal/science"), null);
+  assert.equal(doiFromUrl("https://pnas.org.example.com/toc/pnas/current"), null);
 });
 
 test("extract: Oxford Academic, Taylor & Francis, and Sage URL-only fallbacks and non-matching pages", () => {
