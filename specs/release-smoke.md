@@ -2,6 +2,48 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-19: v0.5.0（MINOR）事前点検の更新（`main` = `31fa0e1`、#273〜#285 反映）
+
+- 対象: `main` = `31fa0e1`（#285 まで。同日の前回点検 `907fa67` から 13 コミット: プラグイン段階 2 S2〜S5〔#276・#279・#283・#284〕、ブラウザ拡張の出版社対応第 1〜3 弾〔#277・#280・#282〕、非有限浮動小数点の 422 修正〔#273〕、`cloudflared` の `2026.12.2` 更新〔#278〕、gateway 再確認前点検・valkey/pgvector の Grype 実測比較記録〔#274・#281・#285〕、前回の事前点検〔#275〕）。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提の判断材料の更新。
+- やったこと: `specs/release-smoke.md`・`CHANGELOG.md` の `[Unreleased]`・`specs/security-baseline.md`・`.env.example`・`backend/alembic/versions/` を実ファイルで確認し、GitHub の CI・code scanning・Dependabot の状態を `gh` で読み、手元で `scripts/version.py check` を実行した。MINOR リリース判定・`#139` の Breaking 扱い・バージョン番号変更・タグ・リリース・デプロイ・ブラウザ操作・GitHub 側のアラート操作は行っていない。
+- 凡例は前回と同じ（✅ 充足 ／ ❌ 未充足 ／ ⏳ かおるの判断待ち ／ 🔁 リリースコミットで再確認）。
+
+### マイグレーションと手作業の要否
+
+- **v0.4.0 → `31fa0e1` のマイグレーション**: `0010`〜`0016` の 7 件（`0010_paper_trash`〜`0016_webhooks`）。前回点検 `907fa67` 以降の追加マイグレーションはない（head は `0016` のまま。プラグイン段階 2 S1〜S5 も DB マイグレーションなし）。
+- **手作業の要否**: アップグレード時のマイグレーションは API 起動時に自動適用されるため**手作業は不要**。`.env.example` には #283 で `METADATA_PLUGINS=` が追加されたが既定で空（無効・外へ何も送らない）のため、既存の `.env` のまま起動できる。`docker-compose.yml` には #283 で内部ネットワーク `biblioflow-plugins`（`biblioflow-worker` のみ参加）が追加され、`cloudflared`（optional `cloudflare` profile）が `2026.12.2` に更新された（#278）。マイグレーション適用後に v0.4.0 へ戻す場合のみ、deploy 前バックアップからの `scripts/restore.sh --yes` が必要（`CHANGELOG.md` の Upgrade notes どおり）。
+
+### チェックリスト（`RELEASING.md` の 2 と条件付きリリースの前提）
+
+| # | 項目 | 確かめた方法 | 結果 |
+|---|---|---|---|
+| 1 | `private-info` | `31fa0e1` の push の CI `private-info` ジョブ（run `50454287124`） | ✅ success（ファイル検査・全コミットメール/メッセージ検査・全履歴 gitleaks を通過） 🔁 |
+| 2 | CI 全 pass | `31fa0e1` の push: API compatibility（`50454287203`）・Audit（`50454287148`）・CodeQL（`50454287199`）・Image scan（`50454287163`）はすべて success。CI（`50454287124`）は 10 ジョブ中 9 ジョブ（`private-info`・`installer`・`zizmor`・`compose`・`frontend`・`version`・`upgrade`・`mcp`・`extension`）が success で、点検時点で `backend` のみ実行中（#285 は文書のみの変更）。直前の全完走 `b93527e`（#283）は CI（`50453008539` の全 10 ジョブ）を含む 5 ワークフローすべて success（#284 `f9f615f` の CI・Image scan は後続 push で cancelled） | ✅ 確認済み（`31fa0e1` の `backend` 完了はリリース時に再確認） 🔁 |
+| 3 | CodeQL の open high/critical | `code-scanning/alerts?state=open` を全件集計（`--paginate`） | ✅ 0 件（open の CodeQL アラート自体が 0） |
+| 4 | 自前イメージ（api・frontend・gateway）の open high/critical | 同上（最新解析 `31fa0e1`） | ✅ 0 件（`image-backend`: medium 10・low 2・note 2、`image-gateway`: medium 7・low 1、`image-frontend`: 0 件。gateway の `.grype.yaml` ignore 再確認期限は `2026-12-22` で上流 `caddy` 後継版は未公開のまま） |
+| 5 | 他者のイメージ（compose に固定）の high/critical | 同上（最新解析 `31fa0e1`） | ⏳ 報告のみ（リリースゲートではない）。`cloudflared` は `2026.12.2` 更新（#278）で high 0 件に解消。残りは `pgvector`・`valkey`・`tailscale` の上流再ビルド待ち（下の節） |
+| 6 | Dependabot | オープン PR（`author:app/dependabot`）、`dependabot/alerts?state=open` | ✅ オープン PR 0・open アラート 0 |
+| 7 | `VERSION` と `scripts/version.py check` | `cat VERSION`、`python3 scripts/version.py check` | ✅ `0.4.0`、check は出力なしで終了コード 0（本 PR では変えていない） |
+| 8 | 新規インストール・compose 起動 | 自動: `31fa0e1` の CI `installer`・`compose`（S5 で追加されたプラグイン隔離スタブ検証を含む）がいずれも success。手動: 今回は未実施（最後は 2026-12-15 `bef68e3`） | ✅ 自動は success 🔁 |
+| 9 | アップグレード・復元チェック | 自動: `31fa0e1` の CI `upgrade`（v0.4.0 → `31fa0e1`、`alembic` 適用・既存データ確認・`restore.sh --check`）と `compose` が success。手動: 今回は未実施 | ✅ 自動は success 🔁 |
+| 10 | 手動のブラウザ確認（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示） | — | ⏳ **未実施のまま**。保守者の操作・判断待ち |
+| 11 | `[Unreleased]` の内容と棚卸し | `CHANGELOG.md` の `[Unreleased]` と `907fa67..31fa0e1`（13 コミット）を照合 | ✅ 13 コミットすべてが `CHANGELOG.md` に記録済み。本 PR の 1 行追加前で Added 24・Changed 86・Fixed 26・Security 6・Upgrade notes 5 行（前回 `907fa67` から Changed +11・Fixed +1・Security +1）。#222 の Fixed 行未記載とリリースノートの整理は前回と同じくリリース PR での判断待ち |
+| 12 | Upgrade notes と `.env.example` の照合 | `git diff v0.4.0..HEAD -- .env.example` と `### Upgrade notes` を照合 | ⏳ v0.4.0 から増えた 5 キーのうち 4 キー（`OA_PDF_FETCH_ENABLED`・`UNPAYWALL_EMAIL`・`BOOK_LOOKUP_ENABLED`・`WEBHOOK_ALLOWED_PRIVATE_HOSTS`）は Upgrade notes にあり、#283 で増えた `METADATA_PLUGINS`（既定空・無効）は現在 `### Changed`（S5）にのみ記載。Upgrade notes にも 1 行足すかはリリース PR で判断 |
+
+### code scanning の残り（他者のイメージ、上流待ち・ゲートではない）
+
+- **現行カテゴリ（最新解析 `31fa0e1`）**: critical は 0 件。
+  - `image-cloudflare-cloudflared`（`2026.12.2`、#278 で更新）: **open 0 件**（前回 16 件あった high をすべて解消）。
+  - `image-pgvector-pgvector`（`pg16`、既定起動）: **high 10**（medium 18・low 10）。#285 の Grype 実測比較で `1.0.0-pg16` 等を含め安定版 `pg16` タグ変更では解消せず bookworm / `0.8.7` は悪化することを確認済み。上流の Debian 13 再ビルド待ち。
+  - `image-valkey-valkey`（`9-alpine`、既定起動）: **high 9**（medium 3）。#281 の Grype 実測比較で現行安定版タグ変更では解消しないことを確認済み。上流の Alpine 再ビルド待ち。
+  - `image-tailscale-tailscale`（`v1.106.5`、optional `tailscale` profile）: **high 27**（medium 6・low 3・note 1）。#278 の Grype 実測比較で `v1.106.6` でも件数・内容とも同一であることを確認済み。Go 1.27.5+ と新 Alpine パッケージを含む上流版待ち。
+- **旧カテゴリ（タグ付きの名前、もう更新されない）**: `image-caddy-2.11.9-alpine`（`2f74965`、critical 1・high 23）、`image-cloudflare-cloudflared-2026.10.7`（`2f74965`、high 14）、`image-cloudflare-cloudflared-2026.12.0`（`4fbaad9`、high 16）、`image-tailscale-tailscale-v1.104.4`（`2f74965`、high 2）、`image-tailscale-tailscale-v1.106.4`（`9176388`、critical 1・high 21）。dismiss または古い解析の削除は引き続き保守者の判断待ち。
+
+### 未実施・判断待ち（本 PR では触れていない）
+
+- 手動のブラウザ確認（10）: 未実施のまま、保守者の操作待ち。
+- MINOR リリース判定・`#139` の Breaking 扱い・リリースノート整理・`METADATA_PLUGINS` の Upgrade notes 記載・旧カテゴリのアラート扱い: 引き続き保守者の判断待ち。
+
 ## 2026-12-19: v0.5.0（MINOR）事前点検の更新（今の `main`）
 
 - 対象: `main` = `907fa67`（#271 まで。2026-12-16 の点検 `78fef8c` から 88 コミット）。リリース PR はまだないので、2026-12-16 の節と同じく**リリース PR のマージ後のコミットでもう一度行う**前提の事前点検。
