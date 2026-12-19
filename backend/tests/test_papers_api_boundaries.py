@@ -352,7 +352,9 @@ async def test_metadata_only_abstract_handling(login, resolver):
     assert r_upstream.json()["abstract"] == "An abstract."
 
     # Identifier path: client abstract fills in when upstream has no abstract
-    resolver.add(make_meta(identifier="10.1145/1000001", title="No upstream abstract", abstract=None))
+    resolver.add(
+        make_meta(identifier="10.1145/1000001", title="No upstream abstract").model_copy(update={"abstract": None})
+    )
     r_fill = await c.post(
         f"{API}/papers/metadata-only",
         json={"identifier": "10.1145/1000001", "abstract": "Page abstract"},
@@ -361,7 +363,9 @@ async def test_metadata_only_abstract_handling(login, resolver):
     assert r_fill.json()["abstract"] == "Page abstract"
 
     # Identifier path: empty/whitespace client abstract does not replace None with blank
-    resolver.add(make_meta(identifier="10.1145/1000002", title="Blank client abstract", abstract=None))
+    resolver.add(
+        make_meta(identifier="10.1145/1000002", title="Blank client abstract").model_copy(update={"abstract": None})
+    )
     r_blank = await c.post(
         f"{API}/papers/metadata-only",
         json={"identifier": "10.1145/1000002", "abstract": "   "},
