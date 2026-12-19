@@ -100,7 +100,9 @@ const handlers = {
     const maxBytes = Math.max(1, Number(s.maxPdfMb) || 50) * 1024 * 1024;
     const pdf = await obtainPdf(info, maxBytes);
     const result = await save({ meta: info.meta, pdf, client, workspaceId: workspaceId || undefined });
-    if (workspaceId) await saveSettings({ lastWorkspaceId: workspaceId });
+    // The paper is already saved: failing to remember the workspace must not report the save as failed (a retry
+    // could add a second copy of a paper without an identifier).
+    if (workspaceId) await saveSettings({ lastWorkspaceId: workspaceId }).catch(() => {});
     return {
       ok: true,
       kind: result.kind,
