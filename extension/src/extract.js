@@ -64,6 +64,15 @@ export function piiFromUrl(url) {
   return m ? m[1].toUpperCase() : null;
 }
 
+const ATYPON_PREFIXES = Object.assign(Object.create(null), {
+  "www.science.org": "10.1126",
+  "science.org": "10.1126",
+  "www.pnas.org": "10.1073",
+  "pnas.org": "10.1073",
+  "royalsocietypublishing.org": "10.1098",
+  "www.royalsocietypublishing.org": "10.1098",
+});
+
 export function doiFromUrl(url) {
   const u = safeUrl(url);
   if (!u) return null;
@@ -134,6 +143,16 @@ export function doiFromUrl(url) {
       u.pathname,
     );
     if (m) return `10.1136/${m[1].toLowerCase()}`;
+  }
+  // Science (AAAS), PNAS and Royal Society Publishing: `/doi/[<view>/]<doi>` with the publisher's own prefix gives
+  // the same DOI as the generic rule below. A supplementary file (`/doi/suppl/<doi>/suppl_file/<name>`) is not the
+  // article, so it gives nothing (the generic rule would read the file name into the DOI). Other paths fall through.
+  const atyponPrefix = ATYPON_PREFIXES[host];
+  if (atyponPrefix) {
+    if (/^\/doi\/suppl\/[^?#]*\/suppl_file\//i.test(u.pathname)) return null;
+    const m = /^\/doi\/(?:(?:abs|full|pdf|epdf|pdfdirect|reader|epub)\/)?(10\.\d{4,9}\/[^/]+)\/?$/i.exec(u.pathname);
+    const doi = m && normalizeDoi(m[1]);
+    if (doi && doi.startsWith(`${atyponPrefix}/`)) return doi;
   }
   // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
   const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
