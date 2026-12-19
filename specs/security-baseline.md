@@ -95,3 +95,19 @@ code scanning の open high アラートと、`docker-compose.yml`・`gateway/Do
   - **`caddy`（gateway の `.grype.yaml` ignore 再確認、期限: `2026-12-22`）**（現在: `gateway/Dockerfile` で `caddy:2.11.9-alpine`）:
     - **上流の新タグ**: 2026-12-17 時点で `caddyserver/caddy` の最新リリースは引き続き `v2.11.9`（`2026-11-05` 公開）。Docker Hub の `caddy:2.11.9-alpine`（`linux/amd64`）最終 push も `2026-11-05` のままで、`2.11.10` / `2.12` 等の後継タグは未公開（直近 `2026-12-13` 更新は `builder-alpine` 系・Windows 系のみで、実行用 `2.11.9-alpine` の再ビルドはない）。
     - **対応**: `.grype.yaml` の gateway 向け期限付き ignore（`golang.org/x/net`・`github.com/klauspost/compress`・Go `stdlib` の計 8 エントリ、再確認期限 `2026-12-22`）は変更せず維持し、期限 `2026-12-22` または Dependabot による新 `caddy` タグ提案時に再確認する。
+
+### 2026-12-19 gateway `.grype.yaml` ignore 再確認期限前の上流イメージタグ確認（`main` = `907fa67`）
+gateway の `.grype.yaml` ignore 再確認期限（`2026-12-22`）が近いため、`gateway/Dockerfile`・`docker-compose.yml`・`.github/workflows/ci.yml` に固定している 5 イメージ（`caddy`・`cloudflared`・`pgvector`・`tailscale`・`valkey`）の上流タグを公開レジストリ（Docker Hub）および GitHub Releases / Tags の読み取りのみで再確認した（イメージタグ変更・`.grype.yaml` の ignore 延長や削除は保守者判断のため未実施）。
+
+- **`caddy`**（現在: `gateway/Dockerfile` で `caddy:2.11.9-alpine`、`.grype.yaml` 再確認期限 `2026-12-22`）:
+  - **上流の現状**: `caddyserver/caddy` の最新リリース・タグは引き続き **`v2.11.9`**（`2026-11-05` 公開）。Docker Hub の `caddy:2.11.9-alpine` も最終更新 `2026-11-13`（`linux/amd64` 最終 push `2026-11-05`、digest `sha256:003a9780...`）のままで、`2.11.10` / `2.12` 等の後継タグや実行用 `2.11.9-alpine` の再ビルドは未公開（直近 `2026-12-13` 更新は `builder-alpine` / `builder` 系のみ）。
+  - **対応**: `.grype.yaml` の gateway 向け 8 エントリ（`golang.org/x/net v0.60.0`・`github.com/klauspost/compress v1.20.1`・Go `stdlib go1.27.3`、期限 `2026-12-22`）は変更せず維持。期限 `2026-12-22` 時点でなお後継版が未公開なら、保守者判断で期限延長または対応方針を決定する。
+- **`cloudflare/cloudflared`**（現在: `docker-compose.yml` で `cloudflare/cloudflared:2026.12.0`、push `2026-12-03`）:
+  - **上流の新タグ（後継候補）**: **`2026.12.2`**（`2026-12-17` GitHub Releases 公開・Docker Hub push、digest `sha256:1984c699...`）が新たに入手可能（`2026.12.1` は `2026-12-16` 公開）。
+  - **補足**: `2026.12.2` は `Dockerfile` / `go.mod` が `golang:1.27.5`・`golang.org/x/net v0.64.0`・`github.com/klauspost/compress v1.20.3` へ更新され、実行ベース `gcr.io/distroless/base-debian13:nonroot` も更新済み（`sha256:90ec1ffe...`）のため、Go stdlib / `x/net` 由来を含む high の解消が期待できる（ローカル `grype` 実測は未実施。`ENTRYPOINT`・`USER 65532:65532`・`NO_AUTOUPDATE=true` は維持）。タグ変更は保守者判断待ち。
+- **`pgvector/pgvector`**（現在: `docker-compose.yml`・`.github/workflows/ci.yml` で `pgvector/pgvector:pg16`、push `2026-12-08`）:
+  - **上流の現状**: GitHub 最新タグは引き続き `v1.0.0`。Docker Hub の `pg16`（浮動タグ、`1.0.0-pg16` / `pg16-trixie` と同一 digest `sha256:e6d8e5e3...`）の最終 push も `2026-12-08` のままで、`pg16` 系列の新しい再ビルドは未公開。新メジャー系列 `pg17`〜`pg19`（同日 `2026-12-08` push）は PostgreSQL メジャー更新となり `pgdata` 互換性がない。
+- **`tailscale/tailscale`**（現在: `docker-compose.yml` で `tailscale/tailscale:v1.106.5`、push `2026-12-11`）:
+  - **上流の新タグ（後継候補）**: Docker Hub の安定版最新は引き続き **`v1.106.6`**（`2026-12-15` push、digest `sha256:b6f00ab1...`）。GitHub Releases 最新の **`v1.106.7`**（`2026-12-16` 公開）は 2026-12-19 時点でも Docker Hub では 404（未公開。`unstable-v1.107.297` 等は `2026-12-18` push だが不安定版のため対象外）。`v1.106.6` は 2026-12-17 確認のとおり Go `1.27.4` / `x/net v0.62.0` のままのため、タグ変更は保守者判断待ち。
+- **`valkey/valkey`**（現在: `docker-compose.yml`・`.github/workflows/ci.yml` で `valkey/valkey:9-alpine`、push `2026-12-09`）:
+  - **上流の現状**: GitHub Releases 最新は引き続き `9.2.2`（`2026-12-09` 公開）。Docker Hub の `9-alpine`（浮動タグ、`9.2.2-alpine` / `9.2-alpine` / `9-alpine3.25` / `alpine` と同一 digest `sha256:ae04a502...`）の最終 push も `2026-12-09` のままで、安定版の後継タグは未公開（`unstable` / `unstable-alpine` のみ `2026-12-18`〜`19` 更新だが不安定版のため対象外）。
