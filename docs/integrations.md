@@ -14,6 +14,7 @@ in [`specs/plugin-system.md`](../specs/plugin-system.md). Everything on this pag
 | Follow new papers in a feed reader | The workspace **Atom / RSS feed** `GET /api/v1/workspaces/{id}/feed` |
 | Keep a `.bib` / RIS / CSL JSON file up to date for LaTeX, Pandoc, Zotero … | **Auto-export** to `data/exports/<workspace-slug>/` (Settings) or `GET /api/v1/export` |
 | Save papers from the browser | The **browser extension** [`extension/`](../extension/) |
+| Fill in bibliographic fields from another source (a lab database, DBLP, INSPIRE …) | A **metadata plugin**: a container the administrator adds ([below](#metadata-plugins)) |
 
 ## The HTTP API and personal access tokens
 
@@ -130,3 +131,158 @@ Compute it over the **raw** body bytes as received (not re-serialized JSON) and 
   the API and the worker. Listed hosts may use any port; https is still required. Loopback and link-local addresses
   are never allowed, even when listed. Workspace owners cannot change this list. Alternatively, publish the receiver
   through Cloudflare Tunnel or Tailscale Funnel and use that https name.
+
+## Metadata plugins
+
+A metadata plugin is a small HTTP service in **its own container** that BiblioFlow asks about new papers. It can fill
+in bibliographic fields that arXiv, Crossref and Semantic Scholar left empty, from any source you choose (a lab
+database, DBLP, INSPIRE, CiNii …). The **administrator** adds plugins with a compose override file and
+`METADATA_PLUGINS` in `.env`; workspace owners cannot add, choose or turn them off, and they apply to every
+workspace. By default `METADATA_PLUGINS` is empty: no plugin is asked and nothing is sent. The design is in
+[`specs/plugin-stage2-metadata.md`](../specs/plugin-stage2-metadata.md). BiblioFlow does not ship plugins of its own.
+
+### What it does
+
+- When a paper or book is **added** (the same moments as the `paper.created` webhook event), the worker asks the
+  plugins once, in the background. Adding the paper never waits for a plugin, and `GET /api/v1/papers/lookup` does
+  not use plugins.
+- It fills **only empty fields**: `doi`, `arxiv_id`, `year`, `venue`, `publisher`, `abstract`, and `authors` when
+  there are none. A field with a value is **never overwritten**, whether the value came from the default lookup, from
+  the user, or from another plugin. The title, identifier, citekey, item type, file path, tags, notes and status
+  never change. A BibTeX entry BiblioFlow generated is rebuilt from the filled fields; one imported from a
+  bibliography file is kept.
+- Priority is the order in `METADATA_PLUGINS`: for each field, the first plugin that answered wins; later plugins
+  fill only what is still empty.
+- An answer is used only when it is about the same work: the same DOI or arXiv ID, or, for a title query, a nearly
+  identical title and a year at most one apart. Otherwise it is ignored.
+- If the user edits the paper while a plugin is being asked, the edit wins: a field filled meanwhile is skipped, and
+  if the DOI, arXiv ID or title changed, the answers are dropped. Papers in the trash or deleted are left alone.
+- Nothing is filled later for papers added before the plugin was configured, or for papers that are restored from
+  the trash.
+
+### What is sent
+
+- To each plugin, for a new paper: **one** of its DOI, its arXiv ID, or its title (the first 300 characters, only if it
+  has at least 4 words of 3 or more letters), in that order of preference. This is the same kind of data the default
+  lookup sends to arXiv, Crossref and Semantic Scholar. If the plugin calls a service on the internet, that service
+  receives it too. Titles of private documents are sent as well; there is no per-workspace switch.
+- Never sent: the workspace, the user, the paper's id, tags, notes, the internal identifier, any token, cookie,
+  password or API key of BiblioFlow, or `CROSSREF_MAILTO`.
+
+### The protocol (version `1`)
+
+The plugin answers two requests. The JSON Schema of both bodies is
+[`docs/api/plugin-protocol.json`](api/plugin-protocol.json); CI checks it like the API.
+
+- `GET /healthz`: 200 when the plugin is up (for the container's health check; BiblioFlow does not call it).
+- `POST /resolve` with `Content-Type: application/json`:
+
+  ```json
+  {"version": "1", "query": "10.1145/3651890", "kind": "doi", "limit": 1}
+  ```
+
+  `kind` is `doi`, `arxiv` or `title`. Headers: `User-Agent: BiblioFlow-Plugin/<version>` and
+  `X-BiblioFlow-Request-Id` (a random id per request, for your logs; not the paper's id). There is no
+  authentication: the network is the boundary (below).
+- Answer `200` with `Content-Type: application/json`:
+
+  ```json
+  {
+    "results": [
+      {
+        "title": "An Example Paper Title",
+        "doi": "10.1145/3651890",
+        "authors": [{"family": "Example", "given": "Ada"}],
+        "year": 2024,
+        "venue": "Proceedings of an Example Conference",
+        "publisher": "Example Publisher"
+      }
+    ]
+  }
+  ```
+
+  `results` is required and `[]` means "not found". Only the first result is used; its `title` is required, the
+  other fields (`doi`, `arxiv_id`, `authors`, `year`, `venue`, `abstract`, `publisher`) are optional. Other
+  properties (`query`, `kind`, `bibtex`, `source` …) are ignored, so the output of BiblioFlow's own lookup is accepted
+  as is. The answer is checked like user input (lengths as in `PATCH /papers/{id}`, no control characters); a bad
+  answer is ignored as a whole.
+- `/resolve` must only read (no side effects) and must accept the same request more than once: BiblioFlow may ask
+  again after a failure. Ignore request properties you do not know; new ones are added in minor releases. A breaking
+  change of the protocol is announced under "Breaking" in the changelog and `version` goes up.
+
+### Timeouts, retries and pausing
+
+- Each request: 2 seconds to connect, 5 seconds per read, **8 seconds in all**, and at most 256 KiB of answer.
+  Redirects are not followed.
+- Timeouts, network errors, 5xx, 408, 425 and 429 are retried: the whole round (all plugins, to keep the priority)
+  runs at most 3 times, 30 s and 120 s apart. On the last try, the answers of the plugins that did respond are used.
+  Other status codes, invalid answers and answers about another work are not retried.
+- After **5 failures in a row**, a plugin is not asked for **5 minutes** (counted in Valkey; a success resets the
+  count). This keeps a broken plugin from holding the worker during a large import. To stop a plugin for longer,
+  remove it from `METADATA_PLUGINS` and restart the API and the worker (`docker compose up -d`).
+- Plugins run in the same worker as PDF indexing, embeddings and webhook delivery. A slow plugin (up to 8 seconds
+  per paper) slows those down during large imports.
+- Papers that were not filled (Valkey was down, or every try failed) are not picked up again later.
+- The worker logs the plugin name, the paper id, the outcome, the status code, the time taken and the names of the
+  filled fields; never the query, the values, or the path of the plugin URL.
+
+### Adding a plugin
+
+1. Put the plugin in an override file next to `docker-compose.yml`, for example `compose.override.yml` (compose reads
+   it automatically) or a file you pass with `-f`:
+
+   ```yaml
+   services:
+     biblioflow-plugin-labdb:
+       image: registry.example.com/labdb-resolver@sha256:<digest>
+       container_name: ${BF_INSTANCE:-biblioflow}-plugin-labdb
+       env_file: plugins/labdb.env          # this plugin's own settings only; never BiblioFlow's .env
+       user: "1000:1000"
+       read_only: true
+       tmpfs: [/tmp]
+       cap_drop: [ALL]
+       security_opt: [no-new-privileges:true]
+       mem_limit: 256m
+       cpus: 0.5
+       networks: [biblioflow-plugins]       # add biblioflow-plugins-egress if it must reach the internet
+       logging:
+         driver: json-file
+         options: {max-size: "10m", max-file: "5"}
+       restart: unless-stopped
+   ```
+
+   The `logging` block is written out because YAML anchors (`*logging`) do not reach across files.
+2. Add it to `.env`, for example `METADATA_PLUGINS=labdb=http://biblioflow-plugin-labdb:8080`: up to 4 `name=url`
+   pairs separated by commas, in priority order. The name is a lowercase letter followed by up to 31 lowercase
+   letters, digits or hyphens (it appears in logs). The URL is `http` or `https`, with a host and no user name,
+   password, query or fragment.
+3. `docker compose up -d`. A malformed `METADATA_PLUGINS` stops the API and the worker from starting, with an error
+   that names the problem (not the value).
+
+### The network and SSRF
+
+- The plugin network `biblioflow-plugins` is internal (no internet) and, of BiblioFlow's containers, **only the
+  worker** is on it. The worker listens on no port, so a plugin cannot reach the API, the web app, the gateway, the
+  database, Valkey or the embedder. Do not put a plugin on `biblioflow-edge` (the API is there, and it trusts
+  forwarded client addresses) or on `biblioflow-internal` (the database and Valkey).
+- A plugin that must reach the internet also joins a network of its own, defined in the override file:
+
+  ```yaml
+  networks:
+    biblioflow-plugins-egress:
+      name: ${BF_INSTANCE:-biblioflow}-plugins-egress
+      driver: bridge
+  ```
+
+  From there it can also reach your host and LAN: BiblioFlow's own SSRF checks do not apply to what the plugin
+  does. Only run plugins whose code you trust.
+- BiblioFlow sends requests only to the URLs in `METADATA_PLUGINS`; users and plugin answers cannot change where it
+  connects, and the query never becomes part of a URL. Loopback and link-local IP addresses (including
+  `169.254.169.254`) are refused at startup, proxy environment variables are ignored, and redirects are not
+  followed.
+- **Pin the image by digest** (`image: …@sha256:…`), not by a tag that can move, and update it deliberately, the way
+  BiblioFlow pins its own images.
+- The plugin's own API keys go in its own env file (`plugins/<name>.env`, kept out of git), never in BiblioFlow's
+  `.env`: that file is loaded into the API and the worker. No BiblioFlow credential (tokens, the database or Valkey
+  password, the JWT key, LLM or embedding keys, webhook secrets) is given to a plugin, and a plugin cannot write to
+  BiblioFlow; it only answers.
