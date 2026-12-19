@@ -9,7 +9,7 @@ It runs in its own container (or process) completely outside BiblioFlow:
 3. Deduplicates retries by `event.id` in a local SQLite database and replies immediately (`202` when queued, `204` when duplicate or ignored) so BiblioFlow's 10 s / 20 s delivery budget is never blocked.
 4. In a background worker, fetches the paper from `GET /api/v1/papers/{subject_id}` with a Personal Access Token (PAT), looks up missing bibliographic fields from a local JSON map (`enrichment-map.example.json`), and sends a minimal **fill-missing-only** `PATCH /api/v1/papers/{subject_id}` (skipped if nothing is missing).
 
-> **Note:** This example uses stage 1 outgoing webhooks (asynchronous post-processing via `PATCH /api/v1/papers/{id}`). It does not implement the stage 2 synchronous resolver protocol, which remains design-only in `specs/plugin-system.md`.
+> **Note:** This example uses stage 1 outgoing webhooks (asynchronous post-processing via `PATCH /api/v1/papers/{id}`). It does not implement the stage 2 metadata plugin protocol (`POST /resolve`, configured by the administrator with `METADATA_PLUGINS`; see "Metadata plugins" in `docs/integrations.md` and `specs/plugin-stage2-metadata.md`).
 
 ## Files
 

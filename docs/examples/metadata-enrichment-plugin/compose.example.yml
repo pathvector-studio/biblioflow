@@ -26,7 +26,7 @@ services:
       # 0600 env file outside the repository.
       BIBLIOFLOW_WEBHOOK_SECRET: ${BIBLIOFLOW_WEBHOOK_SECRET:?set webhook secret}
       BIBLIOFLOW_PAT: ${BIBLIOFLOW_PAT:?set personal access token}
-      BIBLIOFLOW_API_URL: ${BIBLIOFLOW_API_URL:-https://papers.example.com}
+      BIBLIOFLOW_API_URL: ${BIBLIOFLOW_API_URL:?set BiblioFlow base URL}
       PLUGIN_EVENTS: ${PLUGIN_EVENTS:-paper.created}
       PLUGIN_PORT: "8080"
       STATE_DB_PATH: /state/plugin-state.db
