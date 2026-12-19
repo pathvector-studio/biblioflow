@@ -164,3 +164,14 @@ code scanning（`image-pgvector-pgvector`）で high 10 件が報告されてい
   - **pg16 系のタグ変更では直らない（上流の再ビルド待ち）**。現行 `pg16` と最新固定タグ `1.0.0-pg16` / `pg16-trixie` は同一 digest・同一検出（high 10 件）であり、bookworm 候補（high 29 件）や旧 `0.8.7` 系（high 29〜74 件）へ切り替えると脆弱性件数が悪化し、bookworm への変更は glibc / collation 差によるインデックス再構築リスクも伴う。
   - `docker-compose.yml`・`.github/workflows/ci.yml` の `pgvector/pgvector:pg16` は現行のまま維持し、`.grype.yaml` への ignore 追加もしない（他者イメージは `image-scan.yml` で報告のみでありリリースゲート外）。
   - Docker Hub の `pgvector/pgvector:pg16` が修正済み Debian 13 パッケージ（shadow `1:4.17.5-0+deb13u1`・glibc `2.41-12+deb13u6` 以降）を取り込んで再ビルド（現行の digest から更新）された時点で、`image-scan.yml` またはローカル Grype で high 0 件を確認する（浮動タグ `pg16` のため再ビルド後は次回 pull / CI 実行で自動反映される）。
+
+### 2026-12-19 gateway（`caddy`）イメージの上流再確認（`main` = `31fa0e1`）
+`.grype.yaml` の gateway 向け ignore 再確認期限（`2026-12-22`）に向けて、`docker-compose.yml`（`biblioflow-gateway` は `./gateway` をビルド）・`gateway/Dockerfile`（`FROM caddy:2.11.9-alpine`、`apk upgrade --no-cache`）および `.grype.yaml`（上流 Caddy バイナリ組み込み Go モジュール由来の 8 エントリ）について、上流の後継安定版タグや実行イメージ再ビルドの有無を公開情報（GitHub Releases / Tags・`caddyserver/caddy-docker`・Docker Hub）で再確認した（本 PR ではイメージタグおよび `.grype.yaml` の ignore は変更していない）。
+
+- **上流の確認結果（後継なし）**:
+  - `caddyserver/caddy`（GitHub Releases / Tags）: 最新リリース・タグは引き続き `v2.11.9`（`2026-11-05` 公開）のままで、`v2.11.10` / `v2.12.0` 等の後継版やプレリリースは出ていない。
+  - `caddyserver/caddy-docker`: 最新コミットは `2026-11-05`（`v2.11.9` 向け更新）のままで更新はない。
+  - Docker Hub `library/caddy`: 現行 `caddy:2.11.9-alpine`（`2.11-alpine`・`2-alpine`・`alpine` と同一 index digest `sha256:003a9780...`）の最終更新は `2026-11-13`（`linux/amd64` の最終 push は `2026-11-05`）のまま。`2.11.10*`・`2.12*` タグは 0 件で、直近（`2026-12-11`〜`13`）の更新は `builder*` 系と Windows 系タグのみで、実行用 Alpine イメージの再ビルドはない。
+- **Grype 比較と次の一手**:
+  - 後継安定版タグが存在しないため、候補イメージとの Grype 実測比較は実施していない。現行 `gateway/Dockerfile` のベースタグおよび `.grype.yaml` の 8 エントリ（`golang.org/x/net v0.60.0`・`github.com/klauspost/compress v1.20.1`・Go `stdlib go1.27.3`、期限 `2026-12-22`）は本 PR ではそのまま維持する。
+  - **次回再確認の目安**: 期限当日の **`2026-12-22`**（または Dependabot による新 `caddy` タグ提案時）に再度上流を確認する。`2026-12-22` までに後継版（`2.11.10-alpine` / `2.12.0-alpine` 等）が出れば現行と候補を Grype で実測比較した上でタグ更新と `.grype.yaml` 整理の PR を作り、なお未公開なら保守者判断で `.grype.yaml` の再確認期限延長（目安: 2〜4 週間後の `2027-01-05`〜`2027-01-19`）または別 PR での対応方針を決める。
