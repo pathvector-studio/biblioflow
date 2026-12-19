@@ -381,18 +381,8 @@ jobs:
           rm -f "$work/login.json"
           # Title only, so no external lookup. The paper has a year and authors, but no venue or publisher.
           id="$(cc -H 'Content-Type: application/json' --data @.github/plugin-stub/paper.json "$base/papers/metadata-only" | jq -r .id)"
-          # Also queue the worker job here, with the job id the API uses, so this step does not depend on which
-          # paths queue it. The job fills only empty fields, so a second run changes nothing.
-          docker compose exec -T biblioflow-worker python -c '
-          import asyncio, os, sys
-          from arq import create_pool
-          from arq.connections import RedisSettings
-          async def main():
-              pool = await create_pool(RedisSettings.from_dsn(os.environ["REDIS_URL"]))
-              await pool.enqueue_job("enrich_paper", sys.argv[1], _job_id="enrich:" + sys.argv[1])
-              await pool.aclose()
-          asyncio.run(main())
-          ' "$id"
+          # Nothing else queues the job: the API does it after creating the paper (request_enrichment, slice S4),
+          # so this also checks that path end to end.
           for _ in $(seq 1 30); do
             cc "$base/papers/$id" > "$work/paper.json"
             [ "$(jq -r '.venue // ""' "$work/paper.json")" != "" ] && break

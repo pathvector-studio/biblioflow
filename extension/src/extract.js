@@ -104,6 +104,23 @@ export function doiFromUrl(url) {
     const m = /^\/article\/(10\.\d{4,9}\/.+?)(?:\/(?:meta|pdf|ampdf))?\/?$/i.exec(u.pathname);
     return m ? normalizeDoi(m[1]) : null;
   }
+  if (host === "journals.aps.org") {
+    const m = /^\/[a-z0-9]+\/(?:abstract|pdf)\/(10\.1103\/[^/]+)\/?$/i.exec(u.pathname);
+    return m ? normalizeDoi(m[1]) : null;
+  }
+  // The generic `/doi/` rule below would keep De Gruyter's `/html` and Emerald's `/full/html` view suffixes.
+  if (["www.degruyter.com", "degruyter.com", "www.degruyterbrill.com", "degruyterbrill.com"].includes(host)) {
+    const m = /^\/document\/doi\/(10\.\d{4,9}\/[^/]+)(?:\/(?:html|pdf|xml))?\/?$/i.exec(u.pathname);
+    return m ? normalizeDoi(m[1]) : null;
+  }
+  if (host === "www.emerald.com" || host === "emerald.com") {
+    const m = /^\/insight\/content\/doi\/(10\.\d{4,9}\/[^/]+)(?:\/full\/(?:html|pdf))?\/?$/i.exec(u.pathname);
+    return m ? normalizeDoi(m[1]) : null;
+  }
+  if (host === "www.annualreviews.org" || host === "annualreviews.org") {
+    const m = /^\/content\/journals\/(10\.1146\/[^/]+)\/?$/i.exec(u.pathname);
+    if (m) return normalizeDoi(m[1]); // `/doi/...` pages fall through to the generic rule
+  }
   // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
   const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
   if (springer || /\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);

@@ -280,6 +280,47 @@ const cases = {
     identifier: "10.1063/5.0190001",
     pdfUrl: "https://pubs.aip.org/aip/jap/article-pdf/135/1/015101/19000001/015101_1_5.0190001.pdf",
   },
+  // Physics, review, humanities, and social-science publishers using standard citation_* meta tags.
+  aps: {
+    title: "Fixture Observation of Coherent Spin Transport",
+    authors: ["Ivy Example", "Jack Sample"],
+    year: 2024,
+    venue: "Physical Review Letters",
+    abstract: "Synthetic abstract for the American Physical Society fixture.",
+    doi: "10.1103/physrevlett.132.010001",
+    identifier: "10.1103/physrevlett.132.010001",
+    pdfUrl: "https://journals.aps.org/prl/pdf/10.1103/PhysRevLett.132.010001",
+  },
+  "annual-reviews": {
+    title: "Fixture Review of Protein Folding Models",
+    authors: ["Kate Example", "Liam Sample"],
+    year: 2024,
+    venue: "Annual Review of Example Science",
+    abstract: "Synthetic abstract for the Annual Reviews fixture.",
+    doi: "10.1146/annurev-fixture-010124-000001",
+    identifier: "10.1146/annurev-fixture-010124-000001",
+    pdfUrl: null,
+  },
+  degruyter: {
+    title: "Fixture Analysis of Historical Linguistic Corpora",
+    authors: ["Example, Maya", "Sample, Noah"],
+    year: 2024,
+    venue: "Example Journal of Linguistics",
+    abstract: "Synthetic abstract for the De Gruyter fixture.",
+    doi: "10.1515/fixture-2024-0001",
+    identifier: "10.1515/fixture-2024-0001",
+    pdfUrl: "https://www.degruyter.com/document/doi/10.1515/fixture-2024-0001/pdf",
+  },
+  emerald: {
+    title: "Fixture Study of Library Information Services",
+    authors: ["Olivia Example", "Peter Sample"],
+    year: 2024,
+    venue: "Example Journal of Documentation",
+    abstract: "Synthetic abstract for the Emerald Insight fixture.",
+    doi: "10.1108/fix-01-2024-0001",
+    identifier: "10.1108/fix-01-2024-0001",
+    pdfUrl: "https://www.emerald.com/insight/content/doi/10.1108/FIX-01-2024-0001/full/pdf",
+  },
 };
 
 for (const [name, expected] of Object.entries(cases)) {
@@ -813,6 +854,57 @@ test("extract: ACS, RSC, IOP, and AIP URL-only fallbacks and non-matching pages"
     "https://pubs.aip.org/aip/jap/issue/135/1",
     "https://blog.example.org/chemistry/review?ref=10.1021/jacs.4c00001",
     "https://example.org/news/2024/physics-highlights",
+  ];
+  for (const url of noDoi) {
+    assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);
+    const r = extract({ url, metas: [{ name: "og:title", content: "Unrelated Page" }] });
+    assert.equal(r.doi, null, `extract(${url}).doi`);
+    assert.equal(r.identifier, null, `extract(${url}).identifier`);
+  }
+});
+
+test("extract: APS, Annual Reviews, De Gruyter, and Emerald URL-only fallbacks and non-matching pages", () => {
+  const ids = {
+    "https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.132.010001": "10.1103/physrevlett.132.010001",
+    "https://journals.aps.org/prl/pdf/10.1103/PhysRevLett.132.010001": "10.1103/physrevlett.132.010001",
+    "https://journals.aps.org/prb/abstract/10.1103/PhysRevB.109.000001/": "10.1103/physrevb.109.000001",
+    "https://link.aps.org/doi/10.1103/PhysRevLett.132.010001": "10.1103/physrevlett.132.010001",
+    "https://www.annualreviews.org/content/journals/10.1146/annurev-fixture-010124-000001": "10.1146/annurev-fixture-010124-000001",
+    "https://www.annualreviews.org/doi/10.1146/annurev-fixture-010124-000001": "10.1146/annurev-fixture-010124-000001",
+    "https://www.annualreviews.org/doi/pdf/10.1146/annurev-fixture-010124-000001": "10.1146/annurev-fixture-010124-000001",
+    "https://www.degruyter.com/document/doi/10.1515/fixture-2024-0001/html": "10.1515/fixture-2024-0001",
+    "https://www.degruyter.com/document/doi/10.1515/fixture-2024-0001/pdf": "10.1515/fixture-2024-0001",
+    "https://www.degruyter.com/document/doi/10.1515/fixture-2024-0001": "10.1515/fixture-2024-0001",
+    "https://www.degruyter.com/document/doi/10.1515/9783110000001/html?lang=en": "10.1515/9783110000001",
+    "https://www.degruyterbrill.com/document/doi/10.1515/fixture-2024-0001/html": "10.1515/fixture-2024-0001",
+    "https://www.emerald.com/insight/content/doi/10.1108/FIX-01-2024-0001/full/html": "10.1108/fix-01-2024-0001",
+    "https://www.emerald.com/insight/content/doi/10.1108/FIX-01-2024-0001/full/pdf?title=fixture": "10.1108/fix-01-2024-0001",
+    "https://www.emerald.com/insight/content/doi/10.1108/FIX-01-2024-0001": "10.1108/fix-01-2024-0001",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    assert.equal(doiFromUrl(url), doi, url);
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+
+  // Listing, search, and unknown sub-pages on these hosts, look-alike hosts, and foreign DOI prefixes give nothing.
+  const noDoi = [
+    "https://journals.aps.org/prl/",
+    "https://journals.aps.org/prl/issues/132/1",
+    "https://journals.aps.org/prl/abstract/10.1000/not-aps",
+    "https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.132.010001/supplemental",
+    "https://evil-journals.aps.org/prl/abstract/10.1103/PhysRevLett.132.010001",
+    "https://www.annualreviews.org/content/journals/fixture",
+    "https://www.annualreviews.org/content/journals/10.1000/not-annual-reviews",
+    "https://www.degruyter.com/journal/key/fixture/html",
+    "https://www.degruyter.com/document/doi/10.1515/fixture-2024-0001/downloadpdf/extra",
+    "https://www.degruyter.com/search?query=10.1515/fixture-2024-0001",
+    "https://www.emerald.com/insight/publication/issn/0000-0000",
+    "https://www.emerald.com/insight/search?q=10.1108/FIX-01-2024-0001",
+    "https://www.emerald.com/insight/content/doi/10.1108/FIX-01-2024-0001/full/html/extra",
+    "https://example.com/insight/content/journals/fixture",
   ];
   for (const url of noDoi) {
     assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);

@@ -1,6 +1,6 @@
 # プラグイン段階 2: 別コンテナのメタデータ補完（設計）
 
-> 状態: **P1 は承認済み**（2026-12-18 作成、2026-12-19 にかおるが P1 の非同期 worker 案を承認。設計だけで、コードは含まない）。`specs/plugin-system.md` の段階 2 を実装できる粒度まで具体化したもの。同書 9 章の決定（Q1・Q2・Q3・Q6・Q7）と段階 0・1 の実装（#169）はそのままにする。**Q4（ワークスペースに絞った PAT）と Q5（公式プラグイン）は未決のまま**で、本書は両方を決めない（10 章）。本書の P2〜P5（10 章）は推奨を書いたが、承認までは決定ではない。
+> 状態: **S1〜S5 は実装済み**（S1 #270・S2 #276・S3 #279・S5 #283・S4 #284。完了条件との突き合わせと残るリスク・未確認事項は 12 章、2026-12-19）。S6 は作っていない（8 章）。**P1 は承認済み**（2026-12-18 作成、2026-12-19 にかおるが P1 の非同期 worker 案を承認）。`specs/plugin-system.md` の段階 2 を実装できる粒度まで具体化したもの。同書 9 章の決定（Q1・Q2・Q3・Q6・Q7）と段階 0・1 の実装（#169）はそのままにする。**Q4（ワークスペースに絞った PAT）と Q5（公式プラグイン）は未決のまま**で、本書は両方を決めない（10 章）。本書の P2〜P5（10 章）は推奨を書いたが、承認までは決定ではない。
 
 ## 目的
 - 管理者が compose に足した別コンテナ（プラグイン）から、arXiv / Crossref / Semantic Scholar 以外の書誌（研究室の内部 DB、DBLP・INSPIRE・CiNii など）を取り、**空の書誌の欄だけ**を補えるようにする（`plugin-system.md` の E2、G1）。
@@ -293,3 +293,35 @@
 - **プラグインの外への通信**: egress のネットワークからはホストや LAN に届く。本体は制限できないので、管理者が選ぶイメージの責任になる（ダイジェストでの固定を文書に書く）。
 - **外に送られる文字列**: 非公開の文書のタイトルもプラグインに送られる（5.6）。ワークスペースごとに止める手段は段階 2 にはない。
 - **補完されないまま残る論文**: Valkey が落ちていた・再試行を使い切ったなどで補完されなかった論文を後から拾う仕組みはない（9 章）。
+
+## 12. 実装の記録と完了の監査（2026-12-19）
+S1〜S5 のマージ後（`main` の 31fa0e1 時点）に、8 章の完了条件を実際のファイルと各 PR の CI で突き合わせた。各 PR の CI（backend・compose・`upgrade` を含む）は緑。
+
+### 完了条件との突き合わせ
+| スライス | 完了条件 | 確かめたこと | 判定 |
+|---|---|---|---|
+| S1 #270 | スナップショットとモデルが一致しないと CI が落ちる。`diff` のテストに要求・応答それぞれの破壊的と互換の例 | `backend/app/schemas/metadata_plugin.py` → `docs/api/plugin-protocol.json`（`scripts/plugin_protocol.py`）。`ci.yml` の backend ジョブ「Plugin protocol snapshot matches the code」が `check` を実行。`api-compat.yml` が前のタグと比べる。`tests/test_plugin_protocol_script.py` に要求（プロパティの削除・型の変更・任意化・`kind` の削除・必須の追加・`version` の変更）と応答（必須の追加・型を狭める・上限を締める・知らないプロパティの拒否）の破壊的な例と、互換の例がある。スキーマのテスト（NUL・制御文字・長さ・年・DOI / arXiv の正規化・余分なプロパティの無視）は `tests/test_metadata_plugin_schema.py` | 満たす |
+| S2 #276 | 結果が `found` / `not_found` / `invalid` / `http_error` / `mismatch` / 一時的な失敗に分かれ、例外を外に出さない | `services/metadata_plugins/client.py` の `call_plugin`（取り消し以外は例外を出さない）と `config.py`（起動時の検査。エラーに値を出さない）。`tests/test_metadata_plugin_client.py` に 8 章のテスト方針の各項目（遅い・少しずつ返す応答の 8 秒の打ち切り、接続できない、5xx / 429 / 408、404、3xx、JSON でない、巨大、スキーマ違反、DOI 違い・タイトル違い・年の差、空の結果、要求の本文とヘッダーの鍵の集合、番兵の値が要求に出ないこと、不正な `METADATA_PLUGINS`、ログに問い合わせと URL のパスが出ないこと）がある | 満たす |
+| S3 #279 | 4 章の表のすべての行にテストがある | `services/metadata_plugins/enrich.py` と `workers/tasks.py` の `enrich_paper`（`workers/settings.py` で timeout 60 秒・`max_tries=3`・`keep_result=0`）。`tests/test_metadata_plugin_enrich.py`（テスト DB と Valkey を使う統合テスト）に、重複（2 回実行で同じ結果）、タイムアウト（試行の時間の上限）、一時的な失敗と再試行、部分失敗、落ち続ける（5 回で 5 分止まる・成功で戻る・Valkey がなくても呼ぶ）、順序の逆転（`PATCH` が勝つ・`title` / 識別子の変更で `stale`）、ゴミ箱・完全削除・統合、ワークスペースの削除、別の論文・ワークスペースが変わらないこと、BibTeX の条件つきの作り直しがある。job id による重複の抑止は `tests/test_metadata_plugin_trigger.py`。「worker の再起動」の行は、Arq が Valkey にジョブを残すことと、2 回実行しても結果が同じこと（冪等）で代えており、再起動そのものを起こすテストはない | 満たす（再起動は冪等性のテストで代替） |
+| S4 #284 | `paper.created` を出す場所と `request_enrichment` を呼ぶ場所が一致する | `paper.created` を出すのは `services/ingest.py`（`ingest_pdf` が新しく作ったとき＝upload・import-url・Watch Folder・取り込みジョブの添付、と `create_metadata_only`＝metadata-only・本）、`api/v1/imports.py`、`services/import_job.py` の 4 か所で、どれも `emit` の直後に `request_enrichment` を呼ぶ（`services/metadata_plugins/trigger.py`）。`Paper(` を作るのは `ingest.py` の 3 か所だけで、`stage_wishlist_paper` は書誌ファイルの取り込み（上の 2 経路）からだけ使われる。`tests/test_metadata_plugin_trigger.py` が経路ごと（metadata-only・本・upload・書誌ファイル・Watch Folder・サーバーのフォルダ）に `paper.created` の論文の列と積んだジョブの列が一致することを確かめ、PDF の添付・ゴミ箱・復元では積まない、設定が空なら DB も Valkey も触らない、キューが遅い・落ちていても作成は成功し 2 秒で戻る、プラグインを設定しても API の応答が同じ、を確かめる | 満たす |
+| S5 #283 | スタブから各サービスに接続できない／ゲートウェイ経由の metadata-only で空の欄が埋まり空でない欄は変わらない／公開ポートはゲートウェイだけ・`upgrade` が緑 | `docker-compose.yml` の `biblioflow-plugins`（`internal: true`、worker だけ）。`.github/plugin-stub/`（backend のイメージで標準ライブラリの HTTP サーバー。`env_file` なし・`read_only`・`cap_drop`）。`ci.yml` の compose ジョブが、worker だけがプラグインのネットワークにいること、スタブが `biblioflow-plugins` だけにいて本体の秘密の変数を持たないこと、db / redis / api / gateway（3 つのリスナー）/ frontend / embedder に接続できないこと、`venue`・`publisher` が埋まり `year`・`authors`・`title` が変わらないこと、worker のログにタイトルが出ないこと、公開ポートがゲートウェイだけであることを確かめる。`docker compose config -q` を override つきでも通す。`.env.example`・`docs/integrations.md` の「Metadata plugins」・`RELEASING.md` の public interface・CHANGELOG を確認した | 満たす（下の最小修正のあと） |
+
+### この監査で直したもの
+- compose のスモークテストは、S5（#283）が S4（#284）より先にマージされたため、論文を作った後に `enrich_paper` を手で積んでいた。そのため、API が作成の後にジョブを積む経路（S4）を実際のスタックでは確かめていなかった。手で積む処理を外し、ゲートウェイ経由の `metadata-only` だけで欄が埋まることを確かめるようにした（`.github/workflows/ci.yml`）。
+
+### 実装で決めた細部（本書に書いていなかったこと）
+- 1 回の試行でプラグインを呼ぶ時間の合計に 45 秒の上限（`CALLS_BUDGET`）を置き、超えた分は呼ばずに一時的な失敗（`deadline`）として扱う。Arq の 60 秒の timeout より先に自分で打ち切って記録するため（4 章「タイムアウト」）。
+- 一時停止中のプラグインを呼ばなかった分は、その試行の一時的な失敗（再試行の対象）として数えるが、Valkey の連続失敗の数には足さない。連続失敗の数は 1 時間（`FAILURE_TTL`）で忘れる。一時停止が明けた後は、また 5 回続けて失敗したら止まる。
+- 後のプラグインの結果が、同じ試行で先のプラグインが埋めた DOI / arXiv ID と別のものを指していたら、その結果は使わない（ログに残すだけ）。
+- 要求のヘッダーには `Accept: application/json` も付ける。`Content-Type` が `application/*+json` の応答も JSON として受け付ける。
+
+### P2〜P5 の扱い
+実装は 10 章の推奨（P2〜P5 の (a)）に沿って作った。推奨は承認されておらず、決定ではない。どれかを別の選択肢にするなら、その論点の実装を変える必要がある（例: P5 を (b) にするなら補完の後にイベントを出す処理を足す）。
+
+### 残るリスク・未確認事項
+- **実際の https の受け手への通し確認は未実施**。クライアントのテストは `httpx.MockTransport`、CI のスタブは内部ネットワーク上の http で、TLS の接続（証明書の検証、自己署名の証明書を使う研究室のサーバー）を通した確認はない。
+- **egress つきの実際のプラグインの確認は未実施**。`biblioflow-plugins-egress` を足す override の例（`docs/integrations.md`）は CI で起動しておらず、外に出るプラグイン（DBLP など）が実際の外部サービスから書誌を取って埋める流れは確かめていない。参考実装はない（S6 は作っていない）。
+- **前のリリースとのプロトコルの比較はまだ働いていない**。最新のリリースタグにはスナップショットがないので、`api-compat.yml` は比較を飛ばして通す。比較が効くのは、スナップショットを含むリリースを出した後から。
+- **worker の再起動**を実際に起こしたテストはない（S3 の行を参照）。
+- 本番のインスタンスでの動作は確かめていない（既定では `METADATA_PLUGINS` が空で、何も積まない）。
+- 11 章のリスク（worker の共有、誤った一致、プラグインの外への通信、外に送られる文字列、補完されないまま残る論文）は変わらない。
