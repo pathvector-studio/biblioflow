@@ -321,6 +321,7 @@ S1〜S5 のマージ後（`main` の 31fa0e1 時点）に、8 章の完了条件
 ### 残るリスク・未確認事項
 - **実際の https の受け手への通し確認は未実施**。クライアントのテストは `httpx.MockTransport`、CI のスタブは内部ネットワーク上の http で、TLS の接続（証明書の検証、自己署名の証明書を使う研究室のサーバー）を通した確認はない。
 - **egress つきの実際のプラグインの確認は未実施**。`biblioflow-plugins-egress` を足す override の例（`docs/integrations.md`）は CI で起動しておらず、外に出るプラグイン（DBLP など）が実際の外部サービスから書誌を取って埋める流れは確かめていない。参考実装はない（S6 は作っていない）。
+  - 構成だけは継続して確かめる（2026-12-19 追記）: `scripts/check-plugin-egress.py`（CI の compose ジョブ「Metadata plugin egress override」、単体テストは `backend/tests/test_plugin_egress_script.py`）が、文書の 2 つの YAML 例（サービスとネットワーク）から、サービスの `networks` に `biblioflow-plugins-egress` を足した override を作り、`docker-compose.yml` と合わせて `docker compose config` だけで描画する（cloudflare・tailscale の profile つき、既定と `BF_INSTANCE=biblioflow-prod` の 2 インスタンス。実際の `.env` は読まず、一時ディレクトリの空の `.env` と仮の値を使う）。プラグインが `biblioflow-plugins` と `biblioflow-plugins-egress` だけにいて `network_mode`・公開ポートを持たないこと、本体のサービス（db・redis・api・worker・frontend・gateway・embedder・model-init・cloudflared・tailscale）がどれも egress に参加せず、`biblioflow-plugins` には worker だけがいること、egress が internal でない bridge で、名前が `BF_INSTANCE` に従い他のネットワークと重ならないこと、文書の `env_file` が本体の `.env` でないこと・イメージがダイジェスト固定であることを検査する。文書の例が変わって override が作れなくなった場合も落ちる。起動・外部への送信・egress から先の到達範囲（ホストや LAN に届くこと）は確かめておらず、引き続き未確認。
 - **前のリリースとのプロトコルの比較はまだ働いていない**。最新のリリースタグにはスナップショットがないので、`api-compat.yml` は比較を飛ばして通す。比較が効くのは、スナップショットを含むリリースを出した後から。
 - **worker の再起動**を実際に起こしたテストはない（S3 の行を参照）。
 - 本番のインスタンスでの動作は確かめていない（既定では `METADATA_PLUGINS` が空で、何も積まない）。
