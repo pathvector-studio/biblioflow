@@ -321,6 +321,50 @@ const cases = {
     identifier: "10.1108/fix-01-2024-0001",
     pdfUrl: "https://www.emerald.com/insight/content/doi/10.1108/FIX-01-2024-0001/full/pdf",
   },
+  // Japanese platforms (whose URLs hold no DOI, so the meta tags are the only source), geoscience, and medicine.
+  jstage: {
+    title: "フィクスチャによる経路制御の評価",
+    authors: ["例 太郎", "試験 花子"],
+    year: 2024,
+    venue: "Example Journal of Information Processing",
+    abstract: "J-STAGE フィクスチャ用の合成アブストラクト。",
+    doi: "10.2197/fixturejournal.32.1",
+    identifier: "10.2197/fixturejournal.32.1",
+    arxivId: null,
+    pii: null,
+    pdfUrl: "https://www.jstage.jst.go.jp/article/fixturejournal/32/0/32_1/_pdf",
+  },
+  "cinii-research": {
+    title: "Fixture Survey of Academic Library Catalogues",
+    authors: ["Example, Rin", "Sample, Sora"],
+    year: 2023,
+    venue: "Example Bulletin of Library Science",
+    abstract: "Synthetic abstract for the CiNii Research fixture.",
+    doi: "10.20651/fixture.2023.0001",
+    identifier: "10.20651/fixture.2023.0001",
+    arxivId: null,
+    pdfUrl: null,
+  },
+  copernicus: {
+    title: "Fixture Measurements of Aerosol Optical Depth",
+    authors: ["Example, Quinn", "Sample, Rosa"],
+    year: 2024,
+    venue: "Atmospheric Chemistry and Physics",
+    abstract: "Synthetic abstract for the Copernicus Publications fixture.",
+    doi: "10.5194/acp-24-1-2024",
+    identifier: "10.5194/acp-24-1-2024",
+    pdfUrl: "https://acp.copernicus.org/articles/24/1/2024/acp-24-1-2024.pdf",
+  },
+  bmj: {
+    title: "Fixture Trial of Example Interventions in Primary Care",
+    authors: ["Sam Example", "Tara Sample"],
+    year: 2024,
+    venue: "BMJ",
+    abstract: "Synthetic abstract for the BMJ fixture.",
+    doi: "10.1136/bmj-2023-076000",
+    identifier: "10.1136/bmj-2023-076000",
+    pdfUrl: "https://www.bmj.com/content/bmj/384/bmj-2023-076000.full.pdf",
+  },
 };
 
 for (const [name, expected] of Object.entries(cases)) {
@@ -912,4 +956,74 @@ test("extract: APS, Annual Reviews, De Gruyter, and Emerald URL-only fallbacks a
     assert.equal(r.doi, null, `extract(${url}).doi`);
     assert.equal(r.identifier, null, `extract(${url}).identifier`);
   }
+});
+
+test("extract: J-STAGE, CiNii Research, Copernicus, and BMJ URL-only fallbacks and non-matching pages", () => {
+  const ids = {
+    "https://acp.copernicus.org/articles/24/1/2024/": "10.5194/acp-24-1-2024",
+    "https://acp.copernicus.org/articles/24/1/2024": "10.5194/acp-24-1-2024",
+    "https://acp.copernicus.org/articles/24/1/2024/acp-24-1-2024.pdf": "10.5194/acp-24-1-2024",
+    "https://gmd.copernicus.org/articles/9/1937/2016/": "10.5194/gmd-9-1937-2016",
+    "https://essd.copernicus.org/articles/16/123/2024/essd-16-123-2024.pdf": "10.5194/essd-16-123-2024",
+    "https://www.bmj.com/content/384/bmj-2023-076000": "10.1136/bmj-2023-076000",
+    "https://www.bmj.com/content/384/bmj-2023-076000.full": "10.1136/bmj-2023-076000",
+    "https://www.bmj.com/content/384/bmj-2023-076000.abstract": "10.1136/bmj-2023-076000",
+    "https://www.bmj.com/content/bmj/384/bmj-2023-076000.full.pdf": "10.1136/bmj-2023-076000",
+    "https://www.bmj.com/content/349/bmj.g7647": "10.1136/bmj.g7647",
+    "https://www.bmj.com/content/bmj/349/bmj.g7647.full.pdf": "10.1136/bmj.g7647",
+  };
+  for (const [url, doi] of Object.entries(ids)) {
+    assert.equal(doiFromUrl(url), doi, url);
+    const r = extract({ url, metas: [] });
+    assert.equal(r.doi, doi, url);
+    assert.equal(r.identifier, doi, url);
+    assert.equal(r.found, true, url);
+  }
+
+  // J-STAGE and CiNii Research URLs carry no DOI; article pages without meta tags, listings, searches, the other
+  // BMJ journals (whose URLs do not hold the DOI), look-alike hosts, and mismatched Copernicus PDFs give nothing.
+  const noDoi = [
+    "https://www.jstage.jst.go.jp/article/fixturejournal/32/0/32_1/_article/-char/ja/",
+    "https://www.jstage.jst.go.jp/article/fixturejournal/32/0/32_1/_pdf/-char/en",
+    "https://www.jstage.jst.go.jp/browse/fixturejournal/-char/ja/",
+    "https://www.jstage.jst.go.jp/result/global/-char/ja/?globalSearchKey=10.2197/fixturejournal.32.1",
+    "https://cir.nii.ac.jp/crid/1390000000000000001",
+    "https://cir.nii.ac.jp/all?q=10.20651/fixture.2023.0001",
+    "https://cir.nii.ac.jp/articles?q=fixture",
+    "https://acp.copernicus.org/",
+    "https://acp.copernicus.org/articles/24/issue1.html",
+    "https://acp.copernicus.org/articles/24/1/2024/acp-24-2-2024.pdf",
+    "https://acp.copernicus.org/articles/24/1/2024/acp-24-1-2024-supplement.pdf",
+    "https://acp.copernicus.org/articles/24/1/2024/extra/",
+    "https://acp.copernicus.org/preprints/",
+    "https://www.copernicus.org/articles/24/1/2024/",
+    "https://acp.copernicus.org.example.com/articles/24/1/2024/",
+    "https://evilcopernicus.org/articles/24/1/2024/",
+    "https://www.bmj.com/",
+    "https://www.bmj.com/content/384/8001",
+    "https://www.bmj.com/content/384/bmj-2023-076000/rapid-responses",
+    "https://www.bmj.com/search/advanced/title%3A10.1136",
+    "https://bmjopen.bmj.com/content/14/1/e070000",
+    "https://bmjopen.bmj.com/content/bmjopen/14/1/e070000.full.pdf",
+    "https://evilbmj.com/content/384/bmj-2023-076000",
+  ];
+  for (const url of noDoi) {
+    assert.equal(doiFromUrl(url), null, `doiFromUrl(${url})`);
+    const r = extract({ url, metas: [{ name: "og:title", content: "Unrelated Page" }] });
+    assert.equal(r.doi, null, `extract(${url}).doi`);
+    assert.equal(r.identifier, null, `extract(${url}).identifier`);
+  }
+
+  // A CiNii Research record without a DOI is still found by its title, with no identifier invented from the CRID.
+  const cinii = extract({
+    url: "https://cir.nii.ac.jp/crid/1390000000000000001",
+    metas: [
+      { name: "citation_title", content: "Fixture Record Without a DOI" },
+      { name: "citation_publication_date", content: "2023" },
+    ],
+  });
+  assert.equal(cinii.found, true);
+  assert.equal(cinii.doi, null);
+  assert.equal(cinii.arxivId, null);
+  assert.equal(cinii.identifier, null);
 });

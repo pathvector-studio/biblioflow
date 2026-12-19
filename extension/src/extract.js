@@ -121,6 +121,20 @@ export function doiFromUrl(url) {
     const m = /^\/content\/journals\/(10\.1146\/[^/]+)\/?$/i.exec(u.pathname);
     if (m) return normalizeDoi(m[1]); // `/doi/...` pages fall through to the generic rule
   }
+  // Copernicus: `<journal>.copernicus.org/articles/<volume>/<first page>/<year>/` is DOI `10.5194/<journal>-<volume>-<page>-<year>`.
+  const copernicus = /^([a-z]{2,10})\.copernicus\.org$/.exec(host);
+  if (copernicus && copernicus[1] !== "www") {
+    const m = /^\/articles\/(\d{1,4})\/(\d{1,6})\/((?:19|20)\d{2})(?:\/(?:([a-z0-9.-]+)\.pdf)?)?$/i.exec(u.pathname);
+    const suffix = m && `${copernicus[1]}-${m[1]}-${m[2]}-${m[3]}`;
+    if (m && (!m[4] || m[4].toLowerCase() === suffix)) return `10.5194/${suffix}`; // a PDF must be this article's
+  }
+  // The BMJ (www.bmj.com only; other BMJ journals' URLs do not carry the DOI): `bmj-2023-076000`, older `bmj.g7647`.
+  if (host === "www.bmj.com" || host === "bmj.com") {
+    const m = /^\/content\/(?:bmj\/)?\d{1,4}\/(bmj-\d{4}-\d{6}|bmj\.[a-z]\d{1,6})(?:\.(?:full(?:\.pdf)?|abstract|long|short))?\/?$/i.exec(
+      u.pathname,
+    );
+    if (m) return `10.1136/${m[1].toLowerCase()}`;
+  }
   // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
   const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
   if (springer || /\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);
