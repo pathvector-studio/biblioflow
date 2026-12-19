@@ -15,6 +15,7 @@ from app.models.workspace import WorkspaceRole
 from app.schemas.imports import ImportItemOut, ImportSummary
 from app.services import import_apply, webhooks
 from app.services.importers import ImportFormatError
+from app.services.metadata_plugins.trigger import request_enrichment
 from app.services.importers.isolated import parse_file_isolated
 
 router = APIRouter(prefix="/imports", tags=["imports"])
@@ -87,7 +88,9 @@ async def _run(
         await db.rollback()
     else:
         await db.commit()
-        await webhooks.emit(ws.id, "paper.created", [r.paper_id for r in outcome.results if r.status == "new" and r.paper_id])
+        created = [r.paper_id for r in outcome.results if r.status == "new" and r.paper_id]
+        await webhooks.emit(ws.id, "paper.created", created)
+        await request_enrichment(created)
 
     bad = [r for r in outcome.results if r.status == "unreadable"]
     return ImportSummary(
