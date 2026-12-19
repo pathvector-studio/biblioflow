@@ -111,6 +111,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Prepared `biblioflow-mcp` (PyPI metadata, bundled `LICENSE`, standalone `README.md`, CI wheel/sdist build & smoke check, manual-only OIDC publish workflow) and the browser extension (16/48/96/128 icons, `homepage_url`, Firefox `data_collection_permissions`, store listing/privacy/reviewer drafts, and `-rc.N` zip version handling) for store and PyPI distribution.
 
 ### Fixed
+- API validation errors: JSON requests containing non-finite numbers (`NaN`, `Infinity`, `-Infinity`) now return 422 with the standard validation error structure instead of failing with 500 while encoding the error response.
 - Downloads: opening a paper's PDF or downloading an EPUB attachment while it is being deleted now answers 404 instead of a 500 error, and a download that already started is sent in full instead of being cut short.
 - Browser extension: saving with a SpringerLink PDF (or book page) open in the tab now finds the DOI, and Wiley's older DOIs containing `<`, `>` or a closing parenthesis are no longer cut short, so the paper is matched instead of saved under a wrong or missing identifier. The extracted metadata also includes the abstract (not sent to the server yet).
 - Access tokens and feeds: creating an API token whose name is only spaces or line breaks now gets 422 (surrounding spaces are trimmed) instead of saving a blank name, and the workspace Atom feed drops authors whose names are only control characters instead of writing an empty author.
