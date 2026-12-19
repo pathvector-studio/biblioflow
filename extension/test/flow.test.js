@@ -337,16 +337,24 @@ test("splitAuthor, titlePayload, and bytes helpers: boundary cases", () => {
       authors: ["", null, ", Jane", ...Array.from({ length: 505 }, (_, i) => `Author ${i}`)],
       year: 0,
       venue: "V".repeat(600),
+      abstract: "A".repeat(50_005),
     },
     "",
   );
   assert.equal(payload.title.length, 1000);
   assert.equal(payload.venue.length, 500);
+  assert.equal(payload.abstract.length, 50_000);
   assert.equal(payload.year, undefined);
   assert.equal(payload.workspace_id, undefined);
   // 500 sliced before filter -> 3 invalid entries dropped -> 497 valid authors.
   assert.equal(payload.authors.length, 497);
   assert.deepEqual(payload.authors[0], { family: "0", given: "Author" });
+
+  for (const emptyAbstract of [undefined, null, "", "   \t\n"]) {
+    const p = titlePayload({ title: "T", authors: [], abstract: emptyAbstract });
+    assert.equal(p.abstract, undefined);
+    assert.equal("abstract" in JSON.parse(JSON.stringify(p)), false);
+  }
 
   assert.equal(b64ToBytes("").length, 0);
   assert.equal(new TextDecoder().decode(b64ToBytes("JVBERi0xLjQ=")), "%PDF-1.4");
@@ -368,4 +376,43 @@ test("splitAuthor, titlePayload, and bytes helpers: boundary cases", () => {
   }
   assert.equal(looksLikePdfUrl("not a url"), false);
   assert.equal(looksLikePdfUrl(""), false);
+});
+
+test("save: sends abstract on metadata-only when present and omits it when absent", async () => {
+  // Identifier fails -> falls back to title; both requests include abstract when present.
+  const withAbs = client((_url, _init, n) =>
+    n === 1 ? resp(404, { detail: "No metadata found" }) : resp(201, { id: "w1", has_pdf: false, title: "T" }),
+  );
+  await save({
+    meta: { identifier: "10.1145/1", title: "T", authors: [], abstract: "Extracted summary." },
+    pdf: { reason: "no_pdf" },
+    client: withAbs.c,
+  });
+  assert.equal(withAbs.calls.length, 2);
+  assert.equal(JSON.parse(withAbs.calls[0].init.body).abstract, "Extracted summary.");
+  assert.equal(JSON.parse(withAbs.calls[1].init.body).abstract, "Extracted summary.");
+
+  // Over-50,000-char abstract is truncated on the identifier path as well.
+  const longAbs = client(() => resp(201, { id: "w2", has_pdf: false, title: "T" }));
+  await save({
+    meta: { identifier: "2405.12345", title: "T", authors: [], abstract: "B".repeat(50_010) },
+    pdf: { reason: "no_pdf" },
+    client: longAbs.c,
+  });
+  assert.equal(JSON.parse(longAbs.calls[0].init.body).abstract.length, 50_000);
+
+  // Absent / null / empty / whitespace-only abstract is omitted from both identifier and title requests.
+  for (const empty of [undefined, null, "", "   "]) {
+    const noAbs = client((_url, _init, n) =>
+      n === 1 ? resp(404, { detail: "No metadata found" }) : resp(201, { id: "w3", has_pdf: false, title: "T" }),
+    );
+    await save({
+      meta: { identifier: "10.1145/2", title: "T", authors: [], abstract: empty },
+      pdf: { reason: "no_pdf" },
+      client: noAbs.c,
+    });
+    assert.equal(noAbs.calls.length, 2);
+    assert.equal("abstract" in JSON.parse(noAbs.calls[0].init.body), false);
+    assert.equal("abstract" in JSON.parse(noAbs.calls[1].init.body), false);
+  }
 });
