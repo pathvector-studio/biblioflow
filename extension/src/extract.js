@@ -74,6 +74,12 @@ export function doiFromUrl(url) {
     const m = /^\/articles\/([a-z0-9][a-z0-9-]*)/i.exec(u.pathname);
     return m && /^(s?\d|d\d)/i.test(m[1]) ? `10.1038/${m[1].toLowerCase()}` : null;
   }
+  if (host === "www.biorxiv.org" || host === "biorxiv.org" || host === "www.medrxiv.org" || host === "medrxiv.org") {
+    const m = /^\/content\/(10\.1101\/\d+(?:\.\d+)*)(?:v\d+)?(?:\.(?:full(?:\.pdf(?:\+html)?)?|abstract|pdf|article-info|article-metrics))?\/?$/i.exec(
+      u.pathname,
+    );
+    return m ? m[1] : null;
+  }
   // SpringerLink also serves the PDF itself in the tab (`/content/pdf/<doi>.pdf`, no meta tags) and books.
   const springer = host === "link.springer.com" && /^\/(?:content\/pdf|epdf|book|rwe|referenceworkentry|protocol)\//.test(u.pathname);
   if (springer || /\/(?:doi|article|chapter)\//.test(u.pathname)) return normalizeDoi(u.pathname);
@@ -226,7 +232,10 @@ export function extract(input) {
 
   const doi =
     normalizeDoi(pick(idx, "citation_doi", "prism.doi", "dc.identifier.doi", "bepress_citation_doi")) ||
-    pickAll(idx, "dc.identifier", "dc.identifier.uri", "dc.source").map(normalizeDoi).find(Boolean) ||
+    ["dc.identifier", "dc.identifier.uri", "dc.source"]
+      .flatMap((k) => idx.get(k) || [])
+      .map(normalizeDoi)
+      .find(Boolean) ||
     doiFromUrl(url);
   const arxivId =
     normalizeArxiv(pick(idx, "citation_arxiv_id")) ||
