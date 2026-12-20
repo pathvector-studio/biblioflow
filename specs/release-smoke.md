@@ -2,6 +2,42 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-20: v0.5.0（MINOR）事前点検の更新（`main` = `d662fbb`、#286〜#302 反映）
+
+- 対象: `main` = `d662fbb`（#302 まで。2026-12-19 の事前点検 `31fa0e1` から 17 コミット: ブラウザ拡張の出版社対応拡大〔#286・#290・#295・#298〕・保存フロー修正〔#301〕・整合性/i18n テスト〔#292・#294〕、メタデータプラグイン段階 2 の完了監査と smoke 改善〔#287〕・TLS/compose/egress/worker 再開/loopback 実プロセス検証〔#291・#293・#296・#297・#299〕・`METADATA_PLUGINS` 入力検証強化〔#300〕、gateway `caddy` 上流再確認〔#288〕、`31fa0e1` 事前点検〔#289〕、一時インスタンスでの手動アップグレード確認〔#302、対象 `5256a06`〕）。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）の判断材料の更新。
+- やったこと: `RELEASING.md`・`CHANGELOG.md` の `[Unreleased]`・`specs/release-smoke.md`・`backend/alembic/versions/`・`.env.example`・`git` 履歴を実ファイルで確認し、GitHub の CI・code scanning・Dependabot の状態を `gh` で読み、手元で `scripts/version.py check` を実行した。MINOR リリース判定・`#139` の Breaking 扱い決定・バージョン番号変更・タグ・リリース・デプロイ・実ブラウザ操作・GitHub 側のアラート操作は行っていない。
+- 凡例は前回と同じ（✅ 充足 ／ ❌ 未充足 ／ ⏳ かおるの判断待ち ／ 🔁 リリースコミットで再確認）。
+
+### マイグレーションと手作業の要否
+
+- **v0.4.0 → `d662fbb` のマイグレーション**: `0010`〜`0016` の 7 件（`0010_paper_trash`〜`0016_webhooks`）。前回点検 `31fa0e1` 以降の追加マイグレーションはない（head は `0016` のまま）。
+- **手作業の要否**: `31fa0e1..d662fbb` で `.env.example`・`docker-compose.yml`・`install.sh`・`deploy/` に変更はなく、新しい手作業手順も増えていない（`scripts/` への追加は CI 検証用の `scripts/check-plugin-egress.py` と `scripts/check-plugin-example.py` のみ）。マイグレーションは API 起動時に自動適用され、既存の `.env` のまま起動できる。マイグレーション適用後に v0.4.0 へ戻す場合のみ、deploy 前バックアップからの `scripts/restore.sh --yes` が必要（`CHANGELOG.md` の Upgrade notes どおり）。
+
+### チェックリスト（`RELEASING.md` の 2 と条件付きリリースの前提）
+
+| # | 項目 | 確かめた方法 | 結果 |
+|---|---|---|---|
+| 1 | `private-info` | `d662fbb` の push の CI `private-info` ジョブ（run `50577237269`） | ✅ success（ファイル検査・全コミットメール/メッセージ検査・全履歴 gitleaks を通過） 🔁 |
+| 2 | CI 全 pass | `d662fbb` の push: API compatibility（`50577237297`）・Audit（`50577237165`）・CodeQL（`50577237296`）・Image scan（`50577237383`）の 4 ワークフローはすべて success。CI（`50577237269`）は 10 ジョブ中 9 ジョブ（`private-info`・`installer`・`zizmor`・`compose`・`upgrade`・`frontend`・`version`・`mcp`・`extension`）が success で、点検時点で `backend` のみ実行中（#302 は文書のみの変更）。直前の全完走 `5256a06`（#298）は CI（`50555427596` の全 10 ジョブ）を含む 5 ワークフローすべて success | ✅ 確認済み（`d662fbb` の `backend` 完了およびリリースコミットで再確認） 🔁 |
+| 3 | CodeQL の open high/critical | `code-scanning/alerts?state=open` を全件集計（`--paginate`） | ✅ 0 件（open の CodeQL アラート自体が 0） |
+| 4 | 自前イメージ（api・frontend・gateway）の open high/critical | 同上（最新解析 `d662fbb`） | ✅ 0 件（`image-backend`: medium 11・low 2・note 2、`image-gateway`: medium 7・low 1、`image-frontend`: 0 件。gateway の `.grype.yaml` ignore 再確認期限は `2026-12-22`） |
+| 5 | 他者のイメージ（compose に固定）の high/critical | 同上（最新解析 `d662fbb`） | ⏳ 報告のみ（リリースゲートではない）。critical 0 件。`cloudflared`（`2026.12.2`）は 0 件、残りは `pgvector`（high 10・medium 18・low 10）・`valkey`（high 9・medium 3）・`tailscale`（high 27・medium 6・low 3・note 1）の上流再ビルド待ち。旧カテゴリ（タグ付き、更新されない）は前回と変化なし |
+| 6 | Dependabot | オープン PR（`author:app/dependabot`）、`dependabot/alerts?state=open` | ✅ オープン PR 0・open アラート 0 |
+| 7 | `VERSION` と `scripts/version.py check` | `cat VERSION`、`python3 scripts/version.py check` | ✅ `0.4.0`、check は出力なしで終了コード 0（本 PR では変えていない） |
+| 8 | 新規インストール・compose 起動 | 自動: `d662fbb` の CI `installer`・`compose` がいずれも success。手動: 今回は未実施（最後は 2026-12-15 `bef68e3`） | ✅ 自動は success 🔁 |
+| 9 | アップグレード・復元チェック | 自動: `d662fbb` の CI `upgrade`（v0.4.0 → `d662fbb`）と `compose` が success。手動: 直下の 2026-12-20 節で v0.4.0 → `5256a06` を一時インスタンスで実施済み（Cookie・PAT・`0016 (head)`・データ一致・`restore.sh --check` 通過） | ✅ 自動・一時インスタンス手動とも確認済み（リリース PR マージ後のコミットで再確認） 🔁 |
+| 10 | 手動の実ブラウザ確認（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しいタブの表示） | — | ⏳ **未確認のまま**（2026-12-20 の手動確認は API レベルの Cookie ジャーのみ）。保守者の操作・判断待ち |
+| 11 | 実 https 受け手への webhook 通し送信 | — | ⏳ **未確認のまま**（127.0.0.1 の受け手例とローカル TLS のプラグインクライアント検証は #291・#299 で実施済みだが、実 https 受け手への通し送信は未実施） |
+| 12 | `[Unreleased]` の内容と棚卸し | `CHANGELOG.md` の `[Unreleased]` と `31fa0e1..d662fbb`（17 コミット）を照合 | ✅ 17 コミットすべてが `CHANGELOG.md` に記録済み。本 PR の 1 行追加前で Added 24・Changed 100・Fixed 28・Security 7・Upgrade notes 5 行（前回 `31fa0e1` から Changed +14・Fixed +2・Security +1）。リリースノート整理案と `#139` Breaking 明記案の下書きは `specs/v0.5-release-notes-draft.md` に作成（確定判断はリリース PR / 保守者待ち） |
+| 13 | Upgrade notes と `.env.example` の照合 | `git diff v0.4.0..d662fbb -- .env.example` と `### Upgrade notes` を照合 | ⏳ v0.4.0 から増えた 5 キーのうち 4 キーは Upgrade notes にあり、`METADATA_PLUGINS`（既定空・無効）は `### Changed`（S5）にのみ記載。Upgrade notes にも 1 行足すかはリリース PR で判断（前回と同じ） |
+
+### 未確認・判断待ちとして残るもの（本 PR では決めていない）
+
+- **実ブラウザ確認（10）**: 前の版（v0.4.0）でログインした実ブラウザがアップグレード後もログインしたままか、および新 UI（ゴミ箱・重複・関連・Webhooks 等）の表示確認。
+- **実 https 受け手への webhook 通し送信（11）**: 外部または実 TLS 環境の受け手への通し確認。
+- **リリース PR マージ後の再確認（🔁）**: `VERSION` と `CHANGELOG.md` を更新するリリース PR をマージしたコミットで、`RELEASING.md` の 2 を上から再確認する。
+- **判断待ち項目**: MINOR リリース判定そのもの、`#139`（ゴミ箱ソフトデリート）を Breaking 扱いにするかどうかの決定、`METADATA_PLUGINS` の Upgrade notes 記載、#222 の Fixed 追記、旧カテゴリのアラート扱い等は引き続き保守者の判断待ち。
+
 ## 2026-12-20: 一時インスタンスでのアップグレード手動確認（`main` = `5256a06`）
 
 - 対象: `main` = `5256a06`（#298 まで）。v0.4.0 → `5256a06`。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）。
