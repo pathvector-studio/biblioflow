@@ -2,6 +2,38 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-23: 一時インスタンスでのアップグレードとヘッドレスブラウザでの代替確認（`main` = `abde1dc`）
+
+- 対象: `main` = `abde1dc`（#304 まで）。v0.4.0 → `abde1dc`。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）。2026-12-22 夜に予定していた同じ確認は、エージェントの権限不足で実行できていなかった（今回はその再実行）。
+- 目的: 2026-12-20 の節で「未確認」として残した**ブラウザでの確認**（前の版でログインしたブラウザがアップグレード後もログインしたままか、新しい画面の表示）を、実ブラウザの代わりにヘッドレスの Chromium と永続プロファイルで行う。
+- 分離条件: `UPGRADE_INSTANCE=biblioflow-upgtest1223`（`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`）、`UPGRADE_PORT=3313`（開始前に未使用を確認）、作業ディレクトリはチェックアウト内の `.upgrade-test/`（gitignore 対象。`/tmp` への書き込みは権限設定で承認待ちになるため既定の場所を使った）。意味検索はオフ（`BIBLIOFLOW_SEMANTIC_SEARCH=no`、モデルは取得していない）。
+- ブラウザ: 手元に既にあった `playwright-core`（1.66）と、そのキャッシュ済み `chromium_headless_shell`（1255）を使った（新規インストールなし）。確認用スクリプトは `.upgrade-test/` に置き、コミットしていない。ブラウザ用のユーザー（`browser-check@example.com`）を CLI で作り、パスワードはスクリプト内で生成して権限 600 のファイルにだけ置いた（表示していない。片付けで削除）。
+- `scripts/upgrade-test.sh` の `prev-tag`・`install`・`seed`・`upgrade`・`down` を使った。`upgrade` は一時インスタンスにインストールされた v0.4.0 の `deploy.sh` を中で呼ぶ（チェックアウトの `scripts/deploy.sh` を本番・開発に対して直接実行してはいない）。**`verify` は実行していない**（中で `restore.sh --check` を呼ぶため。今回の作業条件で `restore.sh` は実行しないことにした）。代わりに Cookie・PAT・`alembic current` は個別に確かめた（下の表）。データの前後比較と `restore.sh --check` は 2026-12-20 の手動確認と CI の `upgrade` ジョブの結果に任せる。
+- 開始前と終了後に `docker ps` で、本番（`biblioflow-prod-*`）・開発（`biblioflow-*`）を含む既存の全コンテナが同じ状態（healthy、稼働時間は継続）であることを確認した。
+
+| フェーズ | 結果 |
+|---|---|
+| prev-tag | `v0.4.0` |
+| install | ✅ `install.sh`（`BIBLIOFLOW_REF=v0.4.0`）。出力に `Semantic search: off (keyword search only)`、readyz 応答 |
+| seed | ✅ ユーザー作成・ログイン（Cookie ジャー）・PAT 発行（表示なし）・PDF 2 件・BibTeX 1 件・タグとノート・索引完了・`backup.sh`（DB 52K、PDF 2 件） |
+| ブラウザ（更新前、v0.4.0） | ✅ 永続プロファイルで `/login` からログインして `/library` へ。`bf_session` は `HttpOnly`・`SameSite=Lax`・`Secure` なし（http のため想定どおり）・有効期限 0.5 日。同じセッションで BibTeX 4 件を取り込み（同じタイトルと年の 2 件・関連付け用 1 件・ゴミ箱用 1 件）。コンソールのエラー・警告と 4xx/5xx の応答は 0 |
+| upgrade | ✅ v0.4.0 の `deploy.sh` で `abde1dc` へ（deploy 前バックアップ → build → `up --wait`）。`deployed abde1dc; 8 services running`。`plugins` ネットワークが新たに作られた。最初の実行は短縮 SHA（`abde1dc`）を渡して `git fetch` が `couldn't find remote ref` で失敗したので、完全な SHA で再実行した（スクリプトは完全な SHA かブランチ名が要る） |
+| ブラウザ（更新後、同じプロファイル） | ✅ 再ログインなしで `/library` が開き、`/auth/me` が `session` で 200。v0.4.0 で取り込んだ 4 件が残っていた。同じセッションで関連付け（`PUT /papers/{id}/related/{other}` 200）とゴミ箱への移動（`DELETE` 204）をしてから各画面を開いた |
+| 新しい画面 | ✅ ゴミ箱（`/library?tab=trash`）: 移した論文・「Restore」「Delete permanently」「Empty trash」。重複（`/library?tab=duplicates`）: 2 件が「Same title and year」の 1 グループ。論文詳細の Related タブ: リンクした論文と「Add a related paper」。設定の Webhooks パネル: 見出し「Webhooks (outgoing notifications)」・「No webhooks yet.」・URL 欄。どの画面もコンソールのエラー・警告と 4xx/5xx の応答は 0（スクリーンショットで目視も確認） |
+| Cookie・PAT・マイグレーション | ✅ seed の Cookie ジャーで `/auth/me` 200、更新前の PAT で `/papers/light` 200、`alembic current` = `0016 (head)` |
+| 意味検索オフの分岐 | ✅ `model-init` のログは `EMBEDDING_PROVIDER=none: semantic search is off and nothing is downloaded`、`models` ボリュームは空。`/search/status` は `provider=none`・`model_state=disabled`・`degraded=true`。`mode=hybrid` の検索は 200 で `X-Search-Degraded: semantic-unavailable`（ヒット 0 件は、取り込んだのが PDF なしの書誌だけでチャンクがないため） |
+| down と片付け | ✅ `scripts/upgrade-test.sh down` でコンテナ 8・ボリューム 3（`pgdata`・`valkeydata`・`models`）・ネットワーク 3（`internal`・`edge`・`plugins`）を削除。一時インスタンスのイメージ 5 つ（`biblioflow-upgtest1223-*`）を削除。作業ディレクトリ（ブラウザのプロファイル・パスワードのファイル・PAT・Cookie ジャー・バックアップを含む）を削除。終了後、`upgtest1223` の名前を持つコンテナ・ボリューム・ネットワーク・イメージは 0、`.upgrade-test/` もなし |
+
+- **気づいたこと（2026-12-20 と同じ、製品の修正はしていない）**: gateway のイメージ名 `biblioflow-gateway:local` にはインスタンス名が付かないので、一時インスタンスのビルドで同じタグが付け替わった（全層キャッシュで中身は同じ。動いている本番・開発の gateway コンテナには影響なし）。共有のタグなので削除はしていない。
+
+### ヘッドレスでの代替では確かめられないこと（実ブラウザが要る）
+
+- **実プロファイルの Cookie の挙動**: 今回のプロファイルは新しく作ったもので、ブラウザの再起動はプロセスの終了と起動で代替した。普段使いのブラウザでの長期間のセッション、Cookie の自動削除の設定、プライベートウィンドウ、別タブで開いたままの更新などは見ていない。
+- **実 TLS 配下での `Secure` 属性**: 今回は http（`localhost:3313`）なので `Secure` が付かないことだけを確かめた。Cloudflare Tunnel・Tailscale の https 経由で `Secure` と HSTS が付くか、更新後もそのまま使えるかは未確認。
+- **ブラウザ拡張の干渉**: 拡張機能なしのヘッドレス Chromium なので、BiblioFlow の拡張やほかの拡張（広告ブロック等）を入れたブラウザでの表示・ログインへの影響は見ていない。Firefox・Safari も見ていない。
+- 意味検索のモデル取得・LLM・実 https の受け手への webhook: 対象外（既定どおりオフ、webhook は作成していない）。
+- データの前後比較と `restore.sh --check`: 上に書いたとおり、今回は `verify` を実行していない。
+
 ## 2026-12-20: 一時インスタンスでのアップグレード手動確認（`main` = `5256a06`）
 
 - 対象: `main` = `5256a06`（#298 まで）。v0.4.0 → `5256a06`。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）。
