@@ -1,0 +1,20 @@
+# Code of Conduct
+
+BiblioFlow adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) as its code of conduct. It applies to everyone taking part in the project's spaces: issues, pull requests, Discussions, and any other place where you represent the project.
+
+In short: be respectful and welcoming, criticise ideas and not people, and do not harass anyone. The full text, including what is not acceptable and how the maintainers respond, is on the Contributor Covenant page linked above.
+
+## Reporting
+
+If you experience or witness unacceptable behaviour, please report it privately to the maintainers: {{COC_CONTACT}}
+
+Reports are read only by the maintainer and kept confidential.
+
+Other ways to report, which exist today:
+
+- **GitHub's "Report content"**: any comment, issue, pull request or discussion can be reported to GitHub from its menu (see [Reporting abuse or spam](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)). Such a report goes to GitHub, not to the maintainers.
+- **If the behaviour is also a security problem** (for example, someone posted another person's credentials), use the private vulnerability report described in [SECURITY.md](SECURITY.md).
+
+## Enforcement
+
+The maintainer decides how to respond, following the enforcement guidelines of the Contributor Covenant 2.1 (correction, warning, temporary ban, permanent ban). BiblioFlow is maintained by one person; reports are handled on a best-effort basis.
