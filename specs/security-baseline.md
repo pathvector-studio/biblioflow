@@ -175,3 +175,21 @@ code scanning（`image-pgvector-pgvector`）で high 10 件が報告されてい
 - **Grype 比較と次の一手**:
   - 後継安定版タグが存在しないため、候補イメージとの Grype 実測比較は実施していない。現行 `gateway/Dockerfile` のベースタグおよび `.grype.yaml` の 8 エントリ（`golang.org/x/net v0.60.0`・`github.com/klauspost/compress v1.20.1`・Go `stdlib go1.27.3`、期限 `2026-12-22`）は本 PR ではそのまま維持する。
   - **次回再確認の目安**: 期限当日の **`2026-12-22`**（または Dependabot による新 `caddy` タグ提案時）に再度上流を確認する。`2026-12-22` までに後継版（`2.11.10-alpine` / `2.12.0-alpine` 等）が出れば現行と候補を Grype で実測比較した上でタグ更新と `.grype.yaml` 整理の PR を作り、なお未公開なら保守者判断で `.grype.yaml` の再確認期限延長（目安: 2〜4 週間後の `2027-01-05`〜`2027-01-19`）または別 PR での対応方針を決める。
+
+### 2026-12-22 gateway（`caddy`）イメージの Grype 再実測・上流再確認（`main` = `d662fbb`）
+`.grype.yaml` の gateway 向け ignore 再確認日（`2026-12-22`）にあたり、上流 `caddy` の後継有無を公式情報（GitHub Releases / Tags・`caddyserver/caddy-docker`・Docker Hub）で再確認し、`gateway/Dockerfile`（`FROM caddy:2.11.9-alpine`、`apk upgrade --no-cache`）から `linux/amd64` イメージを新規ビルドした上で CI と同じ Grype 固定イメージ（`anchore/grype:v0.121.0@sha256:621d56d1...`、`--only-fixed`、Grype DB ビルド `2026-12-21T06:26:26Z`）で実測した（イメージタグは変更していない）。
+
+- **上流の確認結果（後継なし）**:
+  - `caddyserver/caddy`（GitHub Releases / Tags）: 最新リリース・タグは引き続き `v2.11.9`（`2026-11-05` 公開）のままで、`v2.11.10` / `v2.12.0` 等の後継版やプレリリースは未公開。
+  - `caddyserver/caddy-docker`: 最新コミットは引き続き `366249a1b4`（`2026-11-05`、`v2.11.9` 向け更新）のままで更新はない。
+  - Docker Hub `library/caddy`: 現行 `caddy:2.11.9-alpine` の index は引き続き `sha256:003a9780...`（最終更新 `2026-11-13`、`linux/amd64` 最終 push `2026-11-05`、`linux/arm64` 最終 push `2026-11-05`）。`2.11.10` 系・`2.12` 系タグはいずれも 0 件で、直近更新（`2026-12-11`〜`13`）は `builder*` 系と Windows 系タグのみで実行用 Alpine イメージの再ビルドはない。
+- **現行 gateway イメージの Grype 実測結果（`linux/amd64`、`--only-fixed`）**:
+  - **`.grype.yaml` 適用あり（CI 同等 `--fail-on high`）**: **exit code 0**（Critical 0 / High 0 / Medium 7 / Low 1）。新規の修正可能な high / critical はなく、Alpine OS パッケージも `apk upgrade --no-cache` で解消済み。
+  - **`.grype.yaml` 適用なし（生の結果）**: Critical 0 / **High 7** / Medium 7 / Low 1（計 15 件）。High 7 件はすべて上流 Caddy バイナリ組み込み Go モジュール由来で既存の `.grype.yaml` 対象内だった:
+    - `golang.org/x/net v0.60.0`: `GO-2026-7051`（修正 `0.64.0`）・`GO-2026-6860`（修正 `0.62.0`）
+    - `stdlib go1.27.3`: `GO-2026-7051`・`GO-2026-7052`・`GO-2026-7037`・`GO-2026-7038`（修正 `1.27.5` 等）
+    - `github.com/klauspost/compress v1.20.1`: `GHSA-fpmh-frq8-7rj8`（修正 `1.20.2`）
+    - 補足: `.grype.yaml` の 8 エントリのうち `GO-2026-6865`（`GHSA-fpmh-frq8-7rj8` と同一の `klauspost/compress v1.20.1` 問題）は今回の DB では重複出力されなかったが、本体パッケージは未修正のままのため 8 エントリすべてを維持した。
+    - Medium 7 件（`stdlib` `GO-2026-7039`・`GO-2026-6859`、`go.opentelemetry.io/otel*` `GHSA-q7gw-24fr-5p69` ×3・`GO-2026-6975`、`golang.org/x/net` `GO-2026-6866`）と Low 1 件（`stdlib` `GO-2026-7049`）もすべて上流 Caddy バイナリ由来。
+- **対応と次回再確認日**:
+  - 上流の後継安定版・再ビルドが存在しないため、`gateway/Dockerfile` のベースタグ（`caddy:2.11.9-alpine`）と `.grype.yaml` の 8 エントリは維持し、`.grype.yaml` の再確認日を従来の約 2 週間間隔に合わせて **`2027-01-05`**（または Dependabot による新 `caddy` タグ提案時）へ更新した。
