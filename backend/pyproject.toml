@@ -29,7 +29,7 @@ dependencies = [
     "pillow>=11.0",
     "bibtexparser>=2.1,<3",
     "pylatexenc>=2.10,<3",  # LaTeX -> Unicode for BibTeX fields (bibtexparser 2 depends on it too)
-    "citeproc-py==0.13.1",  # 0.12.2 is from 2026-11-11; stay on the release that has had time to settle
+    "citeproc-py==0.13.2",  # 0.12.2 is from 2026-11-11; stay on the release that has had time to settle
     "lxml>=5",
 ]
 
