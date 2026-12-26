@@ -2,6 +2,64 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-26: スタック全体のイメージサイズ・RAM 実測と送信 webhook のローカル HTTPS 通し確認
+
+- 対象: 未検証項目 2 件（(1) README に書ける RAM・ディスク目安値の実測、(2) 送信 webhook のローカル HTTPS 受け手への通し送信と証明書検証の切り分け）。本番コンテナ（`biblioflow-prod-*`）・本番データ・タグ・リリース・デプロイには触れていない。本番コードの変更なし（文書のみ）。
+- 環境: macOS、Docker 29.8.2（arm64）、Python 3.12.13（`backend/.venv`）、httpx 0.29.0。
+
+### (1) Docker Compose スタックのイメージサイズとメモリ使用量（README 目安値の根拠）
+
+- 計測方法:
+  - イメージサイズ: 既存ローカルイメージに対して `docker images` / `docker image inspect`（読み取り専用）で取得。`biblioflow-api`・`biblioflow-worker`・`biblioflow-model-init`・`biblioflow-embedder` の 4 サービスは同一の `*backend-build`（`backend/Dockerfile`、`INSTALL_DEV=false`）を共有するため、ディスク上の共有レイヤーは重複計上せず 1 イメージ分として合算した。
+  - メモリ使用量: 稼働中の開発スタック（`biblioflow-*`、`EMBEDDING_PROVIDER=none`、本番コンテナには未接触）に対して `docker stats --no-stream`（読み取り専用）で待機時の実測値を取得し、`docker-compose.yml` の `mem_limit` と既存実測（`README.md`・`specs/model-distribution.md`）を合わせて目安値を算出した。
+
+#### イメージサイズ実測（arm64、Docker 29.8.2）
+
+| サービス | イメージ | 展開サイズ（`docker images` DISK USAGE） | 圧縮サイズ（CONTENT SIZE） | 備考 |
+|---|---|---:|---:|---|
+| `biblioflow-db` | `pgvector/pgvector:pg16` | 638 MB（638,312,454 B） | 154 MB | 既定起動 |
+| `biblioflow-redis` | `valkey/valkey:9-alpine` | 67.3 MB（67,312,745 B） | 19.3 MB | 既定起動 |
+| `biblioflow-api` / `worker` / `model-init` / `embedder`（4 サービス共通） | `*backend-build`（`INSTALL_DEV=false`） | 989 MB（988,848,842 B） | 229 MB | 4 サービスでレイヤー共有（1 イメージ分のみ計上。旧ビルドは 914 MB） |
+| `biblioflow-frontend` | `./frontend` | 310 MB（310,116,594 B） | 80.7 MB | 既定起動 |
+| `biblioflow-gateway` | `biblioflow-gateway:local`（`caddy:2.11.9-alpine` ベース） | 102 MB（101,505,911 B） | 27.6 MB | 既定起動 |
+| **既定 8 サービス合計（重複除外）** | — | **約 2.11 GB（2,106 MB）** | **約 511 MB** | `docker compose up -d` 既定構成 |
+| `biblioflow-cloudflared`（任意） | `cloudflare/cloudflared:2026.12.2` | 99.8 MB | 30.0 MB | `--profile cloudflare` |
+| `biblioflow-tailscale`（任意） | `tailscale/tailscale:v1.106.5` | 198 MB | 67.7 MB | `--profile tailscale` |
+
+#### コンテナ別メモリ使用量（待機時実測、`EMBEDDING_PROVIDER=none`）
+
+| コンテナ | 実測 MEM USAGE（`docker stats --no-stream`） | compose `mem_limit` | 備考 |
+|---|---:|---:|---|
+| `biblioflow-db` | 103.8 MiB | 未設定 | PostgreSQL 16 + pgvector |
+| `biblioflow-redis` | 3.14 MiB | 未設定 | Valkey 9 |
+| `biblioflow-api` | 12.09 MiB | 未設定 | FastAPI / uvicorn（待機時） |
+| `biblioflow-worker` | 30.30 MiB | 未設定 | Arq worker（PDF 解析時は上限 1 GiB の子プロセスを起動） |
+| `biblioflow-model-init` | 1.20 MiB | `512m`（`MODEL_INIT_MEM_LIMIT`） | `none` 時は待機のみ。`local` 取得時も 30 MiB 未満 |
+| `biblioflow-embedder` | 10.92 MiB | `3g`（`EMBEDDER_MEM_LIMIT`） | `none` 時はモデル未読込。`local` int8 読込時は約 1 GiB（既測） |
+| `biblioflow-frontend` | 39.68 MiB | 未設定 | Next.js |
+| `biblioflow-gateway` | 14.27 MiB | 未設定 | Caddy |
+| **既定 8 サービス合計（待機時）** | **約 215 MiB** | — | — |
+| `biblioflow-cloudflared`（任意） | 18.57 MiB | 未設定 | `--profile cloudflare` 併用時は計約 234 MiB |
+
+#### README に書ける目安値（案）
+
+| 構成 | RAM 目安 | ディスク目安（イメージ＋モデル＋作業領域。論文 PDF・バックアップは別途） |
+|---|---|---|
+| 既定（`EMBEDDING_PROVIDER=none`、キーワード検索のみ） | **最低 1 GiB / 推奨 2 GiB**（待機時約 220 MiB、PDF 解析・CSL 子プロセス上限 1 GiB や DB 負荷を考慮） | **最低 4〜5 GB**（イメージ約 2.1 GB ＋ ビルドキャッシュ・DB・ログ） |
+| ローカル意味検索オン（`EMBEDDING_PROVIDER=local`、`int8`） | **推奨 4 GiB**（embedder 常駐約 1 GiB、`EMBEDDER_MEM_LIMIT=3g`） | **最低 5〜6 GB**（上記 ＋ モデル約 0.6 GB / 余裕込み 1 GB） |
+| ローカル意味検索オン（`EMBEDDING_PROVIDER=local`、`fp32`） | **推奨 6〜8 GiB**（`EMBEDDER_MEM_LIMIT=4g` 推奨） | **最低 7〜8 GB**（上記 ＋ モデル約 2.3 GB / 余裕込み 3 GB） |
+
+- 注記: 実測は arm64（macOS + Docker 29.8.2）の待機時ベースであり、x86_64 イメージや高負荷時（同時 PDF 取り込み・大量論文の初回埋め込み）のピークは前後する。README への反映自体は保守者判断に委ね、本記録では README を変更していない。
+
+### (2) 送信 webhook のローカル HTTPS 受け手（自己署名証明書）への通し確認
+
+- 詳細なケース別結果・切り分けは `specs/plugin-system.md` の「段階 1 のローカル HTTPS 受け手への通し送信確認（2026-12-26）」に記録した。
+- 要約:
+  - **SSRF 防御**: `127.0.0.1` は `WEBHOOK_ALLOWED_PRIVATE_HOSTS` に書いても拒否（`outcome="blocked"`、TCP 接続 0）。RFC1918 プライベート IP は既定で拒否、管理者が `WEBHOOK_ALLOWED_PRIVATE_HOSTS` に許可すると通過（非 443 ポートも許可）。
+  - **証明書検証**: `WEBHOOK_ALLOWED_PRIVATE_HOSTS` で許可したローカル RFC1918 IP 上の使い捨て HTTPS 受け手（自己署名証明書）へ本番の `default_client_factory`（`SafeTransport`）で送信すると、TCP 接続後の TLS ハンドシェイクで `CERTIFICATE_VERIFY_FAILED`（`self-signed certificate`）となり、`outcome="network_error"`（`retry=True`、受け手への HTTP 到達 0 件）になった。さらに `SSL_CERT_FILE` を設定しても `SafeTransport` が `httpx.create_ssl_context(verify=True, trust_env=False)` を使うため無視され、同様に失敗した。
+  - **信頼済み CA での通し送信**: 同じ `SafeNetworkBackend` 経路で使い捨て CA を `ssl_context` に読み込ませると、実 `TLSv1.3` で HTTP 204 到達、`outcome="success"`、`User-Agent: BiblioFlow-Webhook/0.4.0`、6 キーの薄い JSON 本文、`docs/examples/webhook_receiver.py` の `verify()` による HMAC-SHA256 署名検証が `True` になることを確認した。
+  - **未確認のまま**: インターネット上の実公開 CA（Let's Encrypt 等）を持つ外部 HTTPS 受け手への実送信は、外部送信を避ける方針のため未実施。
+
 ## 2026-12-20: 一時インスタンスでのアップグレード手動確認（`main` = `5256a06`）
 
 - 対象: `main` = `5256a06`（#298 まで）。v0.4.0 → `5256a06`。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）。
