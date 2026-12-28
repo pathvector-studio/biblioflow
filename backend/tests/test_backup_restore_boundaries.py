@@ -42,7 +42,11 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
       [ "${BF_FAKE_DUMP_EMPTY:-0}" = 1 ] || printf 'PGDMP-fake-dump\n'
       ;;
     *pg_restore*)
-      cat >/dev/null
+      if [ -n "${BF_FAKE_RESTORE_OUT:-}" ]; then
+        cat > "$BF_FAKE_RESTORE_OUT"
+      else
+        cat >/dev/null
+      fi
       [ "${BF_FAKE_PG_RESTORE_FAIL:-0}" = 1 ] && exit 1
       ;;
     *dropdb*|*createdb*)
@@ -89,7 +93,7 @@ def _sandbox(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
     env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
     env["BACKUP_DIR"] = str(backup_dir)
     env["BF_FAKE_LOG"] = str(tmp_path / "docker.log")
-    for key in [k for k in env if k.startswith("BF_FAKE_") and k != "BF_FAKE_LOG"] + ["BACKUP_KEEP"]:
+    for key in [k for k in env if k.startswith("BF_FAKE_") and k != "BF_FAKE_LOG"] + ["BACKUP_KEEP", "BACKUP_PROTECT_SNAPSHOT"]:
         env.pop(key, None)
     return repo, backup_dir, env
 
@@ -757,3 +761,93 @@ exec "{real_rsync}" "$@"
     calls = _docker_calls(env)
     assert "compose stop biblioflow-api biblioflow-worker" in calls
     assert calls[-1] == "compose start biblioflow-api biblioflow-worker"
+
+
+def _write_snapshot(backup_dir: Path, name: str, pdf_bytes: bytes, dump_bytes: bytes) -> Path:
+    snap = backup_dir / name
+    (snap / "library" / "2026").mkdir(parents=True)
+    (snap / "library" / "2026" / "sample.pdf").write_bytes(pdf_bytes)
+    (snap / "db.dump").write_bytes(dump_bytes)
+    (snap / "MANIFEST").write_text(
+        f"created={name}\nusers=1\nworkspaces=1\npapers=1\nannotations=0\npdf_files=1\nepub_files=0\nsnapshot_files=0\n"
+    )
+    return snap
+
+
+def test_restore_yes_preserves_oldest_snapshot_when_at_backup_keep_limit(tmp_path: Path) -> None:
+    # Regression for #319: with BACKUP_KEEP=2 and 2 snapshots in BACKUP_DIR, restoring the oldest
+    # snapshot used to have the pre-restore backup's retention prune the restore target itself.
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap1 = _write_snapshot(backup_dir, "20261215T010000Z", b"%PDF-1.4\nsnap1\n", b"PGDMP-snap1\n")
+    snap2 = _write_snapshot(backup_dir, "20261215T020000Z", b"%PDF-1.4\nsnap2\n", b"PGDMP-snap2\n")
+    snap1_before = _tree(snap1)
+
+    live_pdf = repo / "data" / "library" / "2026" / "sample.pdf"
+    live_pdf.write_bytes(b"%PDF-1.4\ncurrent\n")
+
+    restored_dump = tmp_path / "restored.dump"
+    env["BACKUP_KEEP"] = "2"
+    env["BF_FAKE_RESTORE_OUT"] = str(restored_dump)
+
+    res = _restore(repo, env, "--yes", str(snap1))
+    assert res.returncode == 0, res.stderr
+
+    assert snap1.is_dir()
+    assert _tree(snap1) == snap1_before
+    assert snap2.is_dir()
+    pre_restore = backup_dir / STAMP
+    assert pre_restore.is_dir()
+    assert (pre_restore / "library" / "2026" / "sample.pdf").read_bytes() == b"%PDF-1.4\ncurrent\n"
+
+    assert live_pdf.read_bytes() == b"%PDF-1.4\nsnap1\n"
+    assert restored_dump.read_bytes() == b"PGDMP-snap1\n"
+    calls = _docker_calls(env)
+    assert "compose stop biblioflow-api biblioflow-worker" in calls
+    assert calls[-1] == "compose start biblioflow-api biblioflow-worker"
+
+
+def test_restore_yes_preserves_target_with_backup_keep_one_and_relative_path(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    default_backups = repo / "backups"
+    env["BACKUP_DIR"] = "./backups"
+    env["BACKUP_KEEP"] = "1"
+    snap1 = _write_snapshot(default_backups, "20261215T010000Z", b"%PDF-1.4\nonly-snap\n", b"PGDMP-only\n")
+
+    live_pdf = repo / "data" / "library" / "2026" / "sample.pdf"
+    live_pdf.write_bytes(b"%PDF-1.4\ncurrent\n")
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    res = _restore(repo, env, "--yes", "./backups/20261215T010000Z/", cwd=elsewhere)
+    assert res.returncode == 0, res.stderr
+
+    assert sorted(p.name for p in default_backups.iterdir()) == ["20261215T010000Z", STAMP]
+    assert snap1.is_dir()
+    assert live_pdf.read_bytes() == b"%PDF-1.4\nonly-snap\n"
+    assert (default_backups / STAMP / "library" / "2026" / "sample.pdf").read_bytes() == b"%PDF-1.4\ncurrent\n"
+
+
+def test_restore_yes_keeps_backup_keep_policy_for_other_old_snapshots(tmp_path: Path) -> None:
+    # Protecting the restore target must not disable retention for other old snapshots.
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap1 = _write_snapshot(backup_dir, "20261215T010000Z", b"%PDF-1.4\ns1\n", b"PGDMP-1\n")
+    _write_snapshot(backup_dir, "20261215T020000Z", b"%PDF-1.4\ns2\n", b"PGDMP-2\n")
+    _write_snapshot(backup_dir, "20261215T030000Z", b"%PDF-1.4\ns3\n", b"PGDMP-3\n")
+    env["BACKUP_KEEP"] = "2"
+
+    # Restoring snap1 (in the prune window): snap1 is spared, snap2 is pruned, snap3 + new pre-restore are kept.
+    res = _restore(repo, env, "--yes", str(snap1))
+    assert res.returncode == 0, res.stderr
+    assert sorted(p.name for p in backup_dir.iterdir()) == [
+        "20261215T010000Z",
+        "20261215T030000Z",
+        STAMP,
+    ]
+
+    # Restoring a newer snapshot outside the prune window keeps exactly BACKUP_KEEP snapshots.
+    res2 = _restore(repo, env, "--yes", str(backup_dir / STAMP))
+    assert res2.returncode == 0, res2.stderr
+    assert sorted(p.name for p in backup_dir.iterdir()) == [
+        STAMP,
+        f"{STAMP}-01",
+    ]

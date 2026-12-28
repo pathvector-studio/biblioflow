@@ -139,8 +139,19 @@ trap - EXIT
 ok "snapshot $dest"
 
 # 4. Retention.
+protect_dir=""
+if [ -n "${BACKUP_PROTECT_SNAPSHOT:-}" ] && [ -d "$BACKUP_PROTECT_SNAPSHOT" ]; then
+  protect_dir="$(cd -- "$BACKUP_PROTECT_SNAPSHOT" && pwd -P)"
+fi
 while IFS= read -r old; do
   [ -n "$old" ] || continue
+  if [ -n "$protect_dir" ]; then
+    old_dir="$(cd -- "$old" 2>/dev/null && pwd -P || true)"
+    if [ -n "$old_dir" ] && [ "$old_dir" = "$protect_dir" ]; then
+      ok "kept restore target snapshot $old"
+      continue
+    fi
+  fi
   rm -rf "$old"
   ok "removed old snapshot $old"
 done < <(list_snapshots "$BACKUP_DIR" | awk -v keep="$BACKUP_KEEP" '{a[NR]=$0} END {for (i = 1; i <= NR - keep; i++) print a[i]}')
