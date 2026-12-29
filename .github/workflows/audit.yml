@@ -45,10 +45,25 @@ jobs:
         with:
           version: "0.12.3"
           enable-cache: false
+      # Time-boxed exception (one advisory only; every other finding still fails the job):
+      #   CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, pillow <= 13.0.0, medium. ImageMath integer divide/modulo
+      #   with INT32_MIN / -1 raises SIGFPE. No fixed release on PyPI as of 2026-12-26 (fix merged upstream,
+      #   python-pillow/Pillow#10641). backend/app/services/images.py only opens PNG/JPEG (magic bytes checked
+      #   first) and re-encodes them; it never calls ImageMath and never opens mode-I TIFFs.
+      # The exception lapses by itself after 2027-01-31 (the flag is no longer passed, so the job fails again
+      # if pillow is still vulnerable). To re-check: look for a pillow release > 13.0.0 on PyPI; if there is
+      # one, bump it in backend/uv.lock and delete this block; if not, the maintainer decides whether to
+      # extend the date.
       - name: pip-audit (production dependencies from uv.lock)
         run: |
           uv export --frozen --no-dev --no-hashes --no-emit-project -q > requirements.txt
-          uvx pip-audit@2.10.1 -r requirements.txt --no-deps --disable-pip --progress-spinner off
+          ignore=()
+          if [[ "$(date -u +%F)" < "2027-02-01" ]]; then
+            ignore+=(--ignore-vuln CVE-2026-137940)
+          else
+            echo "::warning::the pillow CVE-2026-137940 exception expired on 2027-01-31; remove it from audit.yml"
+          fi
+          uvx pip-audit@2.10.1 -r requirements.txt --no-deps --disable-pip --progress-spinner off "${ignore[@]}"
       - name: Licenses of production dependencies (THIRD_PARTY_NOTICES.md)
         run: |
           uv sync --frozen --no-dev --no-install-project -q
