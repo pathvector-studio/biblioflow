@@ -116,9 +116,10 @@ test("manifest: unknown browser rejected, Chrome/Firefox diff, permissions, and 
   assert.deepEqual(firefox.browser_specific_settings, {
     gecko: {
       id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}",
-      strict_min_version: "128.0",
+      strict_min_version: "140.0",
       data_collection_permissions: { required: ["none"] },
     },
+    gecko_android: { strict_min_version: "142.0" },
   });
 
   // Mutating a returned manifest does not leak into exported constants or future calls.
@@ -326,7 +327,9 @@ test("firefox MV3 build artifact: manifest, background, gecko settings, permissi
   assert.match(gecko.id, /^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/i, "gecko.id is a valid braced UUID");
   assert.match(gecko.strict_min_version, /^\d+\.\d+(?:\.\d+)?$/);
   assert.ok(Number(gecko.strict_min_version.split(".")[0]) >= 109, "strict_min_version supports Firefox MV3 (>= 109)");
-  assert.equal(gecko.strict_min_version, "128.0", "strict_min_version preserved pending maintainer decision");
+  // data_collection_permissions is native from Firefox 140 / Firefox for Android 142 (web-ext lint: 0 warnings).
+  assert.equal(gecko.strict_min_version, "140.0", "strict_min_version matches data_collection_permissions support (desktop)");
+  assert.deepEqual(m.browser_specific_settings.gecko_android, { strict_min_version: "142.0" }, "Android minimum matches data_collection_permissions support");
   assert.deepEqual(Object.keys(gecko.data_collection_permissions), ["required"]);
   assert.deepEqual(gecko.data_collection_permissions, { required: ["none"] });
 

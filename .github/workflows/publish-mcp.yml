@@ -1,11 +1,15 @@
 # PyPI Trusted Publishing (OIDC) workflow for biblioflow-mcp (specs/dist-clients.md R5, specs/mcp-pypi-publishing.md).
 #
-# Draft tag-triggered + manual workflow. Publishing requires:
-# 1. Maintainer creates a Pending Publisher on PyPI for pathvector-studio/biblioflow
+# Final form (decided 2026-12-30): pushing a stable release tag `vX.Y.Z` starts this workflow
+# automatically (prereleases like `vX.Y.Z-rc.N` are ignored), and the `publish` job runs only after a
+# maintainer approves the GitHub Environment `pypi` (Required reviewers). `workflow_dispatch` with a
+# stable tag is kept as a fallback (run it from that tag) and goes through the same gate.
+#
+# Maintainer setup, required BEFORE the next stable tag is pushed (otherwise GitHub auto-creates the
+# `pypi` environment without protection rules):
+# 1. Create the GitHub Environment `pypi` with Required reviewers (deployment tags: `v*.*.*`).
+# 2. Create a Pending Publisher on PyPI for pathvector-studio/biblioflow
 #    (workflow: publish-mcp.yml, environment: pypi).
-# 2. Maintainer creates the GitHub Environment `pypi` with Required reviewers.
-# 3. Push a stable release tag `vX.Y.Z` (prereleases like `vX.Y.Z-rc.N` are ignored)
-#    or manually dispatch this workflow with a stable tag `vX.Y.Z`, then approve the `pypi` environment gate.
 name: Publish biblioflow-mcp to PyPI
 
 on:

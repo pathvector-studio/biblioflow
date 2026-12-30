@@ -13,14 +13,14 @@
 - `specs/dist-clients.md`: #164 で「一部実装済み・承認待ち」に同期済み。準備の PR #134（`43f13e6`）に加え、#163・#164・#166・#168・#173・#179 がマージ済み。実ファイルで以下を確認した:
   - `mcp/LICENSE`、`mcp/pyproject.toml` の `license-files`・`authors`・`classifiers`・`[project.urls]`・sdist の対象、`mcp/README.md`（PyPI 公開前のため #164 で `git+` 導入コマンドに統一）、`scripts/check-mcp-dist.py`、`ci.yml` の sdist / wheel のビルドと隔離環境での起動確認（R1〜R4）、2026-12-15 の公開前点検記録（#166；`publish-mcp.yml` の `zizmor` 再確認は #182 でマージ済み）
   - `.github/workflows/publish-mcp.yml`（`workflow_dispatch` のみ、`vX.Y.Z` 以外は拒否。spec の R5 の承認と PyPI / GitHub Environment `pypi` の設定は未）
-  - `extension/icons/icon-{16,48,96,128}.png`、`manifest.mjs` の `icons`・`homepage_url`・Firefox の `data_collection_permissions: { required: ["none"] }`（`strict_min_version` は `128.0`）（R7）
+  - `extension/icons/icon-{16,48,96,128}.png`、`manifest.mjs` の `icons`・`homepage_url`・Firefox の `data_collection_permissions: { required: ["none"] }`（`strict_min_version` は 2026-12-30 に `140.0`、Android は `gecko_android` で `142.0`。ESR 128 以前は対象外）（R7）
   - `extension/store/` の `listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`（R9）。`extension/store/screenshots/`（R10）は #168 でマージ済み、Chrome 提出用 zip（0.4.0）のビルドと検証は #173 で記録済み
 - `specs/prod-restore-runbook.md`（#167・#184）: 基準 5-2 の本番復元手順書を追加済み（#167）。一時インスタンス（偽データ）での復元リハーサル（`restore.sh --check` → `--yes`、API 確認まで）は実施・記録済み（#184、7 章）。本番データでの `restore.sh --yes` とブラウザ確認は未実施。
 - 基準 5-3 の初回導入・報告経路の読み取り点検（#174）: 壊れたリンク・矛盾した手順・テンプレート欠落がないことを確認・記録済み（公開文面・運用判断に関わる論点は未修正のまま）。
 - `specs/release-smoke.md`（#176・#186）: 次リリース（v0.5.0 予定）に向けた一時インスタンスでの新規インストールと v0.4.0 からのアップグレード（`0010`〜`0016`、`restore.sh --check`、#176）、および `main` の MINOR 最終事前点検（CI・code scanning・Dependabot・`version.py check`・`[Unreleased]`、#186）を記録済み。手動ブラウザ確認・モデル取得・LLM は未実施、#139（ゴミ箱）の `Breaking` 扱い・旧カテゴリアラート整理は保守者判断待ち。また backend 実行イメージから `pip` を除去済み（#175、image-scan alert 272 解消）。
 - `specs/security-baseline.md`（#187・#216）: 2026-12-16 の code scanning 読み取り専用点検と gateway `.grype.yaml` ignore 再確認（期限 2026-12-22 前に上流 Caddy `v2.11.9` 後継未公開）を記録済み。その後 2026-12-16 の grype DB 更新で検出された gateway の新規 Go high 4 件（`GO-2026-7051` / `GO-2026-7052` / `GO-2026-7037` / `GO-2026-7038`、上流 `caddy:2.11.9-alpine` 内包）を `.grype.yaml` に期限付き ignore として追記済み（#198、再確認期限 2026-12-22・扱いは保守者判断待ち）。さらに 2026-12-17 に第三者イメージ（`cloudflared`・`pgvector`・`tailscale`）および `gateway`（`caddy:2.11.9-alpine`）の上流タグ確認を読み取り専用で記録済み（#216。イメージタグ・`.grype.yaml` は未変更、上流 `caddy` 後継未公開を再確認）。CodeQL・自前イメージの open high/critical は 0 件でリリース条件を充足。残る他者イメージ（pinned 系）および旧タグ付きカテゴリアラート（111 件）の整理は保守者判断待ち。
 - リリース前の文書・テスト点検: `CHANGELOG.md` `[Unreleased]` 棚卸し（#181）、ドキュメント現状同期（#188・#191・#195・#200・#203・#207・#211・#218・#219・#227・#231・#236・#242・#243・#247・#251・#255・#260）、関連文献・保存した検索の境界テスト（#180）、webhook 受け手例の実署名検証テストと堅牢性修正（#183）、EPUB・Web スナップショットの境界テストと symlink チェック修正（#185）、ワークスペース RSS/Atom フィードとゴミ箱・重複統合の境界テスト（#189）、本（ISBN）・学位論文/章・手書き/通常注釈の境界テストと最小修正（非 ASCII 数字 ISBN の 422 拒否・注釈 `page_number` 上限の 422 化、#192）、ブラウザ拡張（extract・flow・manifest・zip 再現性・ロケール整合）の境界テスト（#193）、MCP 境界テストと `read_pages` 不正 bbox スキップの最小修正（#194）、MCP `Config` 秘密マスク修正（`token`・`cf_client_secret` を `repr=False` 化、#199）、インポート／エクスポート境界テストと NUL 文字除去の最小修正（#196）、認証・PAT・CSRF・ワークスペース権限の境界テスト（#197）、検索境界テストとクエリ内 NUL 文字の空白扱い最小修正（#201）、メタデータ取得クライアント・識別子・SSRF の境界テスト（#202）、運用スクリプト（`backup.sh`・`restore.sh`・`deploy.sh`・`with-env.sh`・`version.py`）の境界テストと最小修正（同秒バックアップ世代削除の防止・`version.py set` の事前ファイル検査、#204）、フロントエンド（API・ヘルパー・AI・各画面）の境界テストと CI への `npm test` 追加（#205）、ノート・タグ・コレクションの境界テストと最小修正（NUL 文字 500 の 422 化・空白コレクション名の拒否・タグ大小文字双子の解消・`tag` フィルタ空白正規化、#206）、ワークスペース・メンバー・招待の境界テストと最小修正（空白ワークスペース名・NUL 文字名の 422 拒否、#208）、一覧クエリ（`q` フィルタの空白扱い）およびメタデータ・本・保存した検索・自動エクスポート入力の残り NUL 500 修正（#209）、AI（チャット・矩形選択解説・翻訳・status）の境界テストと最小修正（チャット・矩形解説の質問内 NUL 500 の 422 化、#210）、参考文献・CSL の境界テスト（#212）、チャンク化・埋め込みの境界テストと最小修正（制御文字のみの行の除去、#213）、注釈・トークン名・表示名・webhook 説明の NUL 500 修正（schemas 全数点検、#214）、ゴミ箱・重複統合の境界テスト（#215）、メタデータ lookup クエリの NUL 422 修正（#217）、送信 webhook 配送の境界テスト（#220）、アップロード・ストレージ・画像の境界テストと最小修正（`identifier` フォーム欄 NUL の 422 拒否・`place_file` のライブラリ内シンボリックリンク再利用防止、#221）、Watch Folder・フォルダ取り込みの境界テストと最小修正（PDF 取り込み失敗ロールバック後の `MissingGreenlet` 修正、#222）、Dependabot patch/minor 自動マージ（#223 `codeql-action`・#224 frontend・#225 mcp `ruff`・#226 backend `fastapi`/`citeproc-py`）、自動エクスポート・定期ジョブの境界テスト（#228）、ワークスペース RSS/Atom フィード・保存した検索の境界テスト（#229）、本（ISBN）・章・学位論文の境界テスト（#230）、関連文献の `item_type` 返却修正と境界テスト（#232）、ヘルスチェック・更新通知の境界テストと `GET /api/v1/system/update-status` 500 の最小修正（#233）、撤回警告・OA PDF 取得の境界テストと Crossref 通知内 NUL 除去の最小修正（#234）、関連文献の `retraction_status`/`retraction_dismissed` 返却修正と境界テスト（#235）、ワークスペース招待の境界テスト（#237）、サーバーフォルダからのインポートジョブ境界テストと実行中にワークスペース削除されたジョブの skip 最小修正（#238）、チャット保存済み会話の境界テストと削除済み会話への追送 404 の最小修正（#239）、論文 API の境界テスト（#240）、注釈の境界テストと深いネスト `position`（32 階層超）の 422 拒否・編集/削除競合 500 の最小修正（#241）、エクスポート・自動エクスポートの追加境界テストと書き込み中行ロックによる孤児ファイル防止の最小修正（#244）、ワークスペース RSS/Atom フィードの追加境界テスト（#245）、コレクションの境界テストと移動/削除/親指定作成のワークスペース単位直列化・循環検出停止の最小修正（#246）、Web ページスナップショットの追加境界テスト（#248）、EPUB 添付の追加境界テスト（#249）、PAT・`/api/v1/tokens` の境界テスト（#250）、書誌ファイルインポート（`/api/v1/imports`）の追加境界テスト（#252）、検索（`/api/v1/search`・`/search/status`）の追加境界テスト（#253）、重複検出・統合の追加境界テスト（#254）、ユーザー・認証・管理の境界テスト（#256）、タグの境界テストと最小修正（大文字点付き I の PostgreSQL 側 `lower()` 統一と同時タグ編集の論文行ロック直列化、#257）、送信 webhook の追加境界テストと最小修正（作成上限チェックのワークスペース行ロック直列化と不正 IDNA ホストの 422 拒否、#258）、認証の空白のみ表示名 422 拒否・パスワード変更中の削除済みユーザー 401 修正（#256 の xfail 解消、#259）、メタデータ取得クライアント・識別子・SSRF の追加境界テストと最小修正（不正リダイレクト `Location` の `BlockedDestination` 化・過深ネスト JSON の `UpstreamError` 化・不正 CrossRef ペイロードの 500 回避、#261）、運用スクリプト（`backup.sh`・`restore.sh`・`deploy.sh`・`with-env.sh`・`version.py`・`check-access.sh`・`migrate-redis-to-valkey.sh`）の追加境界テスト（#262）がマージ済み。なお #189 の点検で判明した、重複統合時に削除される duplicate 論文の EPUB / Web スナップショット添付がディスク上に孤児として残る挙動については、#190 で `specs/duplicate-merge.md` に扱い案（選択肢 A〜D とデータ損失リスク）を記録済みで、決定は保守者判断待ち。また #206 で確認された最上位コレクション（`parent_id IS NULL`）の同名許可の扱いも保守者判断待ち。
-- Firefox `web-ext lint`（#163、`specs/dist-clients.md` R8）: `data_collection_permissions` 宣言後にエラー 0・通知 0・警告 2（`strict_min_version` 128 によるもの）を記録済み。R11 の事前確認手順書（自動化／手動の切り分け・手順・記録テンプレート）は `specs/dist-clients.md` に整理済み（#179）。Firefox 実機での動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未実施）。
+- Firefox `web-ext lint`（#163、`specs/dist-clients.md` R8）: `data_collection_permissions` 宣言後にエラー 0・通知 0・警告 2（`strict_min_version` 128 によるもの）を記録済み。2026-12-30 に `strict_min_version` を `140.0`（Android `142.0`）へ上げて警告 0 を確認し、R8 は完了。R11 の事前確認手順書（自動化／手動の切り分け・手順・記録テンプレート）は `specs/dist-clients.md` に整理済み（#179）。Firefox 実機での動作・ホスト権限のダイアログ・出版社のサイトでの PDF の取得と保存・Cloudflare Access の内側は未確認（R11 未実施）。
 - `README.md`・`mcp/README.md` の MCP 導入はどちらも `git+` 形式（#164 で統一済み。PyPI 公開後に R6 で `uvx biblioflow-mcp` へ切替）。
 
 ---
@@ -91,8 +91,8 @@
 ## 基準 6: Installable clients
 
 ### 6-0. `specs/dist-clients.md` の承認と状態の整理（前提）
-- **現状**: #164 で `specs/dist-clients.md` を「一部実装済み・承認待ち」に、#155 で `LOOP.md` の `dist-clients` を `waiting` に同期済み。準備の実装（#134）はマージ済みだが、「承認時に決めること」1〜5 は未決定（#134 で `publish-mcp.yml` は `workflow_dispatch` のみ＝案 B 相当、`strict_min_version` は `128.0`＝案 A 相当で配置されている）。
-- **かおる必須**: 承認時に決めること 1〜5（PyPI のトリガー、プライバシーポリシーの公開 URL、Firefox の最小版、アイコンのデザイン、審査用のデモ環境）を決める。特に 2（プライバシーポリシーの URL）は CWS・AMO の両方の提出に要る。
+- **現状**: #164 で `specs/dist-clients.md` を「一部実装済み・承認待ち」に、#155 で `LOOP.md` の `dist-clients` を `waiting` に同期済み。準備の実装（#134）はマージ済みだが、「承認時に決めること」1〜5 は未決定（#134 で `publish-mcp.yml` は `workflow_dispatch` のみ＝案 B 相当、`strict_min_version` は `128.0`＝案 A 相当で配置されている）。2026-12-30 に保守者が推奨案で確定: トリガーはタグ push 自動＋ Environment `pypi` の承認ゲート（Environment の作成と Pending Publisher の登録は保守者の残作業）、プライバシーポリシーは `https://biblioflow.pathvector.dev/privacy`（公開済み）、`strict_min_version` は `140.0`（Android `142.0`）、デモ環境なし、CWS のデータ使用の申告は案 A。
+- **かおる必須**: ~~承認時に決めること 1〜5~~（2026-12-30 に確定、`specs/dist-clients.md`）。残る判断は PyPI に最初に出す版と、公開済みプライバシーページへの追記の反映（理由と推奨案は `specs/dist-clients.md` の「まだ保守者の判断が要るもの」）。
 - **うみ・エージェントで準備可**: 決定を受けて、`specs/dist-clients.md` と `LOOP.md` のチェック・状態を確定させる PR。
 - **次の一手**: かおるが 5 項目を決める。
 
@@ -117,20 +117,20 @@
 ### 6-2. Chrome Web Store（BiblioFlow Clipper）
 - **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。R10 のスクリーンショット（`1280×800` PNG 3 枚）と小プロモタイル（`440×280` PNG）は #168 でマージ済み。ストアのアカウント・提出はしていない。
   - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`、#173）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功；その後 #193 で extract・flow・manifest の境界テストを追加済み）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
-- **未充足**: プライバシーポリシーの公開 URL、デベロッパー登録、提出と審査の通過。
+- **未充足**: デベロッパー登録、提出と審査の通過（プライバシーポリシーは 2026-12-30 に公開済み。`privacy.md` への追記の反映は提出前に要る）。
 - **かおる必須**:
   - Chrome Web Store のデベロッパー登録（初回の登録料・本人確認・EU DSA の Trader 区分の選択）。
-  - プライバシーポリシーの公開先の決定と公開（biblioflow-web に置く場合、そのマージは本番公開なので毎回承認）。
+  - ~~プライバシーポリシーの公開先の決定と公開~~（2026-12-30 に `https://biblioflow.pathvector.dev/privacy` で公開済み）。`privacy.md` を変えたら公開ページへ反映する（biblioflow-web のマージは本番公開なので毎回承認）。
   - zip のアップロード、掲載文面・権限の理由・プライバシーの入力、提出、差し戻しへの対応。
   - 掲載文面の最終確認（`extension/store/` の文案は下書き。公開してよい文面かはかおるが決める）。
 - **うみ・エージェントで準備可**:
   - （#168 でマージ済み）R10 のスクリーンショットと小プロモタイル: `BF_INSTANCE` を分けた一時インスタンス（偽データ・オープンアクセス論文）で撮影し、`extension/store/screenshots/` に配置済み。
   - （検証・記録済み #173）提出用 zip の作成（`node extension/build.mjs`）と `node scripts/check-extension.mjs`・`node --test 'extension/test/*.test.js'`・zip 中身の確認（版 `0.4.0`）。提出前の最新版での再ビルドは公開時に実施。
-- **次の一手**: かおるによる 6-0 の決定（特にプライバシーポリシーの公開 URL）・デベロッパー登録・掲載文面の最終確認。
+- **次の一手**: 6-0 の決定は 2026-12-30 に確定（プライバシーポリシーは `https://biblioflow.pathvector.dev/privacy` で公開済み、データ使用の申告は案 A＝`extension/store/cws-privacy-form.md`、デモ環境なし＝`extension/store/reviewer-notes.md`）。残りはかおるのデベロッパー登録・掲載文面の最終確認・提出。
 
 ### 6-3. Firefox Add-ons（AMO）
-- **現状**: `data_collection_permissions` の宣言は入った。宣言後の `web-ext lint`（2026-12-15、web-ext 10.10.0、#163）はエラー 0・警告 2。警告はどちらも `strict_min_version` 128 がこのキーに対応する版（Firefox 140、Android 142）より古いというもの（詳細は `specs/dist-clients.md` の R8）。R11 の事前確認手順書は #179 で `specs/dist-clients.md` に追加済み。Firefox 実機での動作（R11）は未実施・未記録。
-- **未充足**: R8（エラー 0・警告 0）、R11（Firefox でのホスト権限のダイアログ、OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）、AMO のアカウントと提出・審査の通過。
+- **現状**: `data_collection_permissions` の宣言は入った。宣言後の `web-ext lint`（2026-12-15、web-ext 10.10.0、#163）はエラー 0・警告 2。警告はどちらも `strict_min_version` 128 がこのキーに対応する版（Firefox 140、Android 142）より古いというもの（詳細は `specs/dist-clients.md` の R8）。R11 の事前確認手順書は #179 で `specs/dist-clients.md` に追加済み。Firefox 実機での動作（R11）は未実施・未記録。2026-12-30 に `strict_min_version` を `140.0`（Android は `gecko_android` で `142.0`）へ上げ、`web-ext lint` 警告 0 を確認した（R8 完了）。
+- **未充足**: R11（Firefox でのホスト権限のダイアログ、OA 論文の PDF つき保存、未購読ページの wishlist 保存、接続テスト）、AMO のアカウントと提出・審査の通過。
 - **かおる必須**:
   - AMO のデベロッパーアカウントの作成。
   - zip のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、提出、差し戻しへの対応。
@@ -138,7 +138,7 @@
 - **うみ・エージェントで準備可**:
   - （実施・記録済み #163）R8: Firefox 用のビルドに `web-ext lint` をかけて結果を `specs/dist-clients.md` に記録済み（`extension/` に依存は足していない）。
   - （整理済み #179）R11 の事前確認手順書（自動化できる部分と手動確認が必須な部分の切り分け・手順・記録テンプレート）は `specs/dist-clients.md` の「Firefox R11 事前確認の手順」に整理済み。残る任意準備は一時インスタンス＋自動ブラウザでの疎通確認など。
-- **次の一手**: かおるが `strict_min_version`（`specs/dist-clients.md` の「承認時に決めること」3）を決める。140.0 以上（Android も含めるなら 142.0）にすれば R8 の警告 0 を確認できる。128 のままなら警告 2 を許容して R8 の基準を直す。
+- **次の一手**: ~~`strict_min_version` の判断~~（2026-12-30 に `140.0`／Android `142.0` で決定、R8 完了）。残りは Firefox 140 以降での R11 の実機確認と AMO への提出（保守者の操作）。
 
 ---
 

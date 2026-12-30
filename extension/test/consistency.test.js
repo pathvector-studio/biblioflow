@@ -109,6 +109,17 @@ test("store docs describe the same permissions, name, homepage and data declarat
   }
 });
 
+test("reviewer notes and README state the manifest's minimum Firefox versions", () => {
+  const bss = buildManifest("firefox", "1.0.0").browser_specific_settings;
+  const desktop = bss.gecko.strict_min_version.split(".")[0];
+  const android = bss.gecko_android.strict_min_version.split(".")[0];
+  const reviewer = read("store/reviewer-notes.md");
+  assert.match(reviewer, new RegExp(`Firefox ${desktop} \\(\`strict_min_version\``), "reviewer-notes.md desktop minimum");
+  assert.match(reviewer, new RegExp(`Firefox for Android ${android} \\(\`gecko_android\\.strict_min_version\``), "reviewer-notes.md Android minimum");
+  const readme = readFileSync(join(repo, "README.md"), "utf8");
+  assert.match(readme, new RegExp(`\\(Firefox ${desktop} or later[^)]*Firefox for Android ${android} or later`), "README.md Firefox minimums");
+});
+
 test("spec R6 lists the same API permissions as the manifest", () => {
   const spec = readFileSync(join(repo, "specs", "browser-extension.md"), "utf8");
   const r6 = /^- \[[ x]\] R6: .*$/m.exec(spec);

@@ -25,7 +25,8 @@
   - `uv build --directory mcp` で `biblioflow_mcp-0.5.0.tar.gz` と `biblioflow_mcp-0.5.0-py3-none-any.whl` を生成
   - `python3 scripts/check-mcp-dist.py mcp/dist` で sdist / wheel の構成・`METADATA`・`LICENSE`・`entry_points.txt` を検証
   - `uv run --offline --no-project --with mcp/dist/biblioflow_mcp-0.5.0-py3-none-any.whl biblioflow-mcp` でローカル wheel からエントリポイントを起動し、環境変数未設定時に `BIBLIOFLOW_URL and BIBLIOFLOW_TOKEN must be set` を `stderr` に出して終了コード `2` で即終了することを確認
-- **OIDC Trusted Publishing ワークフロー案 (`.github/workflows/publish-mcp.yml`)**:
+- **OIDC Trusted Publishing ワークフロー (`.github/workflows/publish-mcp.yml`、トリガーは 2026-12-30 に確定)**:
+  - **最終形**: 安定タグ `vX.Y.Z` の push で自動起動 → `build` → GitHub Environment `pypi` の Required reviewers が承認したときだけ `publish`。`workflow_dispatch` は初回公開・再実行用の予備で、同じ承認ゲートを通る。`release: published` は使わない。
   - `push`（安定タグ `v*.*.*` かつ `!*-*`）と `workflow_dispatch`（手動タグ指定）の双方に対応し、`-rc.N` 等のプレリリースタグは正規表現でも拒否
   - 全 5 Action を 40 桁コミット SHA 固定、`permissions: {}`（`build`: `contents: read`、`publish`: `id-token: write` のみ）、`ref: refs/tags/...` によるタグ明示チェックアウト、`persist-credentials: false`、`enable-cache: false`、PEP 740 `attestations: true`、GitHub Environment `pypi` 経由
 
@@ -33,12 +34,11 @@
 
 ## 2. 保守者が実施する残作業チェックリスト
 
-### Step A: 事前判断（保守者判断待ち）と PR マージ
-- [ ] **ワークフローのトリガー方式を決定する（保守者判断待ち）**（`specs/dist-clients.md`「承認時に決めること」1）:
-  - タグ push 自動起動（`v*.*.*`、`!*-*`）＋ GitHub Environment `pypi` の Required reviewers 承認ゲートで進めるか、手動 `workflow_dispatch` のみに戻すかを確認する。
+### Step A: 事前判断と PR マージ
+- [x] **ワークフローのトリガー方式**（`specs/dist-clients.md`「承認時に決めること」1、2026-12-30 確定）: タグ push 自動起動（`v*.*.*`、`!*-*`）＋ GitHub Environment `pypi` の Required reviewers 承認ゲート。`workflow_dispatch` は予備として残す。
 - [ ] **公開する最初の版と README 切替タイミングを決める（保守者判断待ち）**:
-  - 既存タグ `v0.5.0`（`2b423e2`）は #325 より前に切られているため、#325 のメタデータ改善（`Environment :: Console` / `Documentation` URL）と `hatchling>=1.27` は含まれず、`mcp/README.md` には `Pre-PyPI note`（「not published to PyPI yet」）が残っている。これをそのまま PyPI に出すとプロジェクトページに「未公開」注記が表示される。
-  - **推奨**: `mcp/README.md` を `uvx biblioflow-mcp` 向けへ更新（または最小修正）してから次の安定タグ（例: `v0.5.1` や `v0.6.0`）を切って公開するか、あるいは `v0.5.0` を初回公開して直後に次パッチで README を切り替えるか判断する。
+  - なぜ判断が要るか: 既存タグ `v0.5.0`（`2b423e2`）は #325 より前に切られているため、#325 のメタデータ改善（`Environment :: Console` / `Documentation` URL）と `hatchling>=1.27` は含まれず、`mcp/README.md` には `Pre-PyPI note`（「not published to PyPI yet」）が残っている。これをそのまま PyPI に出すとプロジェクトページに「未公開」注記が表示され、PyPI では同じ版を出し直せない。タグ push が公開の起点になったので、次にどのタグを切るかがそのまま初回公開の内容になる。
+  - **推奨**: `v0.5.0` は公開しない（`workflow_dispatch` で過去タグを指定しない）。次の安定タグ（例: `v0.5.1`）の前に `mcp/README.md` の注記を `uvx biblioflow-mcp` 向けに直し（R6 の前倒し）、そのタグの push で初回公開する。
 - [ ] **ドラフト PR の CI（特に `mcp`, `version`, `zizmor`, `private-info`）がすべて緑であることを確認してマージする**。
 
 ### Step B: PyPI アカウントと Pending Publisher の登録
@@ -54,18 +54,22 @@
     - **Workflow name**: `publish-mcp.yml`
     - **Environment name**: `pypi`
 
-### Step C: GitHub Repository Environment の設定
+### Step C: GitHub Repository Environment の設定（保守者の残作業）
+
+> **順番が大事**: Environment `pypi` の作成（Step C）と Pending Publisher の登録（Step B）は、**次の安定タグを push する前に**済ませる。存在しない Environment をワークフローが参照すると GitHub が保護ルールなしで自動作成し、承認ゲートなしで `publish` が走る（Pending Publisher が未登録なら OIDC の交換で失敗して何も公開されないが、ゲートが効いていない状態になる）。
+
 - [ ] **GitHub Environment `pypi` を作成する**:
   - リポジトリの **Settings → Environments → New environment** で名前を `pypi`（PyPI 側登録と完全一致）にして作成する。
 - [ ] **保護ルール（Deployment protection rules）を設定する**:
   - **Required reviewers** を有効にし、保守者アカウントを登録する（タグ push 時でも保守者が承認するまで `publish` ジョブは実行されない）。
-  - **Deployment branches and tags（保守者判断待ち・要注意）**:
-    - タグ push のみで公開する場合は Selected branches and tags でタグパターン `v*.*.*` のみ許可するのが最も堅牢。
-    - **注意**: `main` ブランチから `workflow_dispatch` を実行すると、GitHub Actions は `github.ref = refs/heads/main` に対して Environment 保護ルールを評価するため、タグパターン `v*.*.*` のみ許可にしていると `publish` ジョブが環境保護ルールでブロックされる。`workflow_dispatch` を `main` から使う場合は `main` ブランチも許可（Required reviewers 併用）するか、対象タグ自身を "Use workflow from" に選んで起動する必要がある。
+  - 保守者が 1 人だけのうちは **Prevent self-reviews を有効にしない**（自分が push したタグの公開を自分で承認できなくなる）。
+  - **Deployment branches and tags（推奨: タグ `v*.*.*` のみ）**:
+    - Selected branches and tags でタグパターン `v*.*.*` だけを許可する（タグ push の最終形に合わせる。ブランチからは公開できなくなる）。
+    - **注意**: `main` ブランチから `workflow_dispatch` を実行すると、GitHub Actions は `github.ref = refs/heads/main` に対して Environment 保護ルールを評価するため、タグパターン `v*.*.*` のみ許可にしていると `publish` ジョブが環境保護ルールでブロックされる。予備の `workflow_dispatch` を使うときは、"Use workflow from" で対象タグ自身を選び、入力 `tag` にも同じタグを入れて起動する（`main` ブランチは許可しない）。
 
 ### Step D: 初回公開と動作確認
 - [ ] **ワークフローの実行と承認**:
-  - 安定タグ `vX.Y.Z` を push する、または GitHub Actions の **Publish biblioflow-mcp to PyPI → Run workflow** から対象タグ（例: `v0.5.0`）を指定して実行する。
+  - 安定タグ `vX.Y.Z` を push する（通常の経路。タグの push とリリースの作成は `RELEASING.md` どおり保守者が行う）。予備として GitHub Actions の **Publish biblioflow-mcp to PyPI → Run workflow** から対象タグを指定して実行することもできる。
   - `build` ジョブの成功とアーティファクト（sdist / wheel）を確認し、`pypi` Environment の承認待ちで **Approve and deploy** を押す。
 - [ ] **PyPI ページの確認**:
   - <https://pypi.org/project/biblioflow-mcp/> でメタデータ（説明、ライセンス `MIT`、classifiers、Project links、README の Markdown 表示、PEP 740 attestation バッジ）が崩れていないことを確認する。
