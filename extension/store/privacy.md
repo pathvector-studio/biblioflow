@@ -34,10 +34,13 @@ This data stays strictly in your local browser profile and is never synced to ex
 
 Network requests occur **only when you explicitly interact with the extension**:
 
-1. **When you click "Test connection" or save settings**: The extension sends a request to `<your-biblioflow-url>/api/v1/workspaces` using your configured token to verify connectivity.
-2. **When you click the toolbar button and press "Save"**:
-   - The extension reads bibliographic metadata from the active tab and, if a PDF URL is present, fetches the PDF inside the active tab's browser session.
-   - The extension sends the extracted metadata (and PDF, if retrieved) exclusively to your configured BiblioFlow server (`/api/v1/papers/upload` or `/api/v1/papers/metadata-only`).
+1. **When you click "Test connection" in Settings**: The extension requests host permission for your entered origin (if not already granted) and sends `GET <your-biblioflow-url>/api/v1/workspaces` using your configured token to verify connectivity. Clicking "Save settings" only requests host permission and saves your settings in the extension's local storage area without making a network request.
+2. **When you click the toolbar button**:
+   - The extension reads bibliographic metadata from the active tab.
+   - If a BiblioFlow server and token are configured, the extension sends `GET <your-biblioflow-url>/api/v1/workspaces` to populate the workspace selector in the popup.
+3. **When you press "Save" in the popup**:
+   - If a PDF URL is present, the extension fetches the PDF inside the active tab's browser session (or, when the active tab is a built-in PDF viewer where script injection is unavailable, directly from the background script if that origin was granted).
+   - The extension sends the extracted metadata (and PDF, if retrieved) exclusively to your configured BiblioFlow server (`POST /api/v1/papers/upload` or `POST /api/v1/papers/metadata-only`).
    - Your Personal Access Token and optional Cloudflare Access service token are sent only to your configured BiblioFlow server origin and are never exposed to web pages.
 
 ## Permission Justifications (Chrome Web Store / AMO)
