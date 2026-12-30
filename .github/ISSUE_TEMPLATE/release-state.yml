@@ -1,0 +1,125 @@
+name: Release state (shadow graph)
+description: Per-release state ledger for the release-to-announcement graph (specs/release-graph.md). Maintainer / shadow operation only.
+title: "release(vX.Y.Z): state ledger"
+labels: [release-state]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Per-release state Issue for the BiblioFlow release-to-announcement graph ([`specs/release-graph.md`](https://github.com/pathvector-studio/biblioflow/blob/main/specs/release-graph.md)).
+        **Do not paste secrets, local hostnames, LAN IPs, or personal paths.**
+        Phase 1 shadow operation: tracks state and simulated notices only; does not change existing AUTONOMY level 3 rules or trigger releases, deploys, publishes, or posts.
+
+  - type: dropdown
+    id: state
+    attributes:
+      label: state
+      description: Current lifecycle state of this release.
+      options:
+        - idle
+        - running
+        - waiting_human
+        - stopped
+        - completed
+        - rolled_back
+    validations:
+      required: true
+
+  - type: dropdown
+    id: node
+    attributes:
+      label: node
+      description: Current graph node (R0-R14). For parallel post-release nodes (R7-R10), pick the blocking or primary node and list per-branch status in evidence.
+      options:
+        - R0 (trigger)
+        - R1 (version/risk)
+        - R2 (release PR)
+        - R3 (verification gate)
+        - R4 (approval class)
+        - R5 (merge+tag)
+        - R6 (GitHub Release)
+        - R7 (prod deploy+smoke)
+        - R8 (site update)
+        - R9 (PyPI)
+        - R10 (store submit)
+        - R11 (announcement draft)
+        - R12 (approval)
+        - R13 (publish)
+        - R14 (feedback routing)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: risk
+    attributes:
+      label: risk
+      description: Approval class assigned at R1 and enforced at R4.
+      options:
+        - Green
+        - Yellow
+        - Red
+    validations:
+      required: true
+
+  - type: input
+    id: attempts
+    attributes:
+      label: attempts
+      description: Retry counter for the active node (e.g. R3=1/2, R9=0/1).
+      placeholder: "R0=0/0"
+    validations:
+      required: true
+
+  - type: input
+    id: heartbeat
+    attributes:
+      label: heartbeat
+      description: Last observation timestamp (ISO-8601 UTC) and checker source, plus deduplicated stop keys if any.
+      placeholder: "2026-12-30T00:00:00Z (shadow-check) | last_notified_keys=[]"
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: evidence
+      description: Verifiable references only (PR #, commit SHA, workflow run URL, Release URL, specs/release-smoke.md section, parallel R7-R10 status). No secrets or local paths.
+      placeholder: |
+        - version: vX.Y.Z
+        - release_pr: #000
+        - tag_sha: <sha>
+        - ci_runs: <links>
+        - parallel_status: R7=pending, R8=pending, R9=pending, R10=pending
+    validations:
+      required: true
+
+  - type: input
+    id: cost
+    attributes:
+      label: cost
+      description: "LLM budget usage for this release (hard cap: 3 calls + 1 regeneration)."
+      placeholder: "calls=0/3, regen=0/1"
+    validations:
+      required: true
+
+  - type: input
+    id: next_edge
+    attributes:
+      label: next_edge
+      description: Next planned transition and its entry guard.
+      placeholder: "R0 -> R1 (classify version and risk)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: human_decision
+    attributes:
+      label: human_decision
+      description: Pending maintainer decision or recorded decision with UTC timestamp (personal X is draft-only; official X and Discussions use one-tap approval).
+      placeholder: |
+        decision-needed: no
+        pending: none
+        history:
+          - none
+    validations:
+      required: true

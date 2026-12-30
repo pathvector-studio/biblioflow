@@ -6,6 +6,14 @@ body:
     attributes:
       value: |
         Check the [roadmap](https://github.com/pathvector-studio/biblioflow/blob/main/specs/roadmap.md) first; it lists what Zotero does that BiblioFlow does not yet. For open questions, [Discussions](https://github.com/pathvector-studio/biblioflow/discussions) is a better place.
+
+        > 日本語での要望も歓迎します。項目は英語のままで構いません。先に [ロードマップ](https://github.com/pathvector-studio/biblioflow/blob/main/specs/roadmap.md) に載っていないか確認してください。
+  - type: input
+    id: version
+    attributes:
+      label: Version you use
+      description: "`cat VERSION` in the install directory, if you run BiblioFlow."
+      placeholder: 0.5.1
   - type: textarea
     id: problem
     attributes:
