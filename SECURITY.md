@@ -6,8 +6,8 @@ Security fixes go into the latest minor release only. While BiblioFlow is 0.x, f
 
 | Version | Supported |
 |---|---|
-| Latest minor (currently 0.3.x) | Yes |
-| Older | No |
+| Latest minor release | Yes |
+| Older releases | No |
 
 The browser extension and `biblioflow-mcp` follow the same version as the server.
 
