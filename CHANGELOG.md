@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Automated upgrade-path verification (`scripts/verify-upgrade-paths.sh`) covering `v0.4.0 -> v0.5.1` (migrations `0009 -> 0016`) and `v0.5.0 -> v0.5.1` (`0016 -> 0016`) with seeded workspaces, papers, trash, and webhooks plus verified rollback procedures and notes (`specs/release-smoke.md`).
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
 
 ## [0.5.1] - 2026-12-30
