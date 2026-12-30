@@ -2,6 +2,84 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-30: アップグレード経路の自動検証（`v0.4.0 -> v0.5.1`・`v0.5.0 -> v0.5.1`、シードデータ・マイグレーション・ロールバック）
+
+- 対象: `v0.4.0`（`3d6db90`）→ `v0.5.1`（`dd3b614`）および `v0.5.0`（`2b423e2`）→ `v0.5.1`（`dd3b614`）の 2 経路を、再現可能な自動化スクリプト [`scripts/verify-upgrade-paths.sh`](../scripts/verify-upgrade-paths.sh) として整備し、一時インスタンスで実行・検証した。開発・本番の稼働中コンテナ（`biblioflow-*`・`biblioflow-prod-*`）には触れていない。
+- 再現手順:
+  - 全経路: `./scripts/verify-upgrade-paths.sh`（個別実行: `--path 0.4.0` または `--path 0.5.0`）。
+  - 分離条件: `BF_INSTANCE` / `COMPOSE_PROJECT_NAME` に `biblioflow-upgcheck-040`（`127.0.0.1:18540`）・`biblioflow-upgcheck-050`（`127.0.0.1:18550`）、`EMBEDDING_PROVIDER=none`（モデル未取得）、`WEBHOOK_ALLOWED_PRIVATE_HOSTS=192.168.1.10`（外部 DNS/通信なしで決定論的に webhook を登録するため）。終了時に `docker compose down -v --remove-orphans`・残留 `${instance}-plugins` ネットワーク削除・一時イメージ削除・一時ディレクトリ削除を自動実行する。
+
+### (1) `v0.4.0 -> v0.5.1`（マイグレーション `0009 -> 0016` を伴うマイナー跨ぎ）
+
+| 項目 | 結果 |
+|---|---|
+| `v0.4.0` インストール | ✅ `install.sh`（`BIBLIOFLOW_REF=v0.4.0`）で 8 サービス healthy、`alembic current` = `0009 (head)` |
+| 事前シード | ✅ 管理者ユーザー・セッション Cookie・PAT、ワークスペース 2 件（個人＋共有）、PDF 2 件（個人・共有に各 1 件、インデックス完了）・BibTeX 1 件、タグ・ノート・キーワード検索を記録し、`scripts/backup.sh` で事前バックアップ取得 |
+| `v0.5.1` へアップグレード | ✅ 導入済み `scripts/deploy.sh v0.5.1` で `dd3b614` へ更新（事前デプロイスナップショット取得・8 サービス healthy）。Alembic マイグレーション 7 本（`0010_paper_trash`〜`0016_webhooks`）が自動適用され `0016 (head)` に到達 |
+| 移行後検証 | ✅ 移行前 Cookie・PAT とも 200。ワークスペース・論文・PDF の `served_sha256`・タグ・ノート・キーワード検索が移行前スナップショットと完全一致（`diff -u` 差分なし）。移行後 DB でゴミ箱（ソフトデリート→一覧確認→復元）および送信 webhook（共有ワークスペースへの登録・一覧取得）が正常動作。事前バックアップが `scripts/restore.sh --check` 通過（`users=1 workspaces=2 papers=3 annotations=0`） |
+| ロールバック（`v0.5.1 -> v0.4.0`） | ✅ `v0.5.1` 側で `alembic downgrade 0009` を実行してから `git checkout --detach v0.4.0` → `docker compose build` → `docker compose up -d --no-start` → `scripts/restore.sh --yes <pre-deploy-backup>` → `docker compose up -d --wait` を実施し、`0009 (head)` と移行前と完全一致する状態へ復元成功（詳細・注意点は下のロールバック注記を参照） |
+
+### (2) `v0.5.0 -> v0.5.1`（マイグレーションなしのパッチ更新、`0016 -> 0016`）
+
+| 項目 | 結果 |
+|---|---|
+| `v0.5.0` インストール | ✅ `install.sh`（`BIBLIOFLOW_REF=v0.5.0`）で 8 サービス healthy、`alembic current` = `0016 (head)` |
+| 事前シード | ✅ 管理者ユーザー・Cookie・PAT、ワークスペース 2 件（個人＋共有）、PDF 2 件（個人・共有に各 1 件、インデックス完了）・BibTeX 1 件・タグ・ノートに加え、**ゴミ箱論文 1 件**（metadata-only 作成後に `DELETE /api/v1/papers/{id}`、`/papers/trash` で確認）と **送信 webhook 2 件**（個人・共有ワークスペース各 1 件、`bfwh_` シークレット発行確認）をシードし、`scripts/backup.sh` で事前バックアップ取得 |
+| `v0.5.1` へアップグレード | ✅ 導入済み `scripts/deploy.sh v0.5.1` で `dd3b614` へ更新（DB リビジョン `0016` 変化なし、8 サービス healthy） |
+| 移行後検証 | ✅ 移行前 Cookie・PAT とも 200。`alembic current` = `0016 (head)`。ワークスペース・論文・PDF の `served_sha256`・タグ・ノート・キーワード検索・**ゴミ箱 1 件**・**送信 webhook 2 件**が移行前と完全一致（`diff -u` 差分なし）。既存のゴミ箱論文の復元→再ゴミ箱移動も正常動作。事前バックアップが `scripts/restore.sh --check` 通過（`users=1 workspaces=2 papers=4 annotations=0`） |
+| ロールバック（`v0.5.1 -> v0.5.0`） | ✅ マイグレーション未発生のため `scripts/deploy.sh v0.5.0` のみでインプレースロールバック完了（`0016 (head)`、全シードデータ一致） |
+
+### (3) ロールバック注記（実検証で確認した挙動と手順）
+
+- **パッチ更新（`v0.5.0 <-> v0.5.1`、DB マイグレーションなし）**:
+  - `scripts/deploy.sh v0.5.0` だけでロールバック可能（データ復元不要、既存の論文・ワークスペース・ゴミ箱・webhook はそのまま維持）。
+- **マイナー跨ぎ（`v0.4.0 <-> v0.5.1`、新規テーブルを追加するマイグレーション `0010`〜`0016` あり）**:
+  - **実検証で見つかった落とし穴**: `v0.5.1` の DB に対してそのまま `v0.4.0` のバックアップで `scripts/restore.sh --yes <pre-deploy-backup>` を実行すると、`pg_restore --clean` は `v0.4.0` ダンプに含まれるオブジェクトしか `DROP` しないため、`v0.5.0` で追加された外部キー参照元テーブル（`saved_searches`・`webhooks` 等）が残り、`ERROR: cannot drop constraint pk_workspaces on table public.workspaces because other objects depend on it`（`fk_saved_searches_workspace_id_workspaces`, `fk_webhooks_workspace_id_workspaces`）で失敗する。
+  - **検証済みの正しいロールバック手順**（`v0.5.1` の API コンテナが動く場合）:
+    1. `v0.5.1` のコード・コンテナのまま `docker compose exec -T biblioflow-api alembic downgrade 0009` を実行し、`0010`〜`0016` で追加されたテーブル（`webhooks`, `webhook_deliveries`, `paper_relations`, `saved_searches` 等）を安全に削除する。
+    2. その後 `RELEASING.md` 通りに `git checkout --detach v0.4.0` → `docker compose build` → `docker compose up -d --no-start` → `scripts/restore.sh --yes <pre-deploy-backup>` → `docker compose up -d --wait` を実行する。
+    3. `v0.4.0` の `docker-compose.yml` には `biblioflow-plugins` ネットワーク定義がないため、不要であれば `docker network rm <BF_INSTANCE>-plugins` で掃除する。
+  - **フォールバック（`v0.5.1` の API コンテナが起動不能で `alembic downgrade` できない場合）**: 念のため現在状態を別先へ退避したうえで `biblioflow-api`・`biblioflow-worker` を停止し、DB の `public` スキーマを再作成（`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`）してから `pg_restore --no-owner --exit-on-error` と `rsync -a --delete --exclude '.incoming/' <pre-deploy-backup>/library/ ./data/library/` を実行して `v0.4.0` を起動する。
+- **片付け確認**: 実行後に `biblioflow-upgcheck-*` のコンテナ・ボリューム・ネットワーク・一時イメージが残存 0 であることを確認。
+
+## 2026-12-30: 実 TLS（自己署名証明書）自動検証とブラウザ拡張干渉のヘッドレス耐性確認
+
+- 対象: v0.5.0 の既知の制限（実 TLS 配下での `Secure` Cookie・HSTS・HTTPS セッション維持・HTTP→HTTPS リダイレクト、およびブラウザ拡張による DOM/通信干渉耐性）のうち、自動化・ヘッドレス検証で埋められる範囲を再現可能なスクリプトと自動テストとして整備し実行した。本番・開発の稼働中コンテナや判断待ち項目には触れていない。
+- 再現手順:
+  - 実 TLS 検証: `./scripts/verify-real-tls.sh`（`deploy/compose.tls-check.yml` を使い、`BF_INSTANCE=biblioflow-tls-check`・一時ディレクトリ・自己署名証明書・専用 gateway タグ `biblioflow-tls-check-gateway:tls-check` で完全分離。`tls-check.biblioflow.test` を `curl --resolve` で `127.0.0.1` に向け、RFC 6265bis の `localhost` 例外を避けて `Secure` Cookie の非送信を実測する。終了時 `trap` で `down -v --remove-orphans --rmi local` と一時ディレクトリ削除を実施）。
+  - 拡張干渉耐性テスト: `node --test 'extension/test/*.test.js'`（新設 `extension/test/interference.test.js` 4 件を含む全 115 件、`node extension/build.mjs`、`node scripts/check-extension.mjs`）。
+
+### (1) 実 TLS 自動検証の結果（`scripts/verify-real-tls.sh`、2026-12-30 実行）
+
+| 項目 | 結果 |
+|---|---|
+| 一時スタック起動（`db`・`redis`・`api`・`frontend`・`gateway`・`tls` の 6 サービス） | ✅ 全 healthy（`127.0.0.1:18443` HTTPS、`127.0.0.1:18080` HTTP→HTTPS リダイレクト、`127.0.0.1:18380` 直接 HTTP `:8080`）。`EMBEDDING_PROVIDER=none` でモデル取得なし |
+| HTTP → HTTPS リダイレクト（`:18080`） | ✅ `308` で `https://tls-check.biblioflow.test:18443/api/v1/healthz` へ遷移し、追従で `200` |
+| 実 TLS 上の HSTS・セキュリティヘッダ・フロントエンド表示 | ✅ 自己署名 CA 証明書で検証通過（`-k` なし）。`Strict-Transport-Security: max-age=31536000; includeSubDomains`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY` を確認。`/login` が `200` |
+| 直接 HTTP ゲートウェイ（`:8080`、LAN 経路）の偽装耐性 | ✅ `X-Forwarded-Proto: https` を付けても HSTS なし、ログイン応答の `bf_session` に `Secure` なし（`HttpOnly`・`SameSite=lax` のみ） |
+| HTTPS ログインの `Secure` Cookie・HSTS | ✅ `POST /api/v1/auth/login` が `200`、HSTS あり、`Set-Cookie: bf_session=...` に `Secure`・`HttpOnly`・`SameSite=lax` を確認 |
+| HTTPS セッション維持（読み取り + CSRF 検証付き書き込み） | ✅ Cookie ジャーで `/api/v1/auth/me`（`auth_method=session`）・`/api/v1/papers/light`・`POST /api/v1/papers/metadata-only`（`Origin: https://...` で `201`）・再取得で作成済み論文 1 件を確認 |
+| `Secure` Cookie の平文 HTTP 非送信 | ✅ Cookie ジャーの `secure` 列が `TRUE`、同一ジャーで平文 `http://tls-check.biblioflow.test:18380/api/v1/auth/me` が `401`（Cookie 非送信） |
+| HTTPS ログアウトの `Secure` 付き削除とセッション失効 | ✅ `POST /api/v1/auth/logout` が `204`、`Max-Age=0` かつ `Secure`・`HttpOnly`・`SameSite=lax` 付きで削除、直後の HTTPS `/api/v1/auth/me` が `401` |
+| 片付け | ✅ `biblioflow-tls-check` のコンテナ・ボリューム・ネットワーク・イメージ残存 0（`docker ps -a` / `volume ls` / `network ls` / `images` で確認） |
+
+### (2) ブラウザ拡張干渉のヘッドレス耐性確認（`extension/test/interference.test.js`）
+
+- ✅ **ポップアップ描画・保存の DOM 改変耐性**: Dark Reader（`data-darkreader-*`・`<style>` 注入）・Grammarly／コンテンツブロッカー（`data-gr-*`・`data-adblock-*`・兄弟 `<div>` 注入）・未知の `data-i18n` 要素が混入した `popup.html` 上で `popup.js` が正常にローカライズ・メタデータ表示・保存・リンク描画まで完了することを確認。
+- ✅ **コンテンツブロッカーによる通信遮断からの復帰**: 保存時の `network` エラーでローカライズ済みエラーを表示し、`#save` ボタンが再び押せる状態に戻ることを確認。
+- ✅ **ページ側抽出・PDF 取得の耐性**: 拡張が注入したノイズ `<meta>` / `<script>` が混在するページでも `collectPage()` + `extract()` が正しく書誌を抽出し、`fetchPdfInPage()` がブロッカーによる `TypeError`・`403`・HTML インタースティシャル返却を例外なしに `{ ok: false, reason }` へ落として wishlist フォールバックできることを確認。
+- **ヘッドレスでは確かめられない範囲（実ブラウザが必須）**: 実運用中の第三者拡張ランタイム（uBlock Origin のフィルタリスト、パスワードマネージャの自動入力オーバーレイ、Dark Reader の動的 CSS 適用）、実プロファイルでのブラウザ再起動をまたぐ長期 Cookie 挙動、Firefox ETP / Safari ITP の Cookie 分離、および Firefox・Safari での実画面描画。
+
+### (3) 残る手動確認の手順（実 Firefox / Safari プロファイル向け・5 ステップ）
+
+実 TLS の `Secure`/HSTS・セッション維持・HTTP→HTTPS リダイレクトと拡張の DOM/通信干渉耐性は上記で自動化したため、手動確認として残るのは **Firefox（140 以降）・Safari の実プロファイル確認**（および `specs/dist-clients.md` の Firefox 拡張 R11）である。実施時は以下の 5 ステップで行う（記録に実ホスト名・メールアドレス・PAT は書かない）:
+
+1. **実プロファイルで HTTPS サイトを開く**: プライベートウィンドウではない Firefox（140 以降）および Safari の実プロファイル（必要に応じて普段使いの拡張を有効にした状態）で、HTTPS 配下の検証用 BiblioFlow（例: Cloudflare Tunnel / Tailscale / ローカル TLS 環境）の `/login` を開く。
+2. **ログインと Cookie・再起動後の維持を確認する**: `/login` からログインし、開発者ツール（Storage / Application → Cookies）で `bf_session` に `HttpOnly`・`SameSite=Lax`・`Secure` が付いていることを確認する。`/library` を再読み込みし、ブラウザを一度完全に終了・再起動してから `/library` を開き直してログインが維持されることを確認する。
+3. **主要画面の表示とコンソール・通信を確認する**: `/library`・Trash タブ・Duplicates タブ・論文詳細（PDF ビューアおよび Related タブ）・Settings → Webhooks を順に開き、崩れ・コンソールエラー・想定外の 4xx/5xx がないことを確認する。
+4. **ログアウトと再読み込みを確認する**: UI からログアウトし、Cookie が消えることと `/library` の再読み込みで `/login` へ戻ること（キャッシュされた認証済み画面が残らないこと）を確認する。
+5. **Firefox 拡張（R11）を確認する（Firefox 140 以降）**: `specs/dist-clients.md` の「Firefox R11 事前確認の手順」に従い、`about:debugging#/runtime/this-firefox` から `extension/dist/firefox/manifest.json` を読み込み、ホスト権限ダイアログ（拒否 → 許可）・接続テスト（正／誤 PAT）・OA 論文の PDF つき保存・未購読ページの wishlist 保存を確認して同書のテンプレートへ記録する。
+
 ## 2026-12-26: スタック全体のイメージサイズ・RAM 実測と送信 webhook のローカル HTTPS 通し確認
 
 - 対象: 未検証項目 2 件（(1) README に書ける RAM・ディスク目安値の実測、(2) 送信 webhook のローカル HTTPS 受け手への通し送信と証明書検証の切り分け）。本番コンテナ（`biblioflow-prod-*`）・本番データ・タグ・リリース・デプロイには触れていない。本番コードの変更なし（文書のみ）。
