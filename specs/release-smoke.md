@@ -2,6 +2,82 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-26: 一時インスタンスでの復元まわりの実物確認（`981683d`、製品の変更なし）
+
+- 対象: `981683d`（`docs/release-smoke-browser-alt-2026-12-22` の先頭。2026-12-23 の節まで）。`scripts/backup.sh` と `scripts/restore.sh` は `main` と同じ。
+- 目的: 0.5 の公開文書の下書き（#305・#309）で値が決まっていない `RESTORE_SESSION_NOTE`（復元後にログインし直しが要るか）・`RESTORE_BACKUP_DIR_NOTE`（`restore.sh --yes` が直前に取るバックアップの置き場所）・`OLDEST_SNAPSHOT_NOTE`（いちばん古いスナップショットを戻すときの挙動）を、コードと一時インスタンスでの実行で確かめる。**挙動を直すか・文書にどう書くかは保守者の判断（U267-1・U292-1）で、ここでは事実だけを記録する。**
+- 分離条件: `BF_INSTANCE`・`COMPOSE_PROJECT_NAME` = `biblioflow-rv1226`、ポート `127.0.0.1:3326`（開始前に他のコンテナが使っていないことを確認）、意味検索・LLM はオフ。エージェントの権限設定で `/tmp` への書き込みと `.env` の作成が拒否されたため、作業用のチェックアウト（worktree）をそのままインスタンスのディレクトリにし、設定は gitignore 対象の `.upgrade-test/` に置いた env ファイル（値は `.env.example` の `change-me-*` のまま。127.0.0.1 だけで待ち受け、終了後に破棄）を `docker compose --env-file` と、api・worker の `env_file` を差し替える override で渡した。以降の `docker compose` と `scripts/backup.sh` は `COMPOSE_FILE`・`COMPOSE_ENV_FILES` を export して一時インスタンスだけに向けた（`docker compose ps` で `biblioflow-rv1226-*` だけが対象であることを確認）。
+- **`scripts/restore.sh` 自体は実行していない**: `.claude/settings.json` の `ask`（保守者の承認が要る）に入っていて、今回のエージェントの実行では承認を得られなかった。代わりに `restore.sh` の各行（`--check` は 39〜119 行、`--yes` は 124〜139 行）と同じコマンドを 1 つずつ一時インスタンスに対して実行した（「相当」と書くのはこのため）。`scripts/backup.sh` は本物を実行した（`restore.sh --yes` が最初に呼ぶのもこのスクリプト）。
+- 開始前と終了後に `docker ps` で、本番（`biblioflow-prod-*`）・開発（`biblioflow-*`）を含む既存の全コンテナ（27）が同じ状態（healthy、稼働時間は継続）であることを確認した。
+
+### 結果
+
+| 確認 | 結果 |
+|---|---|
+| 起動 | ✅ 8 サービスが healthy、`readyz` は `db`・`redis` とも ok |
+| 準備 | ユーザー 1（CLI で作成）、ログインを 4 回（別々の Cookie）、PAT 2 本、PDF 1 件 → `backup.sh`（`BACKUP_DIR=.upgrade-test/bk`、`BACKUP_KEEP=2`）でスナップショット S1。`MANIFEST` は `users=1 workspaces=1 papers=1 annotations=0 pdf_files=1 epub_files=0 snapshot_files=0` |
+| `restore.sh --check` 相当（S1） | ✅ 一時 DB `biblioflow_restore_check` に `pg_restore --no-owner --exit-on-error` で復元でき、件数（`users=1 workspaces=1 papers=1 annotations=0`）が `MANIFEST` と一致、DB が参照する PDF 1 件がスナップショットの `library/` にあり、EPUB・Web スナップショットは 0 件で `MANIFEST` と一致。最後に一時 DB を削除（`pg_database` に残っていないことを確認） |
+| S1 の後の変更 | 新しいログイン（B）、ログアウト（D）、ユーザーの追加（2 人目）とそのログイン（C）、PAT 1 本の失効と 1 本の追加、PDF 1 件の追加、パスワードの変更（Cookie E で実行。E は失効し、新しい Cookie E2 が発行される） |
+| `restore.sh --yes` 相当（S1、`BACKUP_DIR` 未設定） | ✅ `backup.sh` → api・worker の停止 → `pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error` → api・worker の起動。readyz ok。**`data/library` への `rsync --delete` だけは実行していない**（エージェントの権限で承認待ちになった。DB だけの復元で、ログインと PAT の確認には影響しない） |
+
+#### 復元後のログイン（`RESTORE_SESSION_NOTE`）
+
+| 対象 | 復元前（S1 の後の変更の後） | 復元後（S1） |
+|---|---|---|
+| Cookie A: S1 より前のログイン（パスワード変更で失効していた） | 401 | **200** |
+| Cookie B: S1 より後のログイン（パスワード変更で失効していた） | 401 | **200** |
+| Cookie E2: パスワード変更で発行された Cookie | 200 | **200** |
+| Cookie D: S1 より後にログアウトした Cookie | 401 | 401 |
+| Cookie E: パスワード変更に使った Cookie（その場で失効） | 401 | 401 |
+| Cookie C: S1 より後に作ったユーザー | 200 | 401 |
+| PAT: S1 より前に作成 | 200 | 200 |
+| PAT: S1 より前に作成し、S1 より後に失効 | 401 | **200** |
+| PAT: S1 より後に作成 | 200 | 401 |
+| パスワードでのログイン: S1 の時点のパスワード | 401 | **200** |
+| パスワードでのログイン: S1 より後に変えたパスワード | 200 | 401 |
+| パスワードでのログイン: S1 より後に作ったユーザー | 200 | 401 |
+
+- **スナップショットにあるユーザーは、復元後もログインし直さずに使えた**（Cookie は JWT で、署名鍵は `.env` にあり復元で変わらない。`deps.py` の `_principal_from_cookie` が見るのはユーザーの行・`is_active`・`sessions_valid_after` と Valkey の失効リスト）。スナップショットより後にログインした Cookie も有効のまま。
+- **ログアウトした Cookie はログアウトしたまま**: 失効リスト（jti）は Valkey にあり、`backup.sh`・`restore.sh` の対象外（`backup.sh` の冒頭のコメントのとおり）なので、復元しても戻らない。
+- **スナップショットより後に作ったユーザーはログインできなくなる**（行がないので Cookie もパスワードも 401）。
+- **スナップショットより後のパスワード変更・PAT の失効は取り消される**: パスワード変更は `users.sessions_valid_after` と `password_hash`、PAT の失効は `api_keys.revoked_at` という DB の値なので、古いスナップショットに戻すと、前のパスワードでログインでき、パスワード変更で失効した Cookie と失効した PAT がまた使える。スナップショットより後に作った PAT は使えなくなる。
+
+#### 直前バックアップの置き場所（`RESTORE_BACKUP_DIR_NOTE`）
+
+- コード: `restore.sh --yes` は最初に `scripts/backup.sh` を引数なしで呼び、`backup.sh` は `cd "$(dirname "$0")/.."`（チェックアウトの直下）の後に `BACKUP_DIR="${BACKUP_DIR:-./backups}"` を使う。`backup.sh`・`restore.sh`・`deploy.sh` のどれも `.env` から `BACKUP_DIR`・`BACKUP_KEEP` を読まない（`.env.example` でも「このファイルには書かない変数」の欄にある）。復元するスナップショットのディレクトリは、置き場所の決定に使われない。
+- 実行: `BACKUP_DIR` を設定せずに `restore.sh --yes` 相当を行うと、直前バックアップは**チェックアウト直下の `./backups/<UTC の時刻>`** にできた（復元元 S1 は `.upgrade-test/bk/` にあったが、そちらには作られなかった）。中身は復元前の状態（`users=2 workspaces=2 papers=2`）。パスは `backup.sh` の ` ✓ snapshot ./backups/<時刻>` の行に出て、`restore.sh` はその直後に ` ✓ current state saved before restoring (see above)` を出す。
+- つまり、`BACKUP_DIR=/mnt/nas/...` のように別の場所でバックアップを運用していても、`restore.sh --yes` を実行するときに同じ `BACKUP_DIR` を付けなければ、直前バックアップは `./backups`（データと同じディスク）に置かれる。`specs/prod-restore-runbook.md` の 2 章（ステップ 3）は「同じ `BACKUP_DIR` を付ける」と書いている。
+
+#### いちばん古いスナップショットを戻すとき（`OLDEST_SNAPSHOT_NOTE`）
+
+- 条件: `BACKUP_DIR=.upgrade-test/bk`、`BACKUP_KEEP=2`、`bk` に S1（古い方）と S2 の 2 つ。区別のため、S1 の復元の後に PDF をもう 1 件足してから S2 を取った（現在の論文は 2 件）。
+- `restore.sh --yes .upgrade-test/bk/S1` 相当を同じ `BACKUP_DIR`・`BACKUP_KEEP` で実行した:
+  1. 冒頭の確認（`db.dump`・`library/`・`MANIFEST` があるか）は通過。
+  2. `backup.sh` が直前バックアップ S3 を作り、保持数の処理で ` ✓ removed old snapshot .upgrade-test/bk/S1` を出して**復元しようとしている S1 そのものを削除**した（終了コード 0。`bk` には S2・S3 だけが残った）。
+  3. api・worker を止めた後の `pg_restore … < S1/db.dump` は、入力のファイルがないので開始前に失敗（シェルが `no such file or directory`、終了コード 1）。`restore.sh` は `set -e` なのでここで終わり、`trap` が api・worker を起動し直す（今回はその `docker compose start` を手で実行した）。`restore.sh` は ` ✗` で始まる説明の行を出さない（`die` を通らないため。最後に出るのはシェルのエラーの行）。
+- 結果: **現在のデータは変わっていない**（論文 2 件のまま、ログインと PAT の状態も直前と同じ）。直前バックアップ S3 は今の状態を持っている。**S1 はディスクから消え、取り戻せない。**
+- 消えるのは、`restore.sh --yes` を実行するときの `BACKUP_DIR` が復元元のスナップショットと同じディレクトリで、そこに `BACKUP_KEEP` 個以上のスナップショットがあり（既定は 14）、復元元が古い方から数えて「その数 + 1 − `BACKUP_KEEP`」番目以内のとき（ちょうど `BACKUP_KEEP` 個なら、いちばん古いもの）。上の `RESTORE_BACKUP_DIR_NOTE` の実行（`BACKUP_DIR` 未設定で直前バックアップが `./backups` に入った）では、`.upgrade-test/bk` の S1 は消えなかった。
+- 回避の方法（例: 復元元を別のディレクトリにコピーしてから戻す、別の `BACKUP_DIR` を付ける、`BACKUP_KEEP` を一時的に増やす）や、スクリプトを直すかどうかは**決めていない**（U267-1、保守者の判断）。
+
+### #309 の差し込み印に使える事実（案。採否と表現は保守者が決める）
+
+- `RESTORE_SESSION_NOTE`: "You normally stay logged in: sessions are not reset by a restore. Accounts created after the snapshot no longer exist, and browsers that logged out stay logged out. Password changes and revoked access tokens made after the snapshot are undone, so change the password again and revoke those tokens again if needed."
+- `RESTORE_BACKUP_DIR_NOTE`: "The backup that `restore.sh --yes` takes first goes to `BACKUP_DIR`, which is read from the environment, not from `.env`; without it the backup lands in `./backups` inside the BiblioFlow directory. If you keep your backups elsewhere, run it as `BACKUP_DIR=<your backup directory> scripts/restore.sh --yes <snapshot>`. The path is printed on the `✓ snapshot` line."
+- `OLDEST_SNAPSHOT_NOTE`（現状の挙動のまま注意文にする場合）: "If the snapshot you restore is the oldest one in the same `BACKUP_DIR` and that directory already holds `BACKUP_KEEP` snapshots (14 by default), that backup run deletes it before it can be restored. The restore then stops with `No such file or directory`, your current data is left unchanged and the API and worker start again, but the old snapshot is gone. Copy the snapshot to another directory first, or set `BACKUP_KEEP` higher for that run."
+
+### 確認していないこと
+
+- `scripts/restore.sh` そのものの実行（上のとおり、各行と同じコマンドで代替）。`--yes` の `data/library` への `rsync --delete` も実行していない（`--check` の PDF の照合は実行した）。
+- ブラウザでの確認（API と Cookie の値で確かめた。ブラウザの画面で再ログインを求められないかは見ていない）。
+- 本番データでの復元（v1.0 の基準 5-2、`specs/prod-restore-runbook.md`）。今回は一時インスタンスと偽データ。
+- EPUB・Web スナップショットの添付があるスナップショット、注釈・ワークスペースの共有があるデータ、意味検索オン（埋め直しの cron）での復元。
+
+### 片付け
+
+- ✅ `docker compose down -v --remove-orphans` でコンテナ 8・ボリューム 3（`pgdata`・`valkeydata`・`models`）・ネットワーク 3（`internal`・`edge`・`plugins`）を削除、一時インスタンスのイメージ 5 つ（`biblioflow-rv1226-*`）を削除。終了後、`rv1226` の名前を持つコンテナ・ボリューム・ネットワークは 0。
+- gateway のイメージ `biblioflow-gateway:local` は、これまでの節と同じくインスタンス名が付かないので付け替わった（全層キャッシュで中身は同じ。動いている本番・開発の gateway コンテナには影響なし）。共有のタグなので削除していない。
+- ⚠️ 作業用のチェックアウトに残った gitignore 対象のファイル（`.upgrade-test/` の env ファイル・確認用スクリプト・破棄したインスタンスの Cookie と PAT、`backups/`、`data/library/` の偽 PDF）は、エージェントの権限でファイルの削除が承認待ちになったため消していない。どれもコミットされず、インスタンスは破棄済みなので、Cookie と PAT はもう使えない。worktree を消すときに一緒に消える。最初に `/tmp` に置こうとした小さな補助スクリプト 2 つ（秘密を含まない）も同じ理由で残っている。
+
 ## 2026-12-23: 一時インスタンスでのアップグレードとヘッドレスブラウザでの代替確認（`main` = `abde1dc`）
 
 - 対象: `main` = `abde1dc`（#304 まで）。v0.4.0 → `abde1dc`。リリース PR はまだないので、**リリース PR のマージ後のコミットでもう一度行う**前提（🔁）。2026-12-22 夜に予定していた同じ確認は、エージェントの権限不足で実行できていなかった（今回はその再実行）。
