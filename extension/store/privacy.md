@@ -42,6 +42,7 @@ Network requests occur **only when you explicitly interact with the extension**:
    - If a PDF URL is present, the extension fetches the PDF inside the active tab's browser session (or, when the active tab is a built-in PDF viewer where script injection is unavailable, directly from the background script if that origin was granted).
    - The extension sends the extracted metadata (and PDF, if retrieved) exclusively to your configured BiblioFlow server (`POST /api/v1/papers/upload` or `POST /api/v1/papers/metadata-only`).
    - Your Personal Access Token and optional Cloudflare Access service token are sent only to your configured BiblioFlow server origin and are never exposed to web pages.
+   - Public deployments should use `https://` so all transmitted metadata, PDFs, and tokens are encrypted in transit (`http://` is permitted only for local/LAN/private-network self-hosted setups such as `http://localhost:3000`).
 
 ## Permission Justifications (Chrome Web Store / AMO)
 
