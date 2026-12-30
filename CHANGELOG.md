@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Phase 1 shadow operation specification for the release-to-announcement graph (`specs/release-graph.md`), per-release state GitHub Issue template (`.github/ISSUE_TEMPLATE/release-state.yml`), output contracts (daily 3-line summary, max-5-line deduplicated stop notices), and `v0.5.1` shadow simulation (`specs/release-graph-shadow-v0.5.1.md`) without changing existing auto-release behavior or permissions.
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
 
 ## [0.5.1] - 2026-12-30
