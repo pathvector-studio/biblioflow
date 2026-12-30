@@ -17,7 +17,7 @@ This document provides technical context and verification steps for store review
 
 - BiblioFlow is a **self-hosted** academic paper manager. Every user runs their own server at a different hostname or LAN address (e.g., `http://localhost:3000`, `https://papers.lab.example`, or a Tailscale / Cloudflare Tunnel URL), so the server origin cannot be hardcoded at build time.
 - The extension requests **no install-time `host_permissions`**.
-- When the user enters their BiblioFlow URL in `options.html` and saves, the extension calls `permissions.request({ origins: [origin + "/*"] })` for **that single origin only**.
+- When the user enters their BiblioFlow URL in `options.html` and clicks **Save settings** or **Test connection**, the extension calls `permissions.request({ origins: [origin + "/*"] })` for **that single origin only**.
 
 ## 3. Why `activeTab` + `scripting` Is Used (and Credential Isolation)
 
@@ -31,7 +31,7 @@ This document provides technical context and verification steps for store review
 
 - `browser_specific_settings.gecko.data_collection_permissions` is set to `{ "required": ["none"] }`.
 - Neither the developer nor any third party collects any data, analytics, or telemetry.
-- Data is transmitted exclusively to the user's own self-hosted BiblioFlow server when the user explicitly clicks **Save** or **Test connection**.
+- Data is transmitted exclusively to the user's own self-hosted BiblioFlow server when the user explicitly interacts with the extension (clicking the toolbar button when configured to list workspaces, clicking **Save** in the popup, or clicking **Test connection** in Settings).
 
 ## 5. How to Test Without Running a BiblioFlow Server
 
