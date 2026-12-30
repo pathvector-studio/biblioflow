@@ -243,3 +243,4 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] Install the published extension from both CWS and AMO in clean browser profiles and smoke-test saving a paper.
 - [ ] Add CWS and AMO install links to `README.md` and `biblioflow-web`.
 - [ ] Update `RELEASING.md` v1.0 criterion 6 status once CWS, AMO, and PyPI (`biblioflow-mcp`) are all published.
+- [ ] For later versions, set up automated submission on release tags (`specs/extension-store-automation.md`, `.github/workflows/publish-extension.yml`).
