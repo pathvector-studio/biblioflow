@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Changed
+- Rewrote `.env.example` comments to be English-first with concise Japanese maintainer notes while keeping every variable, default, and order unchanged.
+
 ## [0.5.1] - 2026-12-30
 
 ### Changed
