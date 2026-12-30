@@ -9,6 +9,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Added
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
 
+### Security
+- Logs and error responses are safe to paste into bug reports: database errors are logged without the stored values their messages quote (e.g. webhook secrets), `422` responses no longer echo passwords, tokens or secrets, and the gateway drops Cloudflare Access credentials from its access and error logs (checked in CI by `scripts/check-gateway-log-redaction.sh`). The bug report template now asks for version, install method and logs, with redaction guidance (English and Japanese).
+
 ## [0.5.1] - 2026-12-30
 
 ### Changed
