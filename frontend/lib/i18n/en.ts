@@ -65,6 +65,8 @@ export const en: Dict = {
     network: "Cannot reach the server. Check your network connection.",
     e401: "You need to log in.",
     e403: "You do not have permission to do this.",
+    originNotAllowed:
+      "This server does not accept changes from {origin}. Add that address to CORS_ALLOWED_ORIGINS in the server's .env and run docker compose up -d (see the README, Deployment modes).",
     e404: "Not found.",
     e409: "Already exists or conflicts with existing data.",
     inTrash: "This paper is in the trash. Restore it from the trash instead.",

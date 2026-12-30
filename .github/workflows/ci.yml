@@ -285,6 +285,10 @@ jobs:
       # BiblioFlow service joins the egress network, for the default and a second instance.
       - name: Metadata plugin egress override
         run: python3 scripts/check-plugin-egress.py
+      # The gateway's access and error logs drop credentials (Authorization, Cookie, Cloudflare Access headers),
+      # so users can paste them into bug reports.
+      - name: Gateway logs carry no credentials
+        run: scripts/check-gateway-log-redaction.sh
       - name: A second instance gets its own container and network names
         run: |
           out="$(BF_INSTANCE=biblioflow-prod COMPOSE_PROJECT_NAME=biblioflow-prod docker compose --profile cloudflare config --format json)"

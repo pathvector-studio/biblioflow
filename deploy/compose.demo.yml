@@ -1,0 +1,25 @@
+# Used only by scripts/record-janog-demo.sh:
+# - Isolates env_file and data volumes to temporary directories so the repo root needs no .env
+#   and live data/ is never touched.
+# - Gives the gateway its own image tag so the shared biblioflow-gateway:local tag is not replaced.
+services:
+  biblioflow-api:
+    env_file: !override
+      - ${DEMO_ENV_FILE:?run this through scripts/record-janog-demo.sh}
+    volumes: !override
+      - ${DEMO_DATA_DIR:?run this through scripts/record-janog-demo.sh}/library:/data/library
+      - ${DEMO_DATA_DIR}/watch:/data/watch
+      - ${DEMO_DATA_DIR}/exports:/data/exports
+      - ${DEMO_DATA_DIR}/import:/data/import
+
+  biblioflow-worker:
+    env_file: !override
+      - ${DEMO_ENV_FILE:?run this through scripts/record-janog-demo.sh}
+    volumes: !override
+      - ${DEMO_DATA_DIR:?run this through scripts/record-janog-demo.sh}/library:/data/library
+      - ${DEMO_DATA_DIR}/watch:/data/watch
+      - ${DEMO_DATA_DIR}/exports:/data/exports
+      - ${DEMO_DATA_DIR}/import:/data/import
+
+  biblioflow-gateway:
+    image: ${BF_INSTANCE:-bf-janog-demo}-gateway:demo

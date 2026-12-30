@@ -10,6 +10,7 @@ from app import __version__
 from app.api.v1.papers import ingest_error_handler
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.core import log_redaction
 from app.core.errors import register_exception_handlers
 from app.core.logging_filters import install_healthz_access_filter
 from app.core.queue import close_arq_pool
@@ -40,6 +41,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    log_redaction.install()
     settings = get_settings()
     app = FastAPI(
         title="BiblioFlow API",
