@@ -6,7 +6,7 @@ Thank you for helping. Bug reports, fixes, documentation and ideas are all welco
 - **Bugs and concrete feature requests**: [open an issue](https://github.com/pathvector-studio/biblioflow/issues/new/choose) with the form.
 - **Security problems**: never in public. Follow [SECURITY.md](SECURITY.md).
 
-Be respectful and welcoming, criticise ideas and not people, and do not harass anyone.
+Be respectful and welcoming, criticise ideas and not people, and do not harass anyone. Taking part in the project means following the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Before you write code
 

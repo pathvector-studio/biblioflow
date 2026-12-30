@@ -217,3 +217,22 @@ Zotero のプラグイン（同じプロセスで任意の JavaScript を実行�
 - 許可リストに CIDR を書くと、その範囲の IP リテラルにはどのポートにも送れる（例: `172.16.0.0/12` を書くと compose の内部ネットワークの Valkey・PostgreSQL のポートにも TLS の ClientHello が届く）。許可したホスト名は、その名前が指す許可範囲内のどのアドレスにも送れる。管理者にはなるべく狭いホスト名か小さい CIDR を書いてもらう。
 - 登録時の応答（「解決できない」と「許可されないアドレス」の違い・所要時間）から、内部の名前が存在するかどうかは分かる。アドレスはもう分からない。
 - 秘密は DB に平文（Q3 の決定どおり）。
+
+### 段階 1 のローカル HTTPS 受け手への通し送信確認（2026-12-26）
+
+本番コードを変更せず、使い捨てのローカル HTTPS サーバー（Python 標準ライブラリ `ThreadingHTTPServer` + `openssl` 生成の自己署名証明書および使い捨て CA 署名証明書）を立て、本番の `app.services.webhooks`（`check_destination`・`deliver`・`default_client_factory`・`AddressPolicy`）および `app.core.net`（`SafeTransport`・`SafeNetworkBackend`）から実 TLS 接続で送信した結果を記録する（Python 3.12.13 / httpx 0.29.0、外部通信なし、本番環境には未接触）。
+
+| ケース | 宛先・条件 | 登録検査（`check_destination`） | 配送結果（`deliver`） | 受け手到達 / TLS | 切り分け |
+|---|---|---|---|---|---|
+| A | `https://127.0.0.1:<port>/hook`、自己署名、`WEBHOOK_ALLOWED_PRIVATE_HOSTS=""` | `BlockedDestination`（`port <port> is not allowed`） | `outcome=blocked` / `retry=False` | 0 件 / ハンドシェイク 0 | 静的 URL 検査（非 443 ポート）で遮断 |
+| B | `https://127.0.0.1:<port>/hook`、自己署名、`WEBHOOK_ALLOWED_PRIVATE_HOSTS="127.0.0.1/32"` | `BlockedDestination`（`destination address 127.0.0.1 is not allowed`） | `outcome=blocked` / `retry=False` | 0 件 / ハンドシェイク 0 | ループバックは `_LIFTABLE` 外のため許可リストに書いても遮断（設計どおり） |
+| C | `https://<RFC1918>:<port>/hook`、自己署名、`WEBHOOK_ALLOWED_PRIVATE_HOSTS=""` | `BlockedDestination`（`port <port> is not allowed`） | `outcome=blocked` / `retry=False` | 0 件 / ハンドシェイク 0 | 既定では非 443 ポート・プライベート IP を遮断 |
+| C2 | `https://<RFC1918>/hook`（443）、`WEBHOOK_ALLOWED_PRIVATE_HOSTS=""` | `BlockedDestination`（`destination address ... is not allowed`） | `outcome=blocked` / `retry=False` | 0 件 / ハンドシェイク 0 | 既定では 443 でもプライベート IP を遮断 |
+| D | `https://<RFC1918>:<port>/hook`、自己署名、`WEBHOOK_ALLOWED_PRIVATE_HOSTS="<RFC1918>/32"`、本番 `SafeTransport` | `ok` | `outcome=network_error` / `status=None` / `retry=True` | HTTP 0 件 / サーバー側 `SSLEOFError` | SSRF 通過・TCP 接続後、クライアント側で `CERTIFICATE_VERIFY_FAILED: self-signed certificate` により拒否 |
+| D2 | `https://<RFC1918>:<port>/hook`、使い捨て CA 署名、`WEBHOOK_ALLOWED_PRIVATE_HOSTS="<RFC1918>/32"`、`SSL_CERT_FILE=<ca.pem>` 設定、本番 `SafeTransport` | `ok` | `outcome=network_error` / `status=None` / `retry=True` | HTTP 0 件 / サーバー側 `SSLEOFError` | `SafeTransport` が `httpx.create_ssl_context(verify=True, trust_env=False)` を使うため `SSL_CERT_FILE` を無視し、`unable to get local issuer certificate` で拒否 |
+| E | `https://<RFC1918>:<port>/hook`、使い捨て CA 署名、`WEBHOOK_ALLOWED_PRIVATE_HOSTS="<RFC1918>/32"`、`SafeNetworkBackend` の `ssl_context` に使い捨て CA を信頼登録 | `ok` | `outcome=success` / `status=204` / `retry=False` | HTTP 1 件（`TLSv1.3`） / 失敗 0 | 実 TLS 経由で到達。`User-Agent: BiblioFlow-Webhook/0.4.0`、6 キーの薄い JSON 本文、`docs/examples/webhook_receiver.py` の `verify()` が `True` |
+
+分かったこと・運用上の注意（本番コードは未変更）:
+- **自己署名証明書・プライベート CA の受け手にはそのままでは届かない**: `WEBHOOK_ALLOWED_PRIVATE_HOSTS` で LAN 内のプライベート IP と任意ポートを許可しても、`SafeTransport` は `verify=True, trust_env=False`（同梱 `certifi` の公開 CA のみ信頼、`SSL_CERT_FILE` 等は無視）で固定されているため、自己署名証明書やプライベート CA 署名の HTTPS 受け手は TLS 検証で失敗する。LAN 内受け手を使う場合は公開 CA 証明書（Let's Encrypt の DNS-01、Tailscale HTTPS 証明書等）を用意する必要がある。
+- **証明書エラーの再試行扱い**: `CERTIFICATE_VERIFY_FAILED` は `httpx.ConnectError` として `outcome="network_error"` に分類されるため、通常イベントでは一時障害と同じく最大 5 回再試行され、10 イベント連続失敗で自動停止する（`webhook.test` は 1 回のみ）。
+- **未確認**: インターネット上の実公開 CA（Let's Encrypt 等）を持つ外部 HTTPS 受け手への実送信は未実施。
