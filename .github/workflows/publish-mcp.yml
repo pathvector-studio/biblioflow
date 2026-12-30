@@ -1,17 +1,22 @@
-# Manual-only PyPI Trusted Publishing (OIDC) workflow for biblioflow-mcp (specs/dist-clients.md R5).
+# PyPI Trusted Publishing (OIDC) workflow for biblioflow-mcp (specs/dist-clients.md R5, specs/mcp-pypi-publishing.md).
 #
-# Never runs automatically. Publishing requires:
+# Draft tag-triggered + manual workflow. Publishing requires:
 # 1. Maintainer creates a Pending Publisher on PyPI for pathvector-studio/biblioflow
 #    (workflow: publish-mcp.yml, environment: pypi).
 # 2. Maintainer creates the GitHub Environment `pypi` with Required reviewers.
-# 3. Maintainer manually dispatches this workflow with a stable release tag vX.Y.Z (no -rc.N).
+# 3. Push a stable release tag `vX.Y.Z` (prereleases like `vX.Y.Z-rc.N` are ignored)
+#    or manually dispatch this workflow with a stable tag `vX.Y.Z`, then approve the `pypi` environment gate.
 name: Publish biblioflow-mcp to PyPI
 
 on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "!*-*"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Stable release tag to publish (e.g. v0.4.0; -rc.N prereleases are refused)"
+        description: "Stable release tag to publish (e.g. v0.5.0; -rc.N prereleases are refused)"
         type: string
         required: true
 
@@ -25,7 +30,7 @@ jobs:
     steps:
       - name: Validate release tag format
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
@@ -34,7 +39,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.tag || github.ref_name }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -42,7 +47,7 @@ jobs:
           enable-cache: false
       - name: Verify tag matches VERSION
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: python3 scripts/version.py check --tag "$TAG"
       - name: Build sdist and wheel
         working-directory: mcp

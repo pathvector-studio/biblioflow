@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Changed
+- Prepared `biblioflow-mcp` for PyPI publishing: added `Environment :: Console` classifier and `Documentation` project URL in `mcp/pyproject.toml`, ignored `mcp/dist/`, drafted tag-triggered OIDC Trusted Publishing in `.github/workflows/publish-mcp.yml`, and added a maintainer publishing checklist in `specs/mcp-pypi-publishing.md` (not yet published to PyPI).
+
 ## [0.5.0] - 2026-12-30
 
 ### Breaking

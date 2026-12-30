@@ -28,3 +28,6 @@ AGENTS.local.md
 
 # Browser extension build output
 extension/dist/
+
+# MCP package build output
+mcp/dist/
