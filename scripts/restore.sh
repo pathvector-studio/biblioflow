@@ -121,7 +121,7 @@ if [ "$mode" = "--check" ]; then
 fi
 
 # --yes: replace live data.
-scripts/backup.sh
+BACKUP_PROTECT_SNAPSHOT="$snap" scripts/backup.sh
 ok "current state saved before restoring (see above)"
 
 docker compose stop biblioflow-api biblioflow-worker >/dev/null
