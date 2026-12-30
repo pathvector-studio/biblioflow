@@ -38,6 +38,7 @@ EMAIL_ALLOWED = re.compile(
 # Third-party files whose own header lists the public e-mail addresses of their authors. The CC BY-SA 3.0 license of
 # the CSL styles requires keeping that attribution unchanged (see THIRD_PARTY_NOTICES.md).
 EMAIL_ALLOWED_FILES = ["backend/app/services/csl/styles/*.csl"]
+PUBLIC_EMAILS = {"kaoru.nagashima.biz@gmail.com"}  # Maintainer-approved public Code of Conduct contact (2026-12-30).
 PUBLIC_HOSTS = {"biblioflow.pathvector.dev"}
 MDNS_ALLOWED = {"dev-host.local"}
 HOME_PLACEHOLDERS = {"you", "me", "user", "username", "runner", "example", "<you>"}
@@ -89,7 +90,7 @@ def problems_in(text: str, path: str) -> list[str]:
             if m.group(1).lower() not in HOME_PLACEHOLDERS:
                 out.append(f"{where}: home directory path {m.group(0)} (use ~ or a placeholder)")
         for m in EMAIL.finditer(line):
-            if not email_ok and not EMAIL_ALLOWED.search(m.group(0)):
+            if not email_ok and m.group(0).lower() not in PUBLIC_EMAILS and not EMAIL_ALLOWED.search(m.group(0)):
                 out.append(f"{where}: e-mail address {m.group(0)} (use you@example.com)")
         for m in TAILNET.finditer(line):
             out.append(f"{where}: tailnet hostname {m.group(0)} (use <host>.<tailnet>.ts.net)")

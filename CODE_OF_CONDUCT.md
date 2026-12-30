@@ -6,7 +6,7 @@ In short: be respectful and welcoming, criticise ideas and not people, and do no
 
 ## Reporting
 
-If you experience or witness unacceptable behaviour, please report it privately to the maintainers: {{COC_CONTACT}}
+If you experience or witness unacceptable behaviour, please report it privately to the maintainers: kaoru.nagashima.biz@gmail.com
 
 Reports are read only by the maintainer and kept confidential.
 
