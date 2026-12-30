@@ -5,6 +5,7 @@ from arq.connections import RedisSettings
 from sqlalchemy import text
 
 from app.core.config import get_settings
+from app.core.logging_filters import install_quiet_cron_filter
 from app.db.session import dispose_engine, get_engine
 from app.services import webhooks
 from app.services.metadata_plugins.enrich import ENRICH_MAX_TRIES, ENRICH_TIMEOUT
@@ -35,6 +36,7 @@ async def ping(ctx: dict[str, Any]) -> str:
 
 
 async def on_startup(ctx: dict[str, Any]) -> None:
+    install_quiet_cron_filter()
     async with get_engine().connect() as conn:  # fail fast if DB is unreachable
         await conn.execute(text("SELECT 1"))
 

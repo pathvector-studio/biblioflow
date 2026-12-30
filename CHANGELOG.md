@@ -9,6 +9,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Added
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
 
+### Changed
+- Profiled idle and light-load resource usage on a throwaway 8-container stack and reduced idle CPU by 59% (7.40% -> 3.01% of one core), eliminated idle log churn (~2.47 MB/day -> 0 B during idle windows), and cut `biblioflow-model-init` idle RAM by 30% (21.0 -> 14.7 MiB) by suppressing healthy `/healthz` access logs and no-op watch/auto-export cron ticks (`app/core/logging_filters.py`), lazy-importing `httpx` in `app/embedder/fetch.py`, and switching `biblioflow-frontend` to a `wget` healthcheck with 30s steady-state / 5s `start_interval` healthchecks; documented the measured RAM, CPU, log, and backup numbers in `README.md`, `specs/release-smoke.md`, and `specs/v0.5-public-docs-pages.md`.
+
 ## [0.5.1] - 2026-12-30
 
 ### Changed

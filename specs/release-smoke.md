@@ -2,6 +2,36 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-30: 一時インスタンスでの待機時・軽負荷リソース計測と小改善
+
+- 対象: 既定 8 コンテナ構成（`EMBEDDING_PROVIDER=none`・`LLM_PROVIDER=none`・`WATCH_POLL_SECONDS=10`）の待機時（起動 15 秒後から約 70 秒間）および軽負荷時（ユーザー作成 → ログイン → 最小 PDF 3 件アップロード＆索引完了 → 一覧/検索 20 回＋`/login` → `pg_dump`・`rsync --link-dest` スナップショット 2 世代）におけるコンテナ別 RAM・CPU・ログ増加量・ボリューム／バックアップ容量を一時インスタンス（`BF_INSTANCE=biblioflow-perf`、`127.0.0.1:18390`、終了時 `down -v --remove-orphans --rmi local` で完全削除）で実測し、上位の無駄を小改善して再計測した。本番（`biblioflow-prod-*`）および開発インスタンスには一切触れていない。
+- 環境: macOS、Docker 29.8.2 / Docker Compose v5.5.0（arm64）。
+- 特定した上位の無駄と実施した小改善:
+  1. **待機時ログ肥大（約 2.47 MB/日・約 37,000 行/日）**: `biblioflow-worker` が 10 秒ごとの空 `scan_watch_folder`・60 秒ごとの空 `auto_export_sync` を毎回 2 行出力し、`biblioflow-api`・`biblioflow-embedder` が 10 秒ごとの `GET /api/v1/healthz` / `/healthz` 200 を出力していた → `app/core/logging_filters.py` に `HealthzAccessFilter`（正常 200 GET のみ抑止、異常ステータス・他経路は維持）と `QuietCronFilter`（空の定期ティックのみ抑止、処理件数あり・警告以上は維持）を追加。
+  2. **ヘルスチェックの頻繁なランタイム起動（待機 CPU 7.40% の主因）**: 5〜15 秒間隔で Python / Node.js を毎回起動していた（特に `frontend` は `node -e` で 1.01% CPU） → `docker-compose.yml` の `frontend` ヘルスチェックを BusyBox `wget` に変更し、全 7 サービスの定常間隔を `30s`（起動直後は `start_interval: 5s` で立ち上がり速度を維持）に調整。
+  3. **`model-init` の待機メモリ無駄**: `EMBEDDING_PROVIDER=none` でも起動時に `httpx` 一式を import して 21.0 MiB 常駐していた → `backend/app/embedder/fetch.py` で `httpx` を `local` 時のみ遅延 import 化（21.0 MiB → 14.7 MiB、-30%）。
+
+### コンテナ別 待機時・軽負荷実測（改善前 → 改善後）
+
+| コンテナ | 待機 RAM（改善前） | 待機 RAM（改善後） | 軽負荷後 RAM | 待機 CPU（改善前・70s） | 待機 CPU（改善後・71s） | 待機ログ（改善前・70s） | 待機ログ（改善後・71s） |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `biblioflow-db` | 29.2 MiB | 29.3 MiB | 36.2 MiB | 0.76% (535 ms) | **0.17%** (121 ms) | 0 B | 0 B |
+| `biblioflow-redis` | 5.2 MiB | 4.5 MiB | 5.3 MiB | 0.51% (353 ms) | **0.22%** (156 ms) | 0 B | 0 B |
+| `biblioflow-api` | 84.8 MiB | 84.6 MiB | 91.6 MiB | 1.47% (1,026 ms) | **0.70%** (494 ms) | 462 B (7 行) | **0 B** |
+| `biblioflow-worker` | 72.9 MiB | 72.6 MiB | 73.3 MiB | 1.96% (1,371 ms) | **1.26%** (892 ms) | 1,123 B (16 行) | **0 B** |
+| `biblioflow-model-init` | 21.0 MiB | **14.7 MiB** | 15.3 MiB | 0.01% (6.5 ms) | 0.01% (6.6 ms) | 0 B | 0 B |
+| `biblioflow-embedder` | 36.9 MiB | 35.5 MiB | 36.4 MiB | 1.55% (1,087 ms) | **0.50%** (354 ms) | 413 B (7 行) | **0 B** |
+| `biblioflow-frontend` | 37.3 MiB | 36.1 MiB | 37.1 MiB | 1.01% (707 ms) | **0.12%** (86 ms) | 0 B | 0 B |
+| `biblioflow-gateway` | 14.9 MiB | 14.8 MiB | 16.3 MiB | 0.14% (96 ms) | **0.04%** (25 ms) | 0 B | 0 B |
+| **合計（8 サービス）** | **302.2 MiB** | **292.2 MiB** | **311.4 MiB** | **7.40%** (5,182 ms) | **3.01%** (2,136 ms, **-59%**) | **1,998 B** (~2.47 MB/日) | **0 B** (**-100%**) |
+
+### ディスク・ログ・バックアップ増加量（軽負荷後）
+
+- **ボリューム**: `pgdata` 72.6 MB（初期クラスタ＋3 論文）、`valkeydata` 32 KB（AOF）。
+- **ログ**: 待機窓のログ増加は 0 B（10 分ごとの `backfill_embeddings` や日次ジョブを含めても数 KB/日未満）。軽負荷時のアクセスログは `gateway` 約 810 B/req（25 リクエストで 20.2 KB）、`api` 約 74 B/req（24 リクエストで 1.76 KB）。全コンテナ `json-file` `max-size: 10m` × `max-file: 5`（上限 50 MB/コンテナ）。
+- **バックアップ（`pg_dump -Fc` + `rsync --link-dest`）**: 3 論文時の `db.dump` は 61 KB（ライブラリ実ファイル 1.9 KB）。1 世代目 72 KB、未変更の 2 世代目込み合計 132 KB（増分 60 KB = `db.dump` 分のみで、未変更ファイルはハードリンク共有）。
+- **片付け確認**: `biblioflow-perf` のコンテナ・ボリューム・ネットワーク残存 0、`biblioflow-prod-*` は稼働時間継続のまま無変更。
+
 ## 2026-12-30: 実 TLS（自己署名証明書）自動検証とブラウザ拡張干渉のヘッドレス耐性確認
 
 - 対象: v0.5.0 の既知の制限（実 TLS 配下での `Secure` Cookie・HSTS・HTTPS セッション維持・HTTP→HTTPS リダイレクト、およびブラウザ拡張による DOM/通信干渉耐性）のうち、自動化・ヘッドレス検証で埋められる範囲を再現可能なスクリプトと自動テストとして整備し実行した。本番・開発の稼働中コンテナや判断待ち項目には触れていない。
