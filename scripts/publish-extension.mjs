@@ -75,14 +75,14 @@ async function call(label, url, init) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function verify(tag) {
+export function verify(tag, distDir = join(repo, "extension", "dist")) {
   // Read VERSION as-is (build.mjs strips -rc.N; a prerelease must never reach the stores).
   const version = readFileSync(join(repo, "VERSION"), "utf8").trim();
   if (tag !== "-" && tag !== `v${version}`) throw new Error(`tag ${tag} does not match VERSION ${version}`);
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`VERSION must be a stable x.y.z to submit: ${version}`);
   const out = {};
   for (const browser of ["chrome", "firefox"]) {
-    const zip = join(repo, "extension", "dist", `biblioflow-clipper-${browser}-${version}.zip`);
+    const zip = join(distDir, `biblioflow-clipper-${browser}-${version}.zip`);
     const manifest = readZipManifest(readFileSync(zip));
     if (manifest.manifest_version !== 3) throw new Error(`${basename(zip)}: manifest_version is not 3`);
     if (manifest.version !== version) throw new Error(`${basename(zip)}: manifest version ${manifest.version} != ${version}`);

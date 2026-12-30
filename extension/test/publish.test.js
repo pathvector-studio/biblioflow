@@ -1,17 +1,48 @@
 // Tests for scripts/publish-extension.mjs and .github/workflows/publish-extension.yml.
-// Zero dependencies, no network, no secrets.
+// Zero dependencies, no network, no secrets, isolated temp dir (never races with extension/dist).
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { build } from "../build.mjs";
+import { buildManifest } from "../manifest.mjs";
 import { amoJwt, readZipManifest, requireEnv, verify } from "../../scripts/publish-extension.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const workflowText = readFileSync(join(repo, ".github/workflows/publish-extension.yml"), "utf8");
+const workflowLines = readFileSync(join(repo, ".github/workflows/publish-extension.yml"), "utf8").split("\n");
 const version = readFileSync(join(repo, "VERSION"), "utf8").trim();
+
+// Minimal store-only (method 0) zip containing a single manifest.json entry for readZipManifest/verify tests.
+function makeManifestZip(manifest) {
+  const name = Buffer.from("manifest.json", "utf8");
+  const data = Buffer.from(JSON.stringify(manifest), "utf8");
+  const lh = Buffer.alloc(30);
+  lh.writeUInt32LE(0x04034b50, 0);
+  lh.writeUInt16LE(20, 4);
+  lh.writeUInt16LE(0, 8);
+  lh.writeUInt32LE(data.length, 18);
+  lh.writeUInt32LE(data.length, 22);
+  lh.writeUInt16LE(name.length, 26);
+  return Buffer.concat([lh, name, data]);
+}
+
+// Extracts lines belonging to an indented YAML block starting at a line matching exactKey.
+function yamlBlock(lines, exactLine) {
+  const start = lines.findIndex((l) => l === exactLine);
+  assert.ok(start >= 0, `expected line "${exactLine}" in publish-extension.yml`);
+  const indent = exactLine.length - exactLine.trimStart().length;
+  const block = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    const curIndent = line.length - line.trimStart().length;
+    if (curIndent <= indent) break;
+    block.push(line);
+  }
+  return block;
+}
 
 test("requireEnv returns trimmed values and throws without echoing secrets", () => {
   const got = requireEnv(["A", "B"], { A: "  val-a ", B: "val-b" });
@@ -42,45 +73,49 @@ test("amoJwt produces a valid HS256 JWT with 60s expiry", () => {
   assert.equal(parts[2], expectedSig);
 });
 
-test("verify succeeds on built zips in dry-run mode (tag '-') and matching stable tag without secrets", () => {
-  build();
-  const dry = verify("-");
-  assert.equal(dry.chrome.version, version);
-  assert.equal(dry.firefox.version, version);
-  assert.match(dry.firefox.gecko, /^\{[0-9a-f-]{36}\}$/);
+test("verify succeeds in dry-run mode (tag '-') and matching stable tag without secrets", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bf-publish-test-"));
+  try {
+    for (const browser of ["chrome", "firefox"]) {
+      const zipPath = join(dir, `biblioflow-clipper-${browser}-${version}.zip`);
+      writeFileSync(zipPath, makeManifestZip(buildManifest(browser, version)));
+    }
+    const dry = verify("-", dir);
+    assert.equal(dry.chrome.version, version);
+    assert.equal(dry.firefox.version, version);
+    assert.match(dry.firefox.gecko, /^\{[0-9a-f-]{36}\}$/);
 
-  const chromeManifest = readZipManifest(readFileSync(dry.chrome.zip));
-  assert.equal(chromeManifest.manifest_version, 3);
-  assert.equal(chromeManifest.browser_specific_settings, undefined);
+    const chromeManifest = readZipManifest(readFileSync(dry.chrome.zip));
+    assert.equal(chromeManifest.manifest_version, 3);
+    assert.equal(chromeManifest.browser_specific_settings, undefined);
 
-  const exact = verify(`v${version}`);
-  assert.equal(exact.chrome.version, version);
+    const exact = verify(`v${version}`, dir);
+    assert.equal(exact.chrome.version, version);
 
-  assert.throws(() => verify("v99.99.99"), /does not match VERSION/);
+    assert.throws(() => verify("v99.99.99", dir), /does not match VERSION/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("publish-extension workflow defaults to dry_run and blocks Firefox AMO on tag push", () => {
-  // Dry-run defaults true; target defaults chrome-only.
-  assert.match(workflowText, /dry_run:\s*\n(?:\s+.*\n)*?\s+default:\s*true\b/);
-  assert.match(workflowText, /target:\s*\n(?:\s+.*\n)*?\s+default:\s*chrome-only\b/);
+  const dryRunBlock = yamlBlock(workflowLines, "      dry_run:");
+  assert.ok(dryRunBlock.some((l) => l.trim() === "default: true"), "dry_run must default to true");
 
-  // Extract job blocks by top-level 2-space indent under jobs:.
-  const chromeBlock = workflowText.match(/^  chrome-web-store:\n([\s\S]*?)(?=^  firefox-amo:)/m)?.[1] ?? "";
-  const firefoxBlock = workflowText.match(/^  firefox-amo:\n([\s\S]*)$/m)?.[1] ?? "";
-  assert.ok(chromeBlock.length > 0, "chrome-web-store job block found");
-  assert.ok(firefoxBlock.length > 0, "firefox-amo job block found");
+  const targetBlock = yamlBlock(workflowLines, "      target:");
+  assert.ok(targetBlock.some((l) => l.trim() === "default: chrome-only"), "target must default to chrome-only");
 
-  // Chrome runs on stable tag push or non-dry-run workflow_dispatch, behind chrome-web-store environment.
-  const chromeIf = chromeBlock.match(/^\s+if:\s*(.+)$/m)?.[1] ?? "";
-  assert.match(chromeIf, /github\.event_name == 'push'/);
-  assert.match(chromeIf, /!inputs\.dry_run/);
-  assert.match(chromeBlock, /environment:\s*\n\s+name:\s*chrome-web-store\b/);
+  const chromeBlock = yamlBlock(workflowLines, "  chrome-web-store:");
+  const chromeIf = chromeBlock.find((l) => l.trimStart().startsWith("if:")) ?? "";
+  assert.ok(chromeIf.includes("github.event_name == 'push'"), "chrome-web-store runs on tag push");
+  assert.ok(chromeIf.includes("!inputs.dry_run"), "chrome-web-store skips when dry_run is true");
+  assert.ok(chromeBlock.some((l) => l.trim() === "name: chrome-web-store"), "chrome-web-store uses approval environment");
 
-  // Firefox AMO must NOT run on tag push; only explicit manual workflow_dispatch with dry_run=false.
-  const firefoxIf = firefoxBlock.match(/^\s+if:\s*(.+)$/m)?.[1] ?? "";
+  const firefoxBlock = yamlBlock(workflowLines, "  firefox-amo:");
+  const firefoxIf = firefoxBlock.find((l) => l.trimStart().startsWith("if:")) ?? "";
   assert.ok(!firefoxIf.includes("github.event_name == 'push'"), "firefox-amo must never trigger on push");
-  assert.match(firefoxIf, /github\.event_name == 'workflow_dispatch'/);
-  assert.match(firefoxIf, /!inputs\.dry_run/);
-  assert.match(firefoxIf, /inputs\.target == 'firefox-only'/);
-  assert.match(firefoxBlock, /environment:\s*\n\s+name:\s*firefox-amo\b/);
+  assert.ok(firefoxIf.includes("github.event_name == 'workflow_dispatch'"), "firefox-amo is workflow_dispatch only");
+  assert.ok(firefoxIf.includes("!inputs.dry_run"), "firefox-amo skips when dry_run is true");
+  assert.ok(firefoxIf.includes("inputs.target == 'firefox-only'"), "firefox-amo requires explicit target selection");
+  assert.ok(firefoxBlock.some((l) => l.trim() === "name: firefox-amo"), "firefox-amo uses approval environment");
 });
