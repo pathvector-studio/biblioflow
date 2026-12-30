@@ -1,0 +1,85 @@
+# `biblioflow-mcp` PyPI 公開チェックリスト（保守者向け）
+
+> 作成: 2026-12-30（対象パッケージ: `mcp/` → `biblioflow-mcp`、関連: `RELEASING.md` v1.0 基準 6、`specs/dist-clients.md` Part A）。
+> このドキュメントは**提出直前までの準備状態の確認**と、**保守者が手動で行う残作業（アカウント・Trusted Publisher 登録・初回公開・公開後の切替）**をまとめたチェックリストである。
+
+---
+
+## 1. リポジトリ側で準備・検証済みの項目
+
+以下は `chore/mcp-pypi-prep`（および既存の `specs/dist-clients.md` R1〜R4）で確認済み:
+
+- **パッケージメタデータ (`mcp/pyproject.toml`)**:
+  - `name = "biblioflow-mcp"`、`version` は `VERSION`（`0.5.0`）と `scripts/version.py` で同期済み
+  - `requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`（PEP 639 準拠、非推奨 `License ::` classifier なし）
+  - `authors = [{ name = "pathvector-studio" }]`（個人メールなし）
+  - `classifiers`（`Development Status :: 4 - Beta`, `Environment :: Console`, `Intended Audience :: Science/Research`, `Operating System :: OS Independent`, Python 3 / 3.11〜3.13, `Topic :: Scientific/Engineering`）
+  - `[project.urls]`（`Homepage`, `Documentation`, `Repository`, `Issues`, `Changelog`）
+  - `[project.scripts]` に `biblioflow-mcp = "biblioflow_mcp.__main__:main"`
+  - `hatchling` の `only-include` で sdist に `src/biblioflow_mcp`, `README.md`, `LICENSE`, `pyproject.toml` のみを含め、`uv.lock` / `tests/` を除外
+- **同梱ファイル (`mcp/README.md`, `mcp/LICENSE`)**:
+  - `mcp/LICENSE` はルート `LICENSE`（MIT）とバイト一致
+  - `mcp/README.md` は PyPI 表示向け Markdown（相対リンクなし、環境変数・7 ツール一覧・セキュリティ説明・`SECURITY.md` への絶対リンク）
+- **ローカルビルド＆起動スモーク（2026-12-30 確認、生成物は未コミット・`mcp/dist/` は `.gitignore` 対象）**:
+  - `uv build --directory mcp` で `biblioflow_mcp-0.5.0.tar.gz` と `biblioflow_mcp-0.5.0-py3-none-any.whl` を生成
+  - `python3 scripts/check-mcp-dist.py mcp/dist` で sdist / wheel の構成・`METADATA`・`LICENSE`・`entry_points.txt` を検証
+  - `uv run --offline --no-project --with mcp/dist/biblioflow_mcp-0.5.0-py3-none-any.whl biblioflow-mcp` でローカル wheel からエントリポイントを起動し、環境変数未設定時に `BIBLIOFLOW_URL and BIBLIOFLOW_TOKEN must be set` を `stderr` に出して終了コード `2` で即終了することを確認
+- **OIDC Trusted Publishing ワークフロー案 (`.github/workflows/publish-mcp.yml`)**:
+  - `push`（安定タグ `v*.*.*` かつ `!*-*`）と `workflow_dispatch`（手動タグ指定）の双方に対応し、`-rc.N` 等のプレリリースタグは正規表現でも拒否
+  - 全 5 Action を 40 桁コミット SHA 固定、`permissions: {}`（`build`: `contents: read`、`publish`: `id-token: write` のみ）、`persist-credentials: false`、`enable-cache: false`、PEP 740 `attestations: true`、GitHub Environment `pypi` 経由
+
+---
+
+## 2. 保守者が実施する残作業チェックリスト
+
+### Step A: 事前判断と PR マージ
+- [ ] **ワークフローのトリガー方式を決定する**（`specs/dist-clients.md`「承認時に決めること」1）:
+  - タグ push 自動起動（`v*.*.*`、`!*-*`）＋ GitHub Environment `pypi` の Required reviewers 承認ゲートで進めるか、手動 `workflow_dispatch` のみに戻すかを確認する。
+- [ ] **公開する最初の版を決める**:
+  - 既存タグ `v0.5.0` を `workflow_dispatch` で公開するか、次の安定タグ（例: `v0.5.1` や `v0.6.0`）の push から公開するか決める。
+  - 注意: 公開するタグ時点の `mcp/README.md` が PyPI のプロジェクトページにそのまま表示される。現行 `mcp/README.md` には `Pre-PyPI note` があるため、初回公開直前に `uvx biblioflow-mcp` 向けへ書き換えてからタグを切るか、初回公開後に次パッチで切り替えるか決める。
+- [ ] **ドラフト PR の CI（特に `mcp`, `version`, `zizmor`, `private-info`）がすべて緑であることを確認してマージする**。
+
+### Step B: PyPI アカウントと Pending Publisher の登録
+- [ ] **PyPI アカウントの準備**:
+  - <https://pypi.org/> の保守者（または組織）アカウントを作成／確認し、**2FA（TOTP または Passkey / セキュリティキー）** を有効化する。
+- [ ] **パッケージ名の空き確認**:
+  - <https://pypi.org/project/biblioflow-mcp/> が未登録（404）であることを確認する。
+- [ ] **Pending Publisher（Trusted Publishing）の登録**:
+  - PyPI の **Your account → Publishing → Add a new pending publisher** で以下を登録する（API トークンは発行・保存しない）:
+    - **PyPI Project Name**: `biblioflow-mcp`
+    - **Owner**: `pathvector-studio`
+    - **Repository name**: `biblioflow`
+    - **Workflow name**: `publish-mcp.yml`
+    - **Environment name**: `pypi`
+
+### Step C: GitHub Repository Environment の設定
+- [ ] **GitHub Environment `pypi` を作成する**:
+  - リポジトリの **Settings → Environments → New environment** で名前を `pypi`（PyPI 側登録と完全一致）にして作成する。
+- [ ] **保護ルール（Deployment protection rules）を設定する**:
+  - **Required reviewers** を有効にし、保守者アカウントを登録する（タグ push 時でも保守者が承認するまで `publish` ジョブは実行されない）。
+  - **Deployment branches and tags**: Selected branches and tags を選び、安定タグのみ許可する（例: タグパターン `v*.*.*`、またはリリース時運用に合わせる）。
+
+### Step D: 初回公開と動作確認
+- [ ] **ワークフローの実行と承認**:
+  - 安定タグ `vX.Y.Z` を push する、または GitHub Actions の **Publish biblioflow-mcp to PyPI → Run workflow** から対象タグ（例: `v0.5.0`）を指定して実行する。
+  - `build` ジョブの成功とアーティファクト（sdist / wheel）を確認し、`pypi` Environment の承認待ちで **Approve and deploy** を押す。
+- [ ] **PyPI ページの確認**:
+  - <https://pypi.org/project/biblioflow-mcp/> でメタデータ（説明、ライセンス `MIT`、classifiers、Project links、README の Markdown 表示、PEP 740 attestation バッジ）が崩れていないことを確認する。
+- [ ] **一般環境からの起動確認**:
+  - リポジトリ外の一般環境で以下を実行し、PyPI から取得・起動できることを確認する:
+    - 環境変数なし: `uvx biblioflow-mcp` → `BIBLIOFLOW_URL and BIBLIOFLOW_TOKEN must be set` を出して終了コード `2`
+    - 実インスタンス向け（テスト用 PAT 使用）: `BIBLIOFLOW_URL=... BIBLIOFLOW_TOKEN=... uvx biblioflow-mcp` または Claude Code 登録での疎通確認
+
+### Step E: 公開後のドキュメント更新（`specs/dist-clients.md` R6）
+- [ ] `README.md` と `mcp/README.md` の導入手順を `uvx biblioflow-mcp` / `pipx install biblioflow-mcp` に更新し、`git+...` は未リリース版を試す手順として併記する。
+- [ ] `RELEASING.md` に PyPI 公開の確認手順を追記し、ブラウザ拡張（CWS / AMO）と揃った段階で v1.0 基準 6 の Status を更新する。
+- [ ] `specs/dist-clients.md` の R5・R6 および `specs/v1-remaining.md` の 6-1 を完了状態に同期する。
+
+---
+
+## 3. 公開後に問題が見つかった場合（ロールバック方針）
+
+- **PyPI は一度公開したバージョン番号のファイル差し替え・再アップロードができない**（削除しても同一バージョンは再利用不可）。
+- 重大な不具合がある場合は、PyPI 管理画面で該当バージョンを **Yank**（`pip`/`uv` の通常解決対象から除外）し、修正後に次の PATCH バージョン（例: `0.5.1`）としてタグ・公開を行う。
+- 秘密情報や個人情報の混入が発覚した場合は、`RELEASING.md` の「If a secret or personal detail was published」に従い、まず秘密を失効・ローテーションした上で PyPI 側の削除・新バージョン公開を行う。
