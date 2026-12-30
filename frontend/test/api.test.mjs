@@ -73,6 +73,22 @@ describe("ApiError and describeError", () => {
     }
   });
 
+  it("explains the CSRF origin 403 as a CORS_ALLOWED_ORIGINS setting, not a missing permission", () => {
+    installWindow();
+    for (const dict of [en, ja]) {
+      const msg = describeError(dict, new ApiError(403, "Origin not allowed"));
+      assert.notEqual(msg, dict.errors.e403);
+      assert.ok(msg.includes("http://127.0.0.1:3000"), msg);
+      assert.ok(msg.includes("CORS_ALLOWED_ORIGINS"), msg);
+      // A caller's 403 override must not hide the configuration hint.
+      assert.equal(describeError(dict, new ApiError(403, "Origin not allowed"), { 403: "custom" }), msg);
+      // Other 403s keep the generic permission message.
+      assert.equal(describeError(dict, new ApiError(403, "Session authentication required")), dict.errors.e403);
+    }
+    delete globalThis.window;
+    assert.ok(describeError(en, new ApiError(403, "Origin not allowed")).includes("from ?."));
+  });
+
   it("applies status overrides and falls back when override is empty", () => {
     assert.equal(describeError(en, new ApiError(409, "paper_in_trash"), { 409: "Custom conflict" }), "Custom conflict");
     assert.equal(describeError(en, new ApiError(422, "bad field"), { 422: "Invalid login" }), "Invalid login");

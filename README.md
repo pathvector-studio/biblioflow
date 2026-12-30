@@ -18,7 +18,9 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 # then open http://localhost:3000 and sign in
 ```
 
-You need Docker with Compose v2. The installer is explained under [Setup](#setup); to reach the app from other devices, see [Deployment modes](#deployment-modes).
+You need Docker with Compose v2 (running, and usable without `sudo`), `git` and `curl`. The password must be 12 to 128 characters. The installer is explained under [Setup](#setup); to reach the app from other devices, see [Deployment modes](#deployment-modes).
+
+New here? [docs/quickstart.md](docs/quickstart.md) is a short checklist: install, save your first paper (in the app or with the browser extension), where your data and backups are, and where to ask. Stuck on first run? See the [FAQ](#faq) or ask in [GitHub Discussions](https://github.com/pathvector-studio/biblioflow/discussions) (see [SUPPORT.md](SUPPORT.md)).
 
 ## What it does
 
@@ -55,7 +57,11 @@ The installer asks one question: whether to download the model for semantic sear
 Or by hand:
 
 ```bash
-cp .env.example .env
+git clone https://github.com/pathvector-studio/biblioflow.git && cd biblioflow
+git checkout vX.Y.Z      # the latest release (see Releases or CHANGELOG.md); skip to stay on main
+mkdir -p data/library data/watch data/exports data/import
+cp .env.example .env     # the comments in .env.example are in Japanese; every setting is also described in this README
+# On Linux, set APP_UID / APP_GID in .env to `id -u` / `id -g` so the containers can write to data/
 # Replace every change-me-* value in .env with a generated secret:
 openssl rand -hex 32   # once each for POSTGRES_PASSWORD / REDIS_PASSWORD / JWT_SECRET
 ```
@@ -86,7 +92,7 @@ To go back, restore that backup on the previous release (see [Backup and restore
 
 ## Create a user
 
-Self-registration is off by default (`ALLOW_REGISTRATION=false`). Create accounts from the CLI, in a terminal (the password prompt needs a TTY):
+Self-registration is off by default (`ALLOW_REGISTRATION=false`). Create accounts from the CLI, in a terminal (the password prompt needs a TTY; passwords are 12 to 128 characters):
 
 ```bash
 docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin
@@ -117,6 +123,8 @@ CORS_ALLOWED_ORIGINS=http://localhost:3000,http://192.168.1.10:3000   # every UR
 ```
 
 Start with `docker compose up -d --build`. Nothing else to configure.
+
+If you open the app at an address that is missing from `CORS_ALLOWED_ORIGINS`, you can still sign in, but every change is refused (the API answers `403 Origin not allowed`, and the app names the address to add).
 
 With Docker Desktop (macOS), every LAN client appears to come from the VM's gateway IP, so per-IP rate limits are shared by all devices. Login also has a per-email limit (20 attempts / 10 minutes), which covers this.
 
@@ -291,7 +299,7 @@ Each clone has its own `data/`, database volume, secrets and Cloudflare tunnel. 
 
 ## Logs
 
-The gateway (Caddy) logs every request as JSON. `Cookie` and `Authorization` headers are replaced with `REDACTED`. `request.client_ip` is the resolved client IP (the real origin, also behind Cloudflare or Tailscale). Every container's log is rotated at 10 MB × 5 files.
+The gateway (Caddy) logs every request as JSON. `Cookie` and `Authorization` headers are replaced with `REDACTED`, and the Cloudflare Access headers `Cf-Access-Client-Secret` / `Cf-Access-Jwt-Assertion` are dropped (also from error logs). The API and worker log database errors without their message text, which can quote stored values, and validation errors (422) never echo a password, token or secret. `request.client_ip` is the resolved client IP (the real origin, also behind Cloudflare or Tailscale). Every container's log is rotated at 10 MB × 5 files.
 
 ```bash
 # Failed logins (401) and rate limiting (429)
@@ -379,10 +387,10 @@ Without `--embeddings-only`, `reindex` extracts the text again (`--all`, or `--p
 claude mcp add biblioflow \
   -e BIBLIOFLOW_URL=https://papers.example.com \
   -e BIBLIOFLOW_TOKEN=bf_pat_... \
-  -- uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp
+  -- uvx biblioflow-mcp
 ```
 
-Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
+`biblioflow-mcp` is on PyPI; to try the unreleased `main` instead, replace `uvx biblioflow-mcp` with `uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
 
 ## AI chat and figure explanations
 
@@ -437,6 +445,8 @@ Per user: 10 chat requests, 20 translations and 5 explanations per minute (and 3
 
 `extension/` holds a small extension (Chrome and Firefox, plain JavaScript, no dependencies) that saves the paper you are reading with one click, the way Zotero Connector does. It reads the page's meta tags (`citation_*`, `dc.*`, arXiv / DOI / ScienceDirect URLs) only when you press the toolbar button, fetches the PDF with your own browser session (so subscriptions and cookies apply), and sends it to your BiblioFlow server with `POST /api/v1/papers/upload`. If the PDF cannot be fetched, it saves the paper to your wishlist and says so. It never imitates a browser to get around a site's bot protection.
 
+The Chrome Web Store and Firefox Add-ons listings are in review; until they are published, build and load it from this repository (needs Node.js; the installer's directory has the source):
+
 ```bash
 node extension/build.mjs     # writes extension/dist/{chrome,firefox}/ and two zips
 ```
@@ -469,13 +479,41 @@ docker compose run --rm biblioflow-api pytest
 - `data/exports/`: auto-export files, `<workspace-slug>/<filename>` (regenerated by the worker; not part of the backup)
 - `db/init/`: database initialization SQL (runs on first start only)
 
+## FAQ
+
+**The installer stops and says port 3000 is already in use.**
+Pass another port to the installer: `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second BiblioFlow on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
+
+**`docker compose` cannot connect to the Docker daemon (or can I run BiblioFlow on Windows?)**
+Start Docker Desktop or OrbStack (macOS) or the Docker service (Linux), verify `docker compose version`, and run the installer again. Windows and WSL2 are not currently tested host environments (the installer and backup/restore scripts expect a Unix-like shell with `bash`, `git`, `docker compose`, and `rsync`), though you can open the web UI from a Windows browser when the server runs on Linux or macOS.
+
+**`create-user` fails or does not ask for a password.**
+Self-registration is off by default (`ALLOW_REGISTRATION=false`). Run `docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin` from your install directory (`~/biblioflow`) in an interactive terminal (TTY), not from a non-interactive script.
+
+**The page does not open from another computer on my LAN, or writes fail with 403.**
+By default BiblioFlow listens only on `127.0.0.1`. For LAN access over HTTP, set `BIND_ADDRESS=0.0.0.0` in `.env` and add every URL you open in a browser to `CORS_ALLOWED_ORIGINS` (for example `http://localhost:3000,http://192.168.1.10:3000`), then run `docker compose up -d --build`. For access outside your network, use [Tailscale](#b-tailscale-zero-trust) or [Cloudflare Tunnel](#c-cloudflare-tunnel-public) (with Cloudflare Access) instead of exposing HTTP directly.
+
+**Search works, but only by keywords (`X-Search-Degraded: semantic-unavailable`).**
+Semantic search is off by default (`EMBEDDING_PROVIDER=none`) so nothing is downloaded without your consent. To turn on local semantic search (`BAAI/bge-m3` int8, ~0.6 GB disk, ~1 GiB RAM while running; nothing leaves your machine), set `EMBEDDING_PROVIDER=local` in `.env` and run `docker compose up -d` (see [Embedding providers](#embedding-providers)).
+
+**AI chat returns `503 llm_disabled`.**
+AI chat, figure explanations, and text translation are off by default (`LLM_PROVIDER=none`). Set `LLM_PROVIDER`, `LLM_MODEL`, and the provider's API key or `LLM_API_BASE` in `.env` and run `docker compose up -d` (see [AI chat and figure explanations](#ai-chat-and-figure-explanations)).
+
+**Where are my PDFs stored, and how do I back them up?**
+PDFs are stored as plain files under `data/library/{Year}/{Identifier}_{SlugTitle}.pdf`. Run `scripts/backup.sh` to write snapshots of the database and `data/library` to another disk or machine, and verify with `scripts/restore.sh --check` (see [Backup and restore](#backup-and-restore)). `.env` is not included in backups, so keep a copy of it somewhere safe.
+
+**Does BiblioFlow send my data anywhere?**
+Nothing is sent to the developer. When you add a paper, BiblioFlow looks up bibliographic metadata (DOI/arXiv ID or title) from arXiv, CrossRef, and Semantic Scholar. Everything else — AI providers, external embedding providers, open-access PDF lookup (Unpaywall), book ISBN lookup (Open Library), update notices, outgoing webhooks, and metadata plugins — is off by default until you enable it.
+
+**Where do I ask a question, report a bug, or report a security issue?**
+Ask questions and share ideas in [GitHub Discussions](https://github.com/pathvector-studio/biblioflow/discussions), report reproducible bugs in [GitHub Issues](https://github.com/pathvector-studio/biblioflow/issues/new/choose) (remove tokens, passwords, and private addresses first), and report security vulnerabilities privately via [SECURITY.md](SECURITY.md). Community support is free and best-effort with no response-time guarantee (see [SUPPORT.md](SUPPORT.md)).
+
 ## Roadmap
 
-Not implemented yet (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
+Translation of selected text and the Zotero-parity features (books and other non-PDF items, duplicate merging, open-access PDFs, trash, saved searches, annotations exported to notes) are in place. What is still open (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
 
-- **Translation** of selected text in the PDF.
-- **More of what Zotero does**: books and other non-PDF items, duplicate detection and merging, open-access PDFs (Unpaywall), trash and restore, saved searches, notes and annotations exported as Markdown.
-- **Published clients**: the browser extension in the Chrome Web Store and on AMO, and `biblioflow-mcp` on PyPI. Until then, load the extension from `extension/` and run the MCP server from `mcp/`.
+- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on PyPI.
+- **Plugins beyond outgoing webhooks**: later stages of the plugin system are still being designed.
 
 ## Security
 
