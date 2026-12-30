@@ -442,7 +442,7 @@ node extension/build.mjs     # writes extension/dist/{chrome,firefox}/ and two z
 ```
 
 - **Chrome**: open `chrome://extensions`, turn on Developer mode, "Load unpacked", pick `extension/dist/chrome`.
-- **Firefox**: open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on", pick `extension/dist/firefox/manifest.json` (Firefox 128 or later).
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on", pick `extension/dist/firefox/manifest.json` (Firefox 140 or later, including ESR 140; Firefox for Android 142 or later. Firefox ESR 128 is not supported).
 - **Settings**: in BiblioFlow, create an API token under Settings with the scopes `read:papers` and `write:papers`. Open the extension's settings, enter your BiblioFlow URL and the token, and press "Test connection" (the browser asks once for permission to contact that one server). The token is kept in the extension's local storage and is never given to web pages.
 - **Cloudflare Access**: if BiblioFlow is behind Access, sign in to Access in the same browser; its cookie is sent automatically. A service token (`CF-Access-Client-Id` / `-Secret`) can be entered instead.
 

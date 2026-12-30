@@ -1,8 +1,8 @@
 # Browser Extension Store Submission Prep (Chrome Web Store & Firefox AMO)
 
-> Status: **Submission-ready draft (2026-12-30, VERSION `0.5.0`)**. Covers v1.0 criterion 6 (`RELEASING.md`) for the browser extension (`extension/`, **BiblioFlow Clipper**). Actual developer account registration, store upload, privacy policy hosting, and clicking "Submit for review" remain manual maintainer actions.
+> Status: **Submission-ready (2026-12-30, VERSION `0.5.0`)**. Covers v1.0 criterion 6 (`RELEASING.md`) for the browser extension (`extension/`, **BiblioFlow Clipper**). Decisions made on 2026-12-30: Firefox `strict_min_version` `140.0` (+ Android `142.0`), CWS data usage Option A, no demo server (local-setup reviewer notes), privacy policy published at `https://biblioflow.pathvector.dev/privacy`. Developer account registration, store upload, and clicking "Submit for review" remain manual maintainer actions.
 >
-> Related docs: `specs/browser-extension.md`, `specs/dist-clients.md`, `extension/store/listing-en.md`, `extension/store/listing-ja.md`, `extension/store/privacy.md`, `extension/store/reviewer-notes.md`.
+> Related docs: `specs/browser-extension.md`, `specs/dist-clients.md`, `extension/store/listing-en.md`, `extension/store/listing-ja.md`, `extension/store/privacy.md`, `extension/store/reviewer-notes.md`, `extension/store/cws-privacy-form.md`.
 
 ---
 
@@ -22,10 +22,11 @@ Inspected `extension/manifest.mjs`, `extension/build.mjs`, `extension/package.js
 | **Host permissions** | `optional_host_permissions`: `["https://*/*", "http://*/*"]` | Needs clear justification | Needs clear justification | Self-hosted server origin is unknown at build time. `options.js` requests only `[`${origin}/*`]` for the single user-entered origin at runtime. |
 | **Single purpose** | Save active tab's paper metadata/PDF to user's BiblioFlow server on click | Pass | Pass | Draft statement in Section 3 below. |
 | **Remote code / dependencies** | Zero dependencies, plain unminified ES modules, no remote code | Pass | Pass | Enforced by `scripts/check-extension.mjs`. No separate source archive needed for AMO. |
-| **Data collection disclosure** | Zero developer/third-party data collection; Firefox declares `data_collection_permissions: { required: ["none"] }` | **保守者判断待ち** (see Section 3 CWS note) | Pass (with `strict_min_version` note) | **保守者判断待ち**: (1) CWS checkbox choice for self-hosted off-device transmission (`Website content` / `Authentication information` — see Section 3); (2) Firefox `strict_min_version` is `"128.0"` (ESR 128). `web-ext lint` emits 2 compatibility warnings because `data_collection_permissions` was added in Firefox 140 / Android 142 (`specs/dist-clients.md` R8). Maintainer decides whether to keep `"128.0"` or bump to `"140.0"`/`"142.0"`. |
-| **Privacy policy URL** | Draft in `extension/store/privacy.md` | **Needs public URL (保守者判断待ち)** | **Recommended public URL** | Maintainer must publish at `https://biblioflow.pathvector.dev/privacy` (recommended) or use the public GitHub blob URL before clicking Submit. Required by CWS whenever any data-usage box is checked or sensitive/website data is handled. |
+| **Data collection disclosure** | Zero developer/third-party data collection; Firefox declares `data_collection_permissions: { required: ["none"] }`; CWS form declares `Website content` + `Authentication information` sent only to the user's own server (Option A) | Pass (Option A, `extension/store/cws-privacy-form.md`) | Pass | Firefox `strict_min_version` is `"140.0"` (first version supporting `data_collection_permissions`; covers ESR 140) and `gecko_android.strict_min_version` is `"142.0"`. `web-ext lint`: 0 errors / 0 notices / 0 warnings (2026-12-30). Firefox ESR 128 and older are no longer supported by this extension. |
+| **Privacy policy URL** | `https://biblioflow.pathvector.dev/privacy` (published 2026-12-30; source `extension/store/privacy.md`) | Pass | Pass | Required by CWS because data-usage boxes are checked. When `privacy.md` changes, update the published page to the same text before submitting (this PR added the "Data the Extension Handles on Your Behalf" section). |
 | **Screenshots & promo tiles** | `extension/store/screenshots/`: 3× `1280×800` PNG (real captures); `extension/store/assets/`: `440×280` small promo tile, optional `1400×560` marquee tile, `128×128` store icon with 16 px padding | Pass (>=1 required) | Pass (recommended) | Screenshots captured on a throwaway instance with fake data (`specs/dist-clients.md` R10). Tiles and store icon are rendered reproducibly by `extension/store/assets/render.sh`; `node extension/store/assets/verify.mjs` checks sizes, no-alpha, and metadata for all of them (see `extension/store/assets/README.md`). |
-| **Real Firefox manual check** | Automated MV3/zip tests pass; real Firefox dialog/save test pending | N/A | Recommended before submit | Procedure and record template in `specs/dist-clients.md` (R11). |
+| **Real Firefox manual check** | Automated MV3/zip tests pass; real Firefox dialog/save test pending | N/A | Recommended before submit | Procedure and record template in `specs/dist-clients.md` (R11). Use Firefox 140 or later. |
+| **Reviewer testability** | No demo server; `extension/store/reviewer-notes.md` explains what to check without a server, a 5–10 minute local server setup, test steps, and which step reproduces each screenshot | Pass | Pass | Decided 2026-12-30 (no review-period server or account to operate or secure). |
 
 ### Discrepancies Found & Fixed During This Audit
 
@@ -37,7 +38,7 @@ Inspected `extension/manifest.mjs`, `extension/build.mjs`, `extension/package.js
    - **JA short description & char count**: Fixed JA `ext_description` length (`35` chars, not `31`) and aligned `extension/store/listing-ja.md` with `extension/_locales/ja/messages.json` (noting CWS auto-populates Short description from `manifest.json`).
    - **Plain-text store descriptions**: Converted Detailed Description blocks in `extension/store/listing-en.md` and `extension/store/listing-ja.md` to paste-ready plain text (` ```text `) because neither CWS nor AMO renders Markdown.
    - **`extension/store/reviewer-notes.md`**: Aligned Section 2 (host permission requested on both Save settings and Test connection) and Section 4 (network requests also occur when clicking the toolbar button while configured to call `GET /api/v1/workspaces`) with `options.js`, `background.js`, and `privacy.md`.
-   - **CWS Data Usage nuance**: Documented the CWS self-hosted `Website content` / `Authentication information` disclosure grey area as **保守者判断待ち** below, and verified all screenshot/promo PNGs are 24-bit RGB (no alpha channel) and icons are 32-bit RGBA with exact dimensions.
+   - **CWS Data Usage nuance**: Documented the CWS self-hosted `Website content` / `Authentication information` disclosure grey area (decided as Option A on 2026-12-30, see Section 3), and verified all screenshot/promo PNGs are 24-bit RGB (no alpha channel) and icons are 32-bit RGBA with exact dimensions.
 
 ---
 
@@ -71,7 +72,7 @@ Every claim in the store copy and privacy answers below is verified against the 
 - **Support URL**: `https://github.com/pathvector-studio/biblioflow/issues`
 - **Source Code URL**: `https://github.com/pathvector-studio/biblioflow`
 - **License**: `MIT`
-- **Privacy Policy URL**: `https://biblioflow.pathvector.dev/privacy` *(or `https://github.com/pathvector-studio/biblioflow/blob/main/extension/store/privacy.md` — see Section 5)*
+- **Privacy Policy URL**: `https://biblioflow.pathvector.dev/privacy` (published 2026-12-30)
 
 ### Detailed Description (English — Plain Text, Paste Ready)
 
@@ -115,31 +116,28 @@ Save bibliographic metadata and PDFs of academic papers from the active browser 
 - **Are you using remote code?** -> **No, I am not using remote code.**
   > All code is plain local JavaScript (ES modules) bundled in the package, with zero third-party dependencies.
 
-### Chrome Web Store "Privacy practices" — Data Usage & Certifications Draft (**保守者判断待ち**)
+### Chrome Web Store "Privacy practices" — Data Usage & Certifications (Final: Option A)
 
-- **Does the extension collect or transmit user data? (Important CWS nuance — 保守者判断待ち)**:
-  - The extension sends **zero** data to the developer (`pathvector-studio`) or third parties.
-  - **CWS review risk**: Because the extension reads active-tab metadata/PDFs (`scripting.executeScript`) and transmits them off-device to a remote server (even though that server is the user's own self-hosted BiblioFlow instance), CWS reviewers sometimes flag submissions if **Website content** (and occasionally **Authentication information** for the PAT header) is left unchecked, citing *"disclosures do not match extension behavior"*.
-  - **Maintainer decision (保守者判断待ち)**:
-    - **Option A (conservative, lowest CWS rejection risk)**: Check **Website content** (and optionally **Authentication information** if preferred), keep all other boxes unchecked, publish the Privacy Policy URL explaining that data is sent *only* to the user's own self-hosted BiblioFlow server on explicit click, and check all three certifications below.
-    - **Option B (strictly zero-collection)**: Leave all boxes unchecked and rely on the Privacy Policy + Reviewer Notes explaining self-hosted-only transmission; if CWS rejects on disclosure mismatch, switch to Option A and resubmit.
-  - Checklist reference:
-    - [ ] Personally identifiable information
-    - [ ] Health information
-    - [ ] Financial and payment information
-    - [ ] Authentication information *(stored locally in the extension's local storage area and sent only to the user's own configured BiblioFlow server; never collected by the developer or third parties — see Option A/B above)*
-    - [ ] Personal communications
-    - [ ] Location
-    - [ ] Web history
-    - [ ] User activity
-    - [ ] Website content *(active tab metadata/PDF is read only on user click and sent exclusively to the user's own configured BiblioFlow server; never collected by the developer or third parties — see Option A/B above)*
+Paste-ready answers (including the data-usage description text) are in `extension/store/cws-privacy-form.md`.
+
+- **Decision (2026-12-30)**: Option A. The extension sends **zero** data to the developer (`pathvector-studio`) or third parties, but it reads the active tab and transmits metadata/PDFs and a token off the device to the user's own self-hosted BiblioFlow server. Leaving every box unchecked (former Option B) risks a *"disclosures do not match extension behavior"* rejection, so the two categories actually handled are declared.
+- Checklist:
+  - [ ] Personally identifiable information
+  - [ ] Health information
+  - [ ] Financial and payment information
+  - [x] Authentication information *(the BiblioFlow Personal Access Token and optional Cloudflare Access service token: stored only in local extension storage, sent only as `Authorization: Bearer ...` / `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers to the user's configured server origin, never exposed to web pages, not forwarded across redirects; changing the server URL requires re-entering the token)*
+  - [ ] Personal communications
+  - [ ] Location
+  - [ ] Web history
+  - [ ] User activity
+  - [x] Website content *(active tab metadata on toolbar click, and metadata + PDF on Save, sent exclusively to the user's own configured BiblioFlow server)*
 - **Certifications (check all three)**:
   - [x] I do not sell or transfer user data to third parties, outside of the approved use cases
   - [x] I do not use or transfer user data for purposes that are unrelated to the item's single purpose
   - [x] I do not use or transfer user data to determine creditworthiness or for lending purposes
-- **Privacy policy URL**: Enter the public URL chosen in Section 5 (content based on `extension/store/privacy.md`). Required by CWS if Option A is chosen (and strongly recommended under Option B).
+- **Privacy policy URL**: `https://biblioflow.pathvector.dev/privacy` (`extension/store/privacy.md` describes both declared categories in the same terms).
 
-### Firefox AMO — Data Collection & Reviewer Notes Draft
+### Firefox AMO — Data Collection & Reviewer Notes
 
 - **Data collection declaration**: Already declared in `manifest.json` as:
   ```json
@@ -147,6 +145,7 @@ Save bibliographic metadata and PDFs of academic papers from the active browser 
     "required": ["none"]
   }
   ```
+  with `strict_min_version: "140.0"` (desktop) and `gecko_android.strict_min_version: "142.0"`, the first versions that support this key.
 - **Source code upload**: Select **No** (no minification, transpilation, or bundling is performed; all files in the zip are plain ES modules copied directly from `extension/`).
 - **Notes for Reviewers**: Paste the contents of `extension/store/reviewer-notes.md`.
 
@@ -168,13 +167,13 @@ unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
 
 *(Equivalent direct Node command: `node extension/build.mjs` and `node scripts/check-extension.mjs`. Generated files live under `extension/dist/`, which is listed in `.gitignore` and must never be committed.)*
 
-### Verification Record (`VERSION = 0.5.0`, 2026-12-30)
+### Verification Record (`VERSION = 0.5.0`, 2026-12-30, after `strict_min_version` 140.0)
 
 - **Built archives** (`extension/dist/`, gitignored):
   - `biblioflow-clipper-chrome-0.5.0.zip`: `25,891` bytes (20 files, `56,144` bytes uncompressed)
-  - `biblioflow-clipper-firefox-0.5.0.zip`: `25,983` bytes (20 files, `56,362` bytes uncompressed)
+  - `biblioflow-clipper-firefox-0.5.0.zip`: `26,003` bytes (20 files, `56,428` bytes uncompressed)
 - **Archive contents (identical 20 files in both zips; only `manifest.json` differs)**:
-  - `manifest.json` (Chrome: 918 B, Firefox: 1,136 B)
+  - `manifest.json` (Chrome: 918 B, Firefox: 1,202 B)
   - `_locales/en/messages.json`, `_locales/ja/messages.json`
   - `icons/icon-16.png`, `icons/icon-48.png`, `icons/icon-96.png`, `icons/icon-128.png`
   - `popup.html`, `popup.js`, `options.html`, `options.js`, `ui.css`
@@ -182,7 +181,9 @@ unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
 - **Automated checks**:
   - `npm --prefix extension run check` (`scripts/check-extension.mjs`): passed (zero dependencies, 20 allowlisted files in each zip; no `test/`, `store/`, `package.json`, `build.mjs`, `manifest.mjs`, or dotfiles).
   - `unzip -t` on both zips: `No errors detected in compressed data`.
-  - `npm --prefix extension test`: all unit, manifest, i18n, and cross-file consistency tests pass.
+  - `npm --prefix extension test`: all unit, manifest, i18n, and cross-file consistency tests pass (111/111).
+  - `npx -y web-ext@10.10.0 lint --source-dir extension/dist/firefox`: 0 errors, 0 notices, 0 warnings.
+  - `node extension/store/assets/verify.mjs`: all store images OK.
   - `python3 scripts/check-private-info.py`: passed (0 findings).
 
 ---
@@ -191,14 +192,15 @@ unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
 
 Everything below requires maintainer decisions, accounts, billing, or external submission and is intentionally not executed by agents.
 
-### Pre-Submission Decisions (**保守者判断待ち**)
+### Pre-Submission Decisions
 
-- [ ] **Privacy Policy public URL（保守者判断待ち）**: Publish `extension/store/privacy.md` at `https://biblioflow.pathvector.dev/privacy` (via `biblioflow-web`, recommended) or confirm using `https://github.com/pathvector-studio/biblioflow/blob/main/extension/store/privacy.md`.
-- [ ] **CWS Data Usage checkbox choice（保守者判断待ち）**: Decide between Option A (check `Website content` to avoid CWS bounce for off-device transmission to a self-hosted server) and Option B (leave all boxes unchecked and explain in Reviewer Notes; see Section 3).
-- [ ] **Firefox `strict_min_version` (`extension/manifest.mjs`)（保守者判断待ち）**: Decide whether to keep `"128.0"` (ESR 128 support; `web-ext lint` shows 2 compatibility warnings for `data_collection_permissions`) or bump to `"140.0"` / `"142.0"` (0 `web-ext lint` warnings; see `specs/dist-clients.md` R8).
-- [ ] **Temporary demo server for store reviewers（保守者判断待ち）**: Decide whether to submit with `extension/store/reviewer-notes.md` + screenshots only, or also provide a temporary review-period test account/server (`specs/dist-clients.md`「承認時に決めること」5).
+- [x] **Privacy Policy public URL**: Published at `https://biblioflow.pathvector.dev/privacy` (2026-12-30).
+- [ ] **Sync the published privacy page with `extension/store/privacy.md`**: this PR added the "Data the Extension Handles on Your Behalf" section (Website content / Authentication information) so the policy matches the CWS form. Update the page in `biblioflow-web` (merging there is a production publish and needs the maintainer's approval).
+- [x] **CWS Data Usage checkbox choice**: Option A (2026-12-30) — check `Website content` and `Authentication information`; answers in `extension/store/cws-privacy-form.md`.
+- [x] **Firefox `strict_min_version`**: `"140.0"` + `gecko_android.strict_min_version: "142.0"` (2026-12-30). `web-ext lint` 0 warnings. Firefox ESR 128 and older are not supported.
+- [x] **Temporary demo server for store reviewers**: Not provided (2026-12-30). `extension/store/reviewer-notes.md` covers checks without a server, a local server setup, test steps, and the screenshot map.
 - [ ] **Review store copy & screenshots**: Final read-through of Section 3 above, `extension/store/listing-ja.md` (if adding Japanese localization on CWS/AMO), and the PNGs in `extension/store/screenshots/` and `extension/store/assets/`.
-- [ ] **Firefox real-browser verification (R11, recommended)**: Load `extension/dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` and run the 5-step check in `specs/dist-clients.md` ("Firefox R11 事前確認の手順"), recording the result.
+- [ ] **Firefox real-browser verification (R11, recommended)**: Load `extension/dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` in Firefox 140 or later and run the 5-step check in `specs/dist-clients.md` ("Firefox R11 事前確認の手順"), recording the result.
 
 ### Chrome Web Store Submission
 
@@ -217,8 +219,8 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] Fill **Privacy practices**:
   - Single purpose statement (Section 3).
   - Permission justifications for `activeTab`, `scripting`, `storage`, `optional_host_permissions`, and "Not using remote code" (Section 3).
-  - Data usage checkboxes (none collected) and 3 certifications (Section 3).
-  - Privacy policy URL.
+  - Data usage checkboxes (`Website content` and `Authentication information`, Option A) and 3 certifications (`extension/store/cws-privacy-form.md`).
+  - Privacy policy URL (`https://biblioflow.pathvector.dev/privacy`).
 - [ ] Paste `extension/store/reviewer-notes.md` into the reviewer instructions field (if prompted / under Test instructions).
 - [ ] Click **Submit for review** and respond to any reviewer feedback.
 
@@ -232,7 +234,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] Fill **Listing details**:
   - Name, Summary, Description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
   - Category (`Bookmarks`, optional secondary `Other`), License (`MIT`), Homepage URL, Support URL.
-  - Privacy Policy (paste `extension/store/privacy.md` or link to the public URL).
+  - Privacy Policy (link `https://biblioflow.pathvector.dev/privacy`, or paste `extension/store/privacy.md`).
   - Icon (`extension/icons/icon-128.png`) and Screenshots (`extension/store/screenshots/01-*.png`–`03-*.png`).
 - [ ] Click **Submit** and respond to any reviewer feedback.
 

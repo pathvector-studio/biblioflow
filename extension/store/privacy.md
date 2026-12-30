@@ -2,7 +2,7 @@
 
 Draft disclosure for Chrome Web Store ("Privacy practices") and Firefox Add-ons (AMO) privacy policy.
 
-> **Note for maintainer**: Before submitting to Chrome Web Store or Firefox AMO, publish this policy at a public URL (recommended: `https://biblioflow.pathvector.dev/privacy`, or link to this file in the public repository).
+> **Note for maintainer**: Published at <https://biblioflow.pathvector.dev/privacy> (2026-12-30). When this file changes, update that page (`biblioflow-web`) to the same text before the next store submission.
 
 ---
 
@@ -12,11 +12,18 @@ Draft disclosure for Chrome Web Store ("Privacy practices") and Firefox Add-ons 
 
 ## Data Collection & Telemetry
 
-**BiblioFlow Clipper collects no user data.**
+**The developers collect no user data through BiblioFlow Clipper.** The data the extension handles (below) goes only to your own server.
 
 - The developers (`pathvector-studio`) and third parties receive **zero** data from this extension.
 - There is no analytics, no crash reporting, no telemetry, no advertising, and no browsing-history collection.
 - In Firefox, this is declared in `manifest.json` via `browser_specific_settings.gecko.data_collection_permissions: { "required": ["none"] }`.
+
+## Data the Extension Handles on Your Behalf
+
+To do its single purpose, the extension handles two kinds of data. Both go **only** to the BiblioFlow server that you run and configure, never to the developers or any third party, and neither is sold, shared, or used for anything else:
+
+- **Website content**: when you click the toolbar button, the bibliographic metadata of the active tab (title, authors, year, DOI / arXiv ID, PDF link, page URL); when you press **Save**, that metadata and the paper's PDF (if your browser can download it). In the Chrome Web Store "Privacy practices" form this is declared as *Website content*.
+- **Authentication information**: your BiblioFlow Personal Access Token and, if you set one, your Cloudflare Access service token. They are stored only in the extension's local storage area in your browser profile, are sent only as request headers (`Authorization: Bearer ...`, `CF-Access-Client-Id` / `CF-Access-Client-Secret`) to your configured BiblioFlow server origin, are never exposed to web pages, and are not forwarded across redirects. Changing the server URL requires entering the token again, so a stored token is never sent to a different host. In the Chrome Web Store "Privacy practices" form this is declared as *Authentication information*.
 
 ## Local Storage
 

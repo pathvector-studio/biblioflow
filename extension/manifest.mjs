@@ -38,9 +38,11 @@ export function buildManifest(browser, version) {
       browser_specific_settings: {
         gecko: {
           id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}",
-          strict_min_version: "128.0",
+          strict_min_version: "140.0",
           data_collection_permissions: { required: ["none"] },
         },
+        // data_collection_permissions is supported from Firefox 140 (desktop, ESR 140) and Firefox for Android 142.
+        gecko_android: { strict_min_version: "142.0" },
       },
     };
   }
