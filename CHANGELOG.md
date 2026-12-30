@@ -6,8 +6,24 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- JANOG self-guided demo package: Japanese 3–5 minute video storyboard/narration script (`specs/janog-demo-storyboard.md`), one-page printable handout draft with site/BOOTH/Sponsors QR placeholders (`specs/janog-handout.md`), and a one-command Playwright demo recorder against a throwaway fake-paper instance (`scripts/record-janog-demo.sh`, `scripts/demo/record.mjs`, `deploy/compose.demo.yml`).
+- First-run onboarding: a new-user checklist in `docs/quickstart.md` (install, first paper via the app or the extension, where data and backups are, where to ask), linked from the README and the installer. The app now says which address to add to `CORS_ALLOWED_ORIGINS` instead of "no permission" when a change is refused by the origin check, and `create-user` states the 12–128 character password rule in its prompt.
+- Phase 1 shadow operation specification for the release-to-announcement graph (`specs/release-graph.md`), per-release state GitHub Issue template (`.github/ISSUE_TEMPLATE/release-state.yml`), output contracts (daily 3-line summary, max-5-line deduplicated stop notices), and `v0.5.1` shadow simulation (`specs/release-graph-shadow-v0.5.1.md`) without changing existing auto-release behavior or permissions.
+- Automated upgrade-path verification (`scripts/verify-upgrade-paths.sh`) covering `v0.4.0 -> v0.5.1` (migrations `0009 -> 0016`) and `v0.5.0 -> v0.5.1` (`0016 -> 0016`) with seeded workspaces, papers, trash, and webhooks plus verified rollback procedures and notes (`specs/release-smoke.md`).
+- GitHub Discussions operation guide and ready-to-post drafts (recommended categories, pinned Welcome and Install help threads, best-effort response policy aligned with `SUPPORT.md`, and Issues vs. Discussions triage rules in `specs/discussions-operation.md`), plus a first-run FAQ section in `README.md` (documentation only; nothing posted externally).
+- Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
+
 ### Changed
-- Browser extension: stable release tags can now submit BiblioFlow Clipper to the Chrome Web Store and Firefox AMO automatically, each behind its own approval-gated GitHub Environment (`.github/workflows/publish-extension.yml`, `workflow_dispatch` dry run by default); inactive until the maintainer completes the one-time setup in `specs/extension-store-automation.md` (nothing submitted).
+- Browser extension: stable release tags can now submit BiblioFlow Clipper to the Chrome Web Store automatically behind the approval-gated `chrome-web-store` GitHub Environment (`.github/workflows/publish-extension.yml`, `workflow_dispatch` dry run by default); Firefox AMO submission stays opt-in via manual `workflow_dispatch` until AMO review completes, and automation remains inactive until the maintainer completes the one-time setup in `specs/extension-store-automation.md` (nothing submitted).
+
+### Security
+- Logs and error responses are safe to paste into bug reports: database errors are logged without the stored values their messages quote (e.g. webhook secrets), `422` responses no longer echo passwords, tokens or secrets, and the gateway drops Cloudflare Access credentials from its access and error logs (checked in CI by `scripts/check-gateway-log-redaction.sh`). The bug report template now asks for version, install method and logs, with redaction guidance (English and Japanese).
+
+## [0.5.1] - 2026-12-30
+
+### Changed
+- Updated `mcp/README.md` installation instructions to `uvx biblioflow-mcp` and `pipx install biblioflow-mcp` (removing the pre-PyPI note) for the first PyPI release of `biblioflow-mcp`.
 - Browser extension: Firefox now requires version 140 or later (Firefox for Android 142 or later), the first versions that support the declared `data_collection_permissions`; Firefox ESR 128 is no longer supported and `web-ext lint` reports 0 warnings. Store submission material is finalized (Chrome Web Store data-usage answers in `extension/store/cws-privacy-form.md`, a privacy policy that names the data sent to your own server, reviewer notes with a local test setup) and PyPI publishing for `biblioflow-mcp` is fixed to stable tag push + the `pypi` environment approval gate (nothing submitted or published).
 - Store & PyPI submission double-check (`specs/extension-store-listing.md`, `specs/mcp-pypi-publishing.md`, `extension/store/`, `mcp/pyproject.toml`, `.github/workflows/publish-mcp.yml`): fixed Firefox AMO/CWS store categories, JA short description length/alignment, plain-text store listing copy, and `reviewer-notes.md` network-behavior accuracy; pinned `hatchling>=1.27` for PEP 639 builds and `refs/tags/` checkout in `publish-mcp.yml`; and documented remaining maintainer-decision items (CWS data-usage checkboxes, `pypi` environment ref rules vs `workflow_dispatch`, and `v0.5.0` pre-PyPI README) without submitting or publishing anything.
 - Browser extension store submission prep (`specs/extension-store-listing.md`): audited manifest/permissions/assets against Chrome Web Store and Firefox AMO requirements, added zero-dependency `build`/`check`/`test` npm scripts to `extension/package.json`, verified `0.5.0` Chrome and Firefox zip packages, aligned `extension/store/privacy.md` and `reviewer-notes.md` with actual code behavior, and documented English listing copy, privacy answers, and the remaining maintainer checklist (documentation and packaging scripts only, nothing submitted).
@@ -303,7 +319,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.2.0...v0.3.0

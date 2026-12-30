@@ -174,6 +174,8 @@ async def test_csrf_login_not_required_but_logout_is(login, make_client):
     _, c = await login("frank@example.com")
     evil = await c.post(f"{API}/auth/logout", headers={"Origin": "https://evil.example"})
     assert evil.status_code == 403
+    # frontend/lib/api.ts (describeError) matches this exact detail to explain CORS_ALLOWED_ORIGINS.
+    assert evil.json() == {"detail": "Origin not allowed"}
     assert (await c.get(f"{API}/auth/me")).status_code == 200  # session survives
 
 

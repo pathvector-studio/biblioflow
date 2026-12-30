@@ -11,6 +11,9 @@ def get_engine() -> AsyncEngine:
     return create_async_engine(
         get_settings().database_url.get_secret_value(),
         pool_pre_ping=True,
+        # Keep bound values out of DBAPIError messages: they reach logs (the 500 handler, worker tasks)
+        # and would carry webhook secrets, password hashes and paper text into bug reports.
+        hide_parameters=True,
         pool_size=10,
         max_overflow=10,
     )

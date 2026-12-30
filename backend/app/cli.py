@@ -7,6 +7,7 @@ import typer
 from email_validator import EmailNotValidError, validate_email
 from sqlalchemy.exc import IntegrityError
 
+from app.core.security import MAX_PASSWORD_LEN, MIN_PASSWORD_LEN
 from app.db.session import dispose_engine, get_sessionmaker
 from app.services.users import create_user
 
@@ -32,7 +33,13 @@ async def _create(email: str, password: str, display_name: str | None, admin: bo
 def create_user_cmd(
     email: str = typer.Option(..., "--email", prompt=True),
     password: str = typer.Option(
-        ..., "--password", prompt=True, hide_input=True, confirmation_prompt=True, envvar="BF_PASSWORD"
+        ...,
+        "--password",
+        # State the rule up front: otherwise a first-time user learns it only after typing the password twice.
+        prompt=f"Password ({MIN_PASSWORD_LEN}-{MAX_PASSWORD_LEN} characters)",
+        hide_input=True,
+        confirmation_prompt=True,
+        envvar="BF_PASSWORD",
     ),
     display_name: str | None = typer.Option(None, "--display-name"),
     admin: bool = typer.Option(False, "--admin", help="Grant admin flag"),
