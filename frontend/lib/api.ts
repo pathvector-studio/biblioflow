@@ -175,9 +175,18 @@ export async function uploadEpub(paperId: string, file: File): Promise<EpubAttac
   return body as EpubAttachment;
 }
 
+/** backend/app/api/deps.py の enforce_csrf が返す detail */
+const ORIGIN_NOT_ALLOWED = "Origin not allowed";
+
 /** API エラーを画面に出す文言にする。`overrides` はステータス別に呼び出し側で差し替える */
 export function describeError(t: Dict, e: unknown, overrides: Partial<Record<number, string>> = {}): string {
   if (!(e instanceof ApiError)) return t.errors.unknown;
+  // CSRF の Origin 検査（api/deps.py の enforce_csrf）。権限の問題ではなく、開いている URL が
+  // CORS_ALLOWED_ORIGINS にないという設定の問題なので、初めての利用者が直せるように URL と設定名を出す
+  if (e.status === 403 && e.detail === ORIGIN_NOT_ALLOWED) {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    return t.errors.originNotAllowed.replace("{origin}", origin || "?");
+  }
   const override = overrides[e.status];
   if (override) return override;
   switch (e.status) {

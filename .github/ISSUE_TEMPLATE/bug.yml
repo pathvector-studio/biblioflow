@@ -11,7 +11,7 @@ body:
     attributes:
       label: Version
       description: The release (`cat VERSION` in the install directory) or the commit.
-      placeholder: 0.3.0
+      placeholder: 0.5.1
     validations:
       required: true
   - type: dropdown
@@ -63,7 +63,7 @@ body:
     attributes:
       label: Logs
       description: |
-        For example `docker compose logs --tail 100 biblioflow-api biblioflow-worker` and the browser console. Check them for secrets and personal data before pasting.
+        For example `docker compose logs --tail 100 biblioflow-api biblioflow-worker` and the browser console. If the install or start failed, also the installer's output and `docker compose ps`. Check them for secrets and personal data before pasting.
       render: text
   - type: input
     id: environment
