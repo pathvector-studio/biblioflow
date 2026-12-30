@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
 
 ### Security
