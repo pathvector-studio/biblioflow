@@ -24,7 +24,7 @@ Inspected `extension/manifest.mjs`, `extension/build.mjs`, `extension/package.js
 | **Remote code / dependencies** | Zero dependencies, plain unminified ES modules, no remote code | Pass | Pass | Enforced by `scripts/check-extension.mjs`. No separate source archive needed for AMO. |
 | **Data collection disclosure** | Zero developer/third-party data collection; Firefox declares `data_collection_permissions: { required: ["none"] }` | Pass (form answers below) | Pass (with `strict_min_version` note) | **Open decision**: `strict_min_version` is `"128.0"` (ESR 128). `web-ext lint` emits 2 compatibility warnings because `data_collection_permissions` was added in Firefox 140 / Android 142 (`specs/dist-clients.md` R8). Maintainer decides whether to keep `"128.0"` or bump to `"140.0"`/`"142.0"`. |
 | **Privacy policy URL** | Draft in `extension/store/privacy.md` | **Needs public URL** | **Recommended public URL** | Maintainer must publish at `https://biblioflow.pathvector.dev/privacy` (recommended) or use the public GitHub blob URL before clicking Submit. |
-| **Screenshots & promo tile** | `extension/store/screenshots/`: 3× `1280×800` PNG + 1× `440×280` small promo tile | Pass (>=1 required) | Pass (recommended) | Captured on throwaway instance with fake data (`specs/dist-clients.md` R10). Marquee promo tile (`1400×560`) is optional and not required. |
+| **Screenshots & promo tiles** | `extension/store/screenshots/`: 3× `1280×800` PNG (real captures); `extension/store/assets/`: `440×280` small promo tile, optional `1400×560` marquee tile, `128×128` store icon with 16 px padding | Pass (>=1 required) | Pass (recommended) | Screenshots captured on a throwaway instance with fake data (`specs/dist-clients.md` R10). Tiles and store icon are rendered reproducibly by `extension/store/assets/render.sh`; `node extension/store/assets/verify.mjs` checks sizes, no-alpha, and metadata for all of them (see `extension/store/assets/README.md`). |
 | **Real Firefox manual check** | Automated MV3/zip tests pass; real Firefox dialog/save test pending | N/A | Recommended before submit | Procedure and record template in `specs/dist-clients.md` (R11). |
 
 ### Discrepancies Found & Fixed During This Audit
@@ -182,7 +182,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 
 - [ ] **Privacy Policy public URL**: Publish `extension/store/privacy.md` at `https://biblioflow.pathvector.dev/privacy` (via `biblioflow-web`, recommended) or confirm using `https://github.com/pathvector-studio/biblioflow/blob/main/extension/store/privacy.md`.
 - [ ] **Firefox `strict_min_version` (`extension/manifest.mjs`)**: Decide whether to keep `"128.0"` (ESR 128 support; `web-ext lint` shows 2 compatibility warnings for `data_collection_permissions`) or bump to `"140.0"` / `"142.0"` (0 `web-ext lint` warnings; see `specs/dist-clients.md` R8).
-- [ ] **Review store copy & screenshots**: Final read-through of Section 3 above, `extension/store/listing-ja.md` (if adding Japanese localization on CWS/AMO), and the PNGs in `extension/store/screenshots/`.
+- [ ] **Review store copy & screenshots**: Final read-through of Section 3 above, `extension/store/listing-ja.md` (if adding Japanese localization on CWS/AMO), and the PNGs in `extension/store/screenshots/` and `extension/store/assets/`.
 - [ ] **Firefox real-browser verification (R11, recommended)**: Load `extension/dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` and run the 5-step check in `specs/dist-clients.md` ("Firefox R11 事前確認の手順"), recording the result.
 
 ### Chrome Web Store Submission
@@ -193,9 +193,11 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] Fill **Store listing**:
   - Name, Short description, Detailed description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
   - Category (`Productivity`), Language (`English`, plus `Japanese` if localized).
-  - Store icon: `extension/icons/icon-128.png` (`128×128`).
+  - Store icon: `extension/store/assets/store-icon-128.png` (`128×128`, 96×96 artwork + 16 px transparent padding per CWS guideline).
   - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblioflow.png`, `03-settings.png` (`1280×800`).
-  - Small promo tile (optional): `extension/store/screenshots/promo-small-440x280.png` (`440×280`).
+  - Small promo tile: `extension/store/assets/promo-small-440x280.png` (`440×280`).
+  - Marquee promo tile (optional): `extension/store/assets/promo-marquee-1400x560.png` (`1400×560`).
+  - Run `node extension/store/assets/verify.mjs` first (all images must pass).
   - Homepage URL & Support URL (Section 3).
 - [ ] Fill **Privacy practices**:
   - Single purpose statement (Section 3).
