@@ -2,5 +2,10 @@
   "name": "biblioflow-clipper",
   "private": true,
   "type": "module",
-  "description": "Browser extension (no dependencies). Build: node build.mjs. Test: node --test test/"
+  "description": "Browser extension (no dependencies). Build: node build.mjs. Test: node --test test/",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.js",
+    "check": "node ../scripts/check-extension.mjs"
+  }
 }

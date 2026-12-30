@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Changed
+- Browser extension store submission prep (`specs/extension-store-listing.md`): audited manifest/permissions/assets against Chrome Web Store and Firefox AMO requirements, added zero-dependency `build`/`check`/`test` npm scripts to `extension/package.json`, verified `0.5.0` Chrome and Firefox zip packages, aligned `extension/store/privacy.md` and `reviewer-notes.md` with actual code behavior, and documented English listing copy, privacy answers, and the remaining maintainer checklist (documentation and packaging scripts only, nothing submitted).
+
 ## [0.5.0] - 2026-12-30
 
 ### Breaking

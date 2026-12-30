@@ -35,11 +35,10 @@ This document provides technical context and verification steps for store review
 
 ## 5. How to Test Without Running a BiblioFlow Server
 
-1. Install the extension.
-2. Open any public open-access paper page, for example an arXiv abstract page such as <https://arxiv.org/abs/1706.03762>.
-3. Click the **BiblioFlow Clipper** toolbar button:
-   - The popup immediately displays the extracted **Title**, **Authors**, **Year**, **Identifier** (`1706.03762`), and **PDF** status ("Looks available (checked when you save)").
-   - Because no BiblioFlow server is configured yet, the **Save** button is disabled and the popup prompts the user to open **Settings**.
-4. Click **Settings** (`options.html`) to inspect the server URL, API token, optional Cloudflare Access service token, and max PDF size fields. Entering a server URL and clicking **Save settings** triggers the browser's runtime host-permission prompt for that single origin only.
+1. Install the extension. Note that no host permission prompt appears at install time.
+2. Open any public open-access paper page (for example, <https://arxiv.org/abs/1706.03762>) and click the **BiblioFlow Clipper** toolbar button:
+   - Because no BiblioFlow server is configured yet, the popup prompts `"Set your BiblioFlow URL and API token first."` and provides a **Settings** link without making any network requests.
+3. Click **Settings** (`options.html`) to inspect the server URL, API token, optional Cloudflare Access service token, and max PDF size fields. Entering a server URL and clicking **Save settings** or **Test connection** triggers the browser's runtime host-permission prompt for that single origin only.
+4. To verify the metadata extraction and save flow without a live server, run the repository's zero-dependency unit test suite (`node --test extension/test/*.test.js`), which tests metadata extraction across 40 publisher HTML fixtures and the full popup/background/save flow.
 
 *(Optional: If a reviewer would like to test end-to-end saving against a BiblioFlow instance, a local instance can be started with Docker Compose from the repository root via `cp .env.example .env && docker compose up -d`.)*
