@@ -63,6 +63,8 @@ export const ja = {
     network: "サーバーに接続できません。ネットワークを確認してください。",
     e401: "ログインが必要です。",
     e403: "この操作を行う権限がありません。",
+    originNotAllowed:
+      "このサーバーは {origin} からの変更を受け付けていません。サーバーの .env の CORS_ALLOWED_ORIGINS にこのアドレスを足して docker compose up -d を実行してください（README の Deployment modes）。",
     e404: "見つかりません。",
     e409: "すでに登録されているか、競合しています。",
     inTrash: "同じ論文がゴミ箱にあります。ゴミ箱から復元してください。",
