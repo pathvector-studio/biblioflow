@@ -20,6 +20,7 @@ set -euo pipefail
 main() {
   local dir="${BIBLIOFLOW_DIR:-$HOME/biblioflow}"
   local repo="${BIBLIOFLOW_REPO:-https://github.com/pathvector-studio/biblioflow.git}"
+  local help_url="https://github.com/pathvector-studio/biblioflow/discussions"
   local ref="${BIBLIOFLOW_REF:-}"
 
   if [ -t 1 ]; then
@@ -203,7 +204,7 @@ main() {
     local d
     while IFS= read -r d; do
       if [ "$(cd "$d" 2>/dev/null && pwd -P || echo "$d")" != "$here" ]; then
-        die "Another BiblioFlow (compose project '${project}') runs from ${d}. Stop it there, or give this one its own names in ${dir}/.env: BF_INSTANCE=biblioflow-2, COMPOSE_PROJECT_NAME=biblioflow-2 and another FRONTEND_PORT."
+        die "Another BiblioFlow (compose project '${project}') runs from ${d}. Stop it there, or give this one its own names in ${dir}/.env: BF_INSTANCE=biblioflow-2, COMPOSE_PROJECT_NAME=biblioflow-2, another FRONTEND_PORT, and the same port in CORS_ALLOWED_ORIGINS."
       fi
     done <<< "$there"
   elif port_in_use "$port"; then
@@ -211,14 +212,16 @@ main() {
   fi
   info "Building and starting BiblioFlow (the first build takes a few minutes)"
   docker compose up -d --build --wait --wait-timeout 300 \
-    || die "Some services did not become healthy. See: cd ${dir} && docker compose ps && docker compose logs"
+    || die "Some services did not become healthy. See: cd ${dir} && docker compose ps && docker compose logs --tail 100. Stuck? Ask at ${help_url}"
 
   printf '\n%s🎉 BiblioFlow is running:%s http://localhost:%s\n\n' "$GRN$BOLD" "$RST" "$port"
   if [ "$created_env" = "1" ]; then
     printf 'Create your first user (asks for a password):\n'
     printf '  cd %s && docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin\n\n' "$dir"
   fi
-  printf 'Remote access (Cloudflare Tunnel, Tailscale) and backups: https://github.com/pathvector-studio/biblioflow#readme\n'
+  printf 'First steps (add a paper, browser extension, backups): https://github.com/pathvector-studio/biblioflow/blob/main/docs/quickstart.md\n'
+  printf 'Remote access (Cloudflare Tunnel, Tailscale): https://github.com/pathvector-studio/biblioflow#deployment-modes\n'
+  printf 'Questions: %s\n' "$help_url"
   if [ "$(get_env EMBEDDING_PROVIDER)" = "local" ]; then
     printf '%sThe search model downloads in the background (about 0.6 GB); semantic search switches on by itself when it is done.%s\n' "$DIM" "$RST"
   fi
