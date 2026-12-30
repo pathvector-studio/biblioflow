@@ -24,7 +24,7 @@ Inspected `extension/manifest.mjs`, `extension/build.mjs`, `extension/package.js
 | **Remote code / dependencies** | Zero dependencies, plain unminified ES modules, no remote code | Pass | Pass | Enforced by `scripts/check-extension.mjs`. No separate source archive needed for AMO. |
 | **Data collection disclosure** | Zero developer/third-party data collection; Firefox declares `data_collection_permissions: { required: ["none"] }` | **保守者判断待ち** (see Section 3 CWS note) | Pass (with `strict_min_version` note) | **保守者判断待ち**: (1) CWS checkbox choice for self-hosted off-device transmission (`Website content` / `Authentication information` — see Section 3); (2) Firefox `strict_min_version` is `"128.0"` (ESR 128). `web-ext lint` emits 2 compatibility warnings because `data_collection_permissions` was added in Firefox 140 / Android 142 (`specs/dist-clients.md` R8). Maintainer decides whether to keep `"128.0"` or bump to `"140.0"`/`"142.0"`. |
 | **Privacy policy URL** | Draft in `extension/store/privacy.md` | **Needs public URL (保守者判断待ち)** | **Recommended public URL** | Maintainer must publish at `https://biblioflow.pathvector.dev/privacy` (recommended) or use the public GitHub blob URL before clicking Submit. Required by CWS whenever any data-usage box is checked or sensitive/website data is handled. |
-| **Screenshots & promo tile** | `extension/store/screenshots/`: 3× `1280×800` 24-bit RGB PNG (no alpha) + 1× `440×280` 24-bit RGB small promo tile (no alpha) | Pass (>=1 required) | Pass (recommended) | Captured on throwaway instance with fake data (`specs/dist-clients.md` R10). Verified 8-bit RGB (color type 2, no alpha channel) as required by CWS. Marquee promo tile (`1400×560`) is optional and not required. |
+| **Screenshots & promo tiles** | `extension/store/screenshots/`: 3× `1280×800` PNG (real captures); `extension/store/assets/`: `440×280` small promo tile, optional `1400×560` marquee tile, `128×128` store icon with 16 px padding | Pass (>=1 required) | Pass (recommended) | Screenshots captured on a throwaway instance with fake data (`specs/dist-clients.md` R10). Tiles and store icon are rendered reproducibly by `extension/store/assets/render.sh`; `node extension/store/assets/verify.mjs` checks sizes, no-alpha, and metadata for all of them (see `extension/store/assets/README.md`). |
 | **Real Firefox manual check** | Automated MV3/zip tests pass; real Firefox dialog/save test pending | N/A | Recommended before submit | Procedure and record template in `specs/dist-clients.md` (R11). |
 
 ### Discrepancies Found & Fixed During This Audit
@@ -207,10 +207,12 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] Create a new item and upload `extension/dist/biblioflow-clipper-chrome-<version>.zip`.
 - [ ] Fill **Store listing**:
   - Name, Short description, Detailed description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
-  - Category (`Workflow & Planning` under Productivity), Language (`English`, plus `Japanese` if localized).
-  - Store icon: `extension/icons/icon-128.png` (`128×128`).
+  - Category ( under Productivity), Language (, plus  if localized).
+  - Store icon:  (, 96×96 artwork + 16 px transparent padding per CWS guideline).
   - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblioflow.png`, `03-settings.png` (`1280×800`).
-  - Small promo tile (optional): `extension/store/screenshots/promo-small-440x280.png` (`440×280`).
+  - Small promo tile: `extension/store/assets/promo-small-440x280.png` (`440×280`).
+  - Marquee promo tile (optional): `extension/store/assets/promo-marquee-1400x560.png` (`1400×560`).
+  - Run `node extension/store/assets/verify.mjs` first (all images must pass).
   - Homepage URL & Support URL (Section 3).
 - [ ] Fill **Privacy practices**:
   - Single purpose statement (Section 3).
