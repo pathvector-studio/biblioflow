@@ -1,1 +1,1 @@
-__version__ = "0.5.0"  # set by scripts/version.py from VERSION
+__version__ = "0.5.1"  # set by scripts/version.py from VERSION
