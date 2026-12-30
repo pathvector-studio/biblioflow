@@ -291,7 +291,7 @@ Each clone has its own `data/`, database volume, secrets and Cloudflare tunnel. 
 
 ## Logs
 
-The gateway (Caddy) logs every request as JSON. `Cookie` and `Authorization` headers are replaced with `REDACTED`. `request.client_ip` is the resolved client IP (the real origin, also behind Cloudflare or Tailscale). Every container's log is rotated at 10 MB × 5 files.
+The gateway (Caddy) logs every request as JSON. `Cookie` and `Authorization` headers are replaced with `REDACTED`, and the Cloudflare Access headers `Cf-Access-Client-Secret` / `Cf-Access-Jwt-Assertion` are dropped (also from error logs). The API and worker log database errors without their message text, which can quote stored values, and validation errors (422) never echo a password, token or secret. `request.client_ip` is the resolved client IP (the real origin, also behind Cloudflare or Tailscale). Every container's log is rotated at 10 MB × 5 files.
 
 ```bash
 # Failed logins (401) and rate limiting (429)
