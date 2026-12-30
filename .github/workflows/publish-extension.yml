@@ -1,18 +1,24 @@
 # Store submission for the BiblioFlow Clipper browser extension (specs/extension-store-automation.md).
 #
-# Pushing a stable release tag `vX.Y.Z` (prereleases like `vX.Y.Z-rc.N` are ignored) builds both zips and,
-# after a maintainer approves each GitHub Environment (Required reviewers), submits them for review:
-#   - `chrome-web-store`: Chrome Web Store API v2 (upload + publish, OAuth2 refresh token)
-#   - `firefox-amo`:      addons.mozilla.org API v5 (upload + new listed version, JWT)
-# `workflow_dispatch` runs a dry run by default (build + validate, nothing submitted). With dry_run=false and a
-# stable tag it is the fallback for a failed tag run and goes through the same environment gates.
+# Current rollout (2026-12-31):
+#   - Chrome Web Store: initial review passed & live (0.5.0, item ID pocegcmegkelkbabfbicaachflcgccgn).
+#     Pushing a stable release tag `vX.Y.Z` (prereleases like `vX.Y.Z-rc.N` are ignored) builds both zips and,
+#     after a maintainer approves the `chrome-web-store` GitHub Environment (Required reviewers), submits the
+#     Chrome zip via Chrome Web Store API v2 (upload + publish, OAuth2 refresh token).
+#   - Firefox AMO: awaiting initial review. Tag pushes do NOT run `firefox-amo`; it only runs when explicitly
+#     selected via `workflow_dispatch` with `dry_run=false` and `target=firefox-only` or `both` (behind the
+#     `firefox-amo` GitHub Environment). Re-enable tag triggers after AMO initial review passes.
+#
+# `workflow_dispatch` runs a dry run by default (build + validate only, no secrets required, nothing submitted).
+# With `dry_run=false` and a stable tag it serves as the fallback for a failed tag run or opt-in AMO submission
+# and goes through the same environment gates.
 #
 # Required BEFORE the first stable tag after this workflow lands (otherwise GitHub auto-creates the
-# environments without protection rules, and the jobs fail on missing secrets):
-# 1. First submission of each store done manually (the CWS item ID and the AMO listing only exist afterwards).
-# 2. Environments `chrome-web-store` and `firefox-amo` with Required reviewers (deployment tags: `v*.*.*`).
-# 3. Environment secrets: chrome-web-store: CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN,
-#    CWS_PUBLISHER_ID, CWS_ITEM_ID; firefox-amo: AMO_JWT_ISSUER, AMO_JWT_SECRET.
+# environment without protection rules, and the job fails on missing secrets):
+# 1. Environment `chrome-web-store` with Required reviewers (deployment tags: `v*.*.*`).
+# 2. Environment secrets on `chrome-web-store`: CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN,
+#    CWS_PUBLISHER_ID, CWS_ITEM_ID.
+# (Set up `firefox-amo` with AMO_JWT_ISSUER, AMO_JWT_SECRET after AMO initial review passes.)
 name: Publish browser extension to stores
 
 on:
@@ -30,6 +36,14 @@ on:
         description: "Build and validate only (no store submission)"
         type: boolean
         default: true
+      target:
+        description: "Store target when dry_run is false (Firefox AMO stays manual opt-in until initial review passes)"
+        type: choice
+        default: chrome-only
+        options:
+          - chrome-only
+          - firefox-only
+          - both
 
 permissions: {}
 
@@ -96,7 +110,7 @@ jobs:
 
   chrome-web-store:
     needs: build
-    if: github.event_name == 'push' || !inputs.dry_run
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && (inputs.target == 'chrome-only' || inputs.target == 'both'))
     runs-on: ubuntu-latest
     environment:
       name: chrome-web-store
@@ -132,7 +146,9 @@ jobs:
 
   firefox-amo:
     needs: build
-    if: github.event_name == 'push' || !inputs.dry_run
+    # Opt-in only via manual workflow_dispatch while Firefox AMO initial review is pending.
+    # Tag pushes never submit to AMO until review passes and `github.event_name == 'push'` is re-added.
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run && (inputs.target == 'firefox-only' || inputs.target == 'both')
     runs-on: ubuntu-latest
     environment:
       name: firefox-amo
