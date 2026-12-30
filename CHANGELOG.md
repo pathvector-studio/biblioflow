@@ -6,6 +6,8 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Breaking
 - `DELETE /api/v1/papers/{id}` now moves a paper to the trash (soft delete) instead of removing it immediately; the endpoint, status code (`204`), and required scope (`write:papers`) are unchanged, but the paper's identifier and citekey stay reserved and its PDF remains on disk until it is deleted permanently. Re-adding a paper with the same identifier now returns `409` with `{"detail": "paper_in_trash", "paper_id": "..."}` (and bibliography imports skip it as `unreadable` with reason `in trash`) instead of creating a new record. To remove a paper and its unreferenced PDF permanently, call `DELETE /api/v1/papers/{id}/permanent` after trashing it, or `DELETE /api/v1/papers/trash?workspace_id=...` to empty a workspace's trash.
 
@@ -193,6 +195,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Upgrade notes
 - New optional `.env` keys, all off by default: `OA_PDF_FETCH_ENABLED` (default `false`), `UNPAYWALL_EMAIL` (default empty) and `BOOK_LOOKUP_ENABLED` (default `false`). An existing `.env` without them works unchanged and BiblioFlow sends nothing new outside. With `OA_PDF_FETCH_ENABLED=true` and a valid `UNPAYWALL_EMAIL` (both are needed; otherwise the feature stays off and the API still starts), pressing "Find an open-access PDF" sends the paper's DOI and that e-mail address to `api.unpaywall.org`, then downloads the PDF from the publisher or repository it names. With `BOOK_LOOKUP_ENABLED=true`, pressing the Open Library button sends only the ISBN to `openlibrary.org`. See `.env.example`.
 - New optional `.env` key `WEBHOOK_ALLOWED_PRIVATE_HOSTS` (default empty: webhooks go only to public https addresses). List host names or CIDRs (comma separated) to let webhooks reach receivers inside your network; loopback and link-local addresses are never allowed. Webhook secrets are stored in the database and so are in backups: rotate them after restoring a backup elsewhere.
+- New optional `.env` key `METADATA_PLUGINS` (default empty: nothing is sent and no enrichment jobs are queued). Administrators who add isolated metadata plugin containers on the new internal `biblioflow-plugins` compose network can list up to four comma-separated `name=url` entries; keep any plugin API keys in the plugin container's own env file rather than BiblioFlow's `.env`. See `.env.example` and `docs/integrations.md`.
 - Database migrations `0010` to `0016` (trash, saved searches, underline annotations, retraction warnings, books, related papers, webhooks) run automatically when the API starts; there is nothing to run by hand. Going back to 0.4.0 after they ran needs the backup taken before the update: when a deploy fails after a migration, `scripts/deploy.sh` now says so and prints the restore steps (check out the previous commit, `docker compose up -d --no-start`, `scripts/restore.sh --yes <backup>`, start the stack) instead of suggesting `scripts/deploy.sh <previous commit>`, which would fail with "Can't locate revision".
 - EPUB attachments and web page snapshots are stored in two new folders inside the library, `data/library/epubs/` and `data/library/snapshots/`, created when first used. No new directory or `.env` key is needed, and `scripts/backup.sh` copies them with the rest of `data/library`. Tools that read the library folder (Obsidian, scripts) see these folders next to the year folders.
 - The gateway's `deploy/Caddyfile` gains an upload limit for EPUB attachments (`MAX_UPLOAD_MB`, as for PDFs). It is part of the update; if you keep your own copy of the Caddyfile, add the `/api/v1/papers/*/epubs` rule.
@@ -292,7 +295,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.1.0...v0.2.0
