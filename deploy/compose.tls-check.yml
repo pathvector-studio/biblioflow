@@ -1,0 +1,61 @@
+# Used only by scripts/verify-real-tls.sh:
+# - Isolates env_file to the temporary TLS_ENV_FILE so the repo root needs no .env.
+# - Gives the gateway its own image tag so the shared biblioflow-gateway:local tag is not replaced.
+# - Adds a local Caddy TLS terminator (self-signed cert) in front of biblioflow-gateway:8082
+#   (the trusted reverse-proxy listener) plus an HTTP-to-HTTPS redirect listener.
+services:
+  biblioflow-api:
+    env_file: !override
+      - ${TLS_ENV_FILE:?run this through scripts/verify-real-tls.sh}
+    volumes: !override
+      - ${TLS_DATA_DIR:?run this through scripts/verify-real-tls.sh}/library:/data/library
+      - ${TLS_DATA_DIR}/watch:/data/watch
+      - ${TLS_DATA_DIR}/exports:/data/exports
+      - ${TLS_DATA_DIR}/import:/data/import
+
+  biblioflow-worker:
+    env_file: !override
+      - ${TLS_ENV_FILE:?run this through scripts/verify-real-tls.sh}
+    volumes: !override
+      - ${TLS_DATA_DIR:?run this through scripts/verify-real-tls.sh}/library:/data/library
+      - ${TLS_DATA_DIR}/watch:/data/watch
+      - ${TLS_DATA_DIR}/exports:/data/exports
+      - ${TLS_DATA_DIR}/import:/data/import
+
+  biblioflow-gateway:
+    image: ${BF_INSTANCE:-biblioflow-tls-check}-gateway:tls-check
+
+  biblioflow-tls-terminator:
+    image: caddy:2.11.9-alpine
+    container_name: ${BF_INSTANCE:-biblioflow-tls-check}-tls
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      XDG_DATA_HOME: /tmp/caddy-data
+      XDG_CONFIG_HOME: /tmp/caddy-config
+    ports:
+      - "127.0.0.1:${TLS_HTTPS_PORT:-18443}:8443"
+      - "127.0.0.1:${TLS_HTTP_REDIRECT_PORT:-18080}:8080"
+    volumes:
+      - ${TLS_CERT_DIR:?run this through scripts/verify-real-tls.sh}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TLS_CERT_DIR}/cert.pem:/certs/cert.pem:ro
+      - ${TLS_CERT_DIR}/key.pem:/certs/key.pem:ro
+    networks:
+      - biblioflow-edge
+    depends_on:
+      biblioflow-gateway:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/tls-healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s

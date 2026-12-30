@@ -8,6 +8,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ### Added
 - First-run onboarding: a new-user checklist in `docs/quickstart.md` (install, first paper via the app or the extension, where data and backups are, where to ask), linked from the README and the installer. The app now says which address to add to `CORS_ALLOWED_ORIGINS` instead of "no permission" when a change is refused by the origin check, and `create-user` states the 12–128 character password rule in its prompt.
+- Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
 
 ## [0.5.1] - 2026-12-30
 
