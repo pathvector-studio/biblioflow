@@ -12,6 +12,19 @@
 	auto_https off
 	persist_config off
 
+	# Error logs (e.g. a 502 while the API restarts) carry the request headers too. Caddy redacts
+	# Cookie / Authorization; also drop the Cloudflare Access credentials (as in the access log below).
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>headers>Cf-Access-Client-Secret delete
+				request>headers>Cf-Access-Jwt-Assertion delete
+			}
+		}
+	}
+
 	servers :8081 {
 		trusted_proxies static private_ranges
 		client_ip_headers CF-Connecting-IP
@@ -47,9 +60,17 @@
 (app) {
 	# Access log (JSON on stdout -> `docker compose logs biblioflow-gateway`). Caddy redacts
 	# Cookie / Set-Cookie / Authorization by default. client_ip is the resolved client address.
+	# The filter also drops the Cloudflare Access credentials that PAT clients send through the
+	# tunnel (service-token secret, Access JWT), so a pasted gateway log never carries them.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>headers>Cf-Access-Client-Secret delete
+				request>headers>Cf-Access-Jwt-Assertion delete
+			}
+		}
 	}
 	log_skip /gateway-healthz
 

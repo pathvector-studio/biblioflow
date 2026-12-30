@@ -2,6 +2,46 @@
 
 `RELEASING.md` の「2. Checklist before tagging」のうち、**Fresh install** と **Upgrade** を一時インスタンスで手で確かめた記録。新しい確認は日付の節を上に足す。開発環境・本番のインスタンスには触れず、`BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・ポート・ボリュームを分けた一時インスタンスだけを使い、終わったら片付ける。ホスト名・ホームのパス・秘密の値は書かない（パスはチェックアウトからの相対で書く）。
 
+## 2026-12-30: アップグレード経路の自動検証（`v0.4.0 -> v0.5.1`・`v0.5.0 -> v0.5.1`、シードデータ・マイグレーション・ロールバック）
+
+- 対象: `v0.4.0`（`3d6db90`）→ `v0.5.1`（`dd3b614`）および `v0.5.0`（`2b423e2`）→ `v0.5.1`（`dd3b614`）の 2 経路を、再現可能な自動化スクリプト [`scripts/verify-upgrade-paths.sh`](../scripts/verify-upgrade-paths.sh) として整備し、一時インスタンスで実行・検証した。開発・本番の稼働中コンテナ（`biblioflow-*`・`biblioflow-prod-*`）には触れていない。
+- 再現手順:
+  - 全経路: `./scripts/verify-upgrade-paths.sh`（個別実行: `--path 0.4.0` または `--path 0.5.0`）。
+  - 分離条件: `BF_INSTANCE` / `COMPOSE_PROJECT_NAME` に `biblioflow-upgcheck-040`（`127.0.0.1:18540`）・`biblioflow-upgcheck-050`（`127.0.0.1:18550`）、`EMBEDDING_PROVIDER=none`（モデル未取得）、`WEBHOOK_ALLOWED_PRIVATE_HOSTS=192.168.1.10`（外部 DNS/通信なしで決定論的に webhook を登録するため）。終了時に `docker compose down -v --remove-orphans`・残留 `${instance}-plugins` ネットワーク削除・一時イメージ削除・一時ディレクトリ削除を自動実行する。
+
+### (1) `v0.4.0 -> v0.5.1`（マイグレーション `0009 -> 0016` を伴うマイナー跨ぎ）
+
+| 項目 | 結果 |
+|---|---|
+| `v0.4.0` インストール | ✅ `install.sh`（`BIBLIOFLOW_REF=v0.4.0`）で 8 サービス healthy、`alembic current` = `0009 (head)` |
+| 事前シード | ✅ 管理者ユーザー・セッション Cookie・PAT、ワークスペース 2 件（個人＋共有）、PDF 2 件（個人・共有に各 1 件、インデックス完了）・BibTeX 1 件、タグ・ノート・キーワード検索を記録し、`scripts/backup.sh` で事前バックアップ取得 |
+| `v0.5.1` へアップグレード | ✅ 導入済み `scripts/deploy.sh v0.5.1` で `dd3b614` へ更新（事前デプロイスナップショット取得・8 サービス healthy）。Alembic マイグレーション 7 本（`0010_paper_trash`〜`0016_webhooks`）が自動適用され `0016 (head)` に到達 |
+| 移行後検証 | ✅ 移行前 Cookie・PAT とも 200。ワークスペース・論文・PDF の `served_sha256`・タグ・ノート・キーワード検索が移行前スナップショットと完全一致（`diff -u` 差分なし）。移行後 DB でゴミ箱（ソフトデリート→一覧確認→復元）および送信 webhook（共有ワークスペースへの登録・一覧取得）が正常動作。事前バックアップが `scripts/restore.sh --check` 通過（`users=1 workspaces=2 papers=3 annotations=0`） |
+| ロールバック（`v0.5.1 -> v0.4.0`） | ✅ `v0.5.1` 側で `alembic downgrade 0009` を実行してから `git checkout --detach v0.4.0` → `docker compose build` → `docker compose up -d --no-start` → `scripts/restore.sh --yes <pre-deploy-backup>` → `docker compose up -d --wait` を実施し、`0009 (head)` と移行前と完全一致する状態へ復元成功（詳細・注意点は下のロールバック注記を参照） |
+
+### (2) `v0.5.0 -> v0.5.1`（マイグレーションなしのパッチ更新、`0016 -> 0016`）
+
+| 項目 | 結果 |
+|---|---|
+| `v0.5.0` インストール | ✅ `install.sh`（`BIBLIOFLOW_REF=v0.5.0`）で 8 サービス healthy、`alembic current` = `0016 (head)` |
+| 事前シード | ✅ 管理者ユーザー・Cookie・PAT、ワークスペース 2 件（個人＋共有）、PDF 2 件（個人・共有に各 1 件、インデックス完了）・BibTeX 1 件・タグ・ノートに加え、**ゴミ箱論文 1 件**（metadata-only 作成後に `DELETE /api/v1/papers/{id}`、`/papers/trash` で確認）と **送信 webhook 2 件**（個人・共有ワークスペース各 1 件、`bfwh_` シークレット発行確認）をシードし、`scripts/backup.sh` で事前バックアップ取得 |
+| `v0.5.1` へアップグレード | ✅ 導入済み `scripts/deploy.sh v0.5.1` で `dd3b614` へ更新（DB リビジョン `0016` 変化なし、8 サービス healthy） |
+| 移行後検証 | ✅ 移行前 Cookie・PAT とも 200。`alembic current` = `0016 (head)`。ワークスペース・論文・PDF の `served_sha256`・タグ・ノート・キーワード検索・**ゴミ箱 1 件**・**送信 webhook 2 件**が移行前と完全一致（`diff -u` 差分なし）。既存のゴミ箱論文の復元→再ゴミ箱移動も正常動作。事前バックアップが `scripts/restore.sh --check` 通過（`users=1 workspaces=2 papers=4 annotations=0`） |
+| ロールバック（`v0.5.1 -> v0.5.0`） | ✅ マイグレーション未発生のため `scripts/deploy.sh v0.5.0` のみでインプレースロールバック完了（`0016 (head)`、全シードデータ一致） |
+
+### (3) ロールバック注記（実検証で確認した挙動と手順）
+
+- **パッチ更新（`v0.5.0 <-> v0.5.1`、DB マイグレーションなし）**:
+  - `scripts/deploy.sh v0.5.0` だけでロールバック可能（データ復元不要、既存の論文・ワークスペース・ゴミ箱・webhook はそのまま維持）。
+- **マイナー跨ぎ（`v0.4.0 <-> v0.5.1`、新規テーブルを追加するマイグレーション `0010`〜`0016` あり）**:
+  - **実検証で見つかった落とし穴**: `v0.5.1` の DB に対してそのまま `v0.4.0` のバックアップで `scripts/restore.sh --yes <pre-deploy-backup>` を実行すると、`pg_restore --clean` は `v0.4.0` ダンプに含まれるオブジェクトしか `DROP` しないため、`v0.5.0` で追加された外部キー参照元テーブル（`saved_searches`・`webhooks` 等）が残り、`ERROR: cannot drop constraint pk_workspaces on table public.workspaces because other objects depend on it`（`fk_saved_searches_workspace_id_workspaces`, `fk_webhooks_workspace_id_workspaces`）で失敗する。
+  - **検証済みの正しいロールバック手順**（`v0.5.1` の API コンテナが動く場合）:
+    1. `v0.5.1` のコード・コンテナのまま `docker compose exec -T biblioflow-api alembic downgrade 0009` を実行し、`0010`〜`0016` で追加されたテーブル（`webhooks`, `webhook_deliveries`, `paper_relations`, `saved_searches` 等）を安全に削除する。
+    2. その後 `RELEASING.md` 通りに `git checkout --detach v0.4.0` → `docker compose build` → `docker compose up -d --no-start` → `scripts/restore.sh --yes <pre-deploy-backup>` → `docker compose up -d --wait` を実行する。
+    3. `v0.4.0` の `docker-compose.yml` には `biblioflow-plugins` ネットワーク定義がないため、不要であれば `docker network rm <BF_INSTANCE>-plugins` で掃除する。
+  - **フォールバック（`v0.5.1` の API コンテナが起動不能で `alembic downgrade` できない場合）**: 念のため現在状態を別先へ退避したうえで `biblioflow-api`・`biblioflow-worker` を停止し、DB の `public` スキーマを再作成（`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`）してから `pg_restore --no-owner --exit-on-error` と `rsync -a --delete --exclude '.incoming/' <pre-deploy-backup>/library/ ./data/library/` を実行して `v0.4.0` を起動する。
+- **片付け確認**: 実行後に `biblioflow-upgcheck-*` のコンテナ・ボリューム・ネットワーク・一時イメージが残存 0 であることを確認。
+
 ## 2026-12-30: 実 TLS（自己署名証明書）自動検証とブラウザ拡張干渉のヘッドレス耐性確認
 
 - 対象: v0.5.0 の既知の制限（実 TLS 配下での `Secure` Cookie・HSTS・HTTPS セッション維持・HTTP→HTTPS リダイレクト、およびブラウザ拡張による DOM/通信干渉耐性）のうち、自動化・ヘッドレス検証で埋められる範囲を再現可能なスクリプトと自動テストとして整備し実行した。本番・開発の稼働中コンテナや判断待ち項目には触れていない。

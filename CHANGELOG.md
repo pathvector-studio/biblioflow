@@ -8,7 +8,12 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ### Added
 - Phase 1 shadow operation specification for the release-to-announcement graph (`specs/release-graph.md`), per-release state GitHub Issue template (`.github/ISSUE_TEMPLATE/release-state.yml`), output contracts (daily 3-line summary, max-5-line deduplicated stop notices), and `v0.5.1` shadow simulation (`specs/release-graph-shadow-v0.5.1.md`) without changing existing auto-release behavior or permissions.
+- Automated upgrade-path verification (`scripts/verify-upgrade-paths.sh`) covering `v0.4.0 -> v0.5.1` (migrations `0009 -> 0016`) and `v0.5.0 -> v0.5.1` (`0016 -> 0016`) with seeded workspaces, papers, trash, and webhooks plus verified rollback procedures and notes (`specs/release-smoke.md`).
+- GitHub Discussions operation guide and ready-to-post drafts (recommended categories, pinned Welcome and Install help threads, best-effort response policy aligned with `SUPPORT.md`, and Issues vs. Discussions triage rules in `specs/discussions-operation.md`), plus a first-run FAQ section in `README.md` (documentation only; nothing posted externally).
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
+
+### Security
+- Logs and error responses are safe to paste into bug reports: database errors are logged without the stored values their messages quote (e.g. webhook secrets), `422` responses no longer echo passwords, tokens or secrets, and the gateway drops Cloudflare Access credentials from its access and error logs (checked in CI by `scripts/check-gateway-log-redaction.sh`). The bug report template now asks for version, install method and logs, with redaction guidance (English and Japanese).
 
 ## [0.5.1] - 2026-12-30
 
