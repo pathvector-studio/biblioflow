@@ -6,7 +6,10 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+
 ### Changed
+- Updated `mcp/README.md` installation instructions to `uvx biblioflow-mcp` and `pipx install biblioflow-mcp` (removing the pre-PyPI note) for the first PyPI release of `biblioflow-mcp`.
 - Browser extension: Firefox now requires version 140 or later (Firefox for Android 142 or later), the first versions that support the declared `data_collection_permissions`; Firefox ESR 128 is no longer supported and `web-ext lint` reports 0 warnings. Store submission material is finalized (Chrome Web Store data-usage answers in `extension/store/cws-privacy-form.md`, a privacy policy that names the data sent to your own server, reviewer notes with a local test setup) and PyPI publishing for `biblioflow-mcp` is fixed to stable tag push + the `pypi` environment approval gate (nothing submitted or published).
 - Store & PyPI submission double-check (`specs/extension-store-listing.md`, `specs/mcp-pypi-publishing.md`, `extension/store/`, `mcp/pyproject.toml`, `.github/workflows/publish-mcp.yml`): fixed Firefox AMO/CWS store categories, JA short description length/alignment, plain-text store listing copy, and `reviewer-notes.md` network-behavior accuracy; pinned `hatchling>=1.27` for PEP 639 builds and `refs/tags/` checkout in `publish-mcp.yml`; and documented remaining maintainer-decision items (CWS data-usage checkboxes, `pypi` environment ref rules vs `workflow_dispatch`, and `v0.5.0` pre-PyPI README) without submitting or publishing anything.
 - Browser extension store submission prep (`specs/extension-store-listing.md`): audited manifest/permissions/assets against Chrome Web Store and Firefox AMO requirements, added zero-dependency `build`/`check`/`test` npm scripts to `extension/package.json`, verified `0.5.0` Chrome and Firefox zip packages, aligned `extension/store/privacy.md` and `reviewer-notes.md` with actual code behavior, and documented English listing copy, privacy answers, and the remaining maintainer checklist (documentation and packaging scripts only, nothing submitted).
@@ -302,7 +305,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.2.0...v0.3.0
