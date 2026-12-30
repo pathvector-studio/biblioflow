@@ -241,6 +241,16 @@ def test_cli_create_user_validation_error_paths_and_output(monkeypatch):
     assert env_pw not in res_admin.output
     assert calls[-1] == ("root@example.com", env_pw, None, True)
 
+    # Interactive prompt states the length rule before the password is typed (first-run friction).
+    prompt_pw = "prompt-pw-" + "r" * 12
+    res_prompt = runner.invoke(
+        cli.cli, ["create-user", "--email", "prompt@example.com"], input=f"{prompt_pw}\n{prompt_pw}\n"
+    )
+    assert res_prompt.exit_code == 0, res_prompt.output
+    assert "Password (12-128 characters):" in res_prompt.output
+    assert prompt_pw not in res_prompt.output
+    assert calls[-1] == ("prompt@example.com", prompt_pw, None, False)
+
     # ValueError (e.g. policy violation) -> exit code 2.
     async def raise_val(*a):
         raise ValueError("password must be 12-128 characters")
