@@ -20,6 +20,8 @@ __pycache__
 backups/
 # scripts/upgrade-test.sh outside CI
 .upgrade-test/
+# scripts/restore-drill.sh
+.restore-drill*/
 access-token.txt
 AGENTS.local.md
 

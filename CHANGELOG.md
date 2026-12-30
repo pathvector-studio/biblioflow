@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- Restore drill tooling for v1.0 criterion 5-2: `scripts/restore-drill.sh run [ref]` installs a throwaway instance, seeds it, backs it up, wipes the database, Valkey and library, restores with `scripts/restore.sh --check`/`--yes`, and checks every table, every library file, cookies, the PAT, login and search (passed twice on v0.5.1). The read-only `scripts/fingerprint.sh` prints per-table row checksums and library file hashes so a restore can be shown to be exact. The one-sitting production runbook is `specs/v1-restore-drill.md`.
+
 ## [0.5.1] - 2026-12-30
 
 ### Changed
