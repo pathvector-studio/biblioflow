@@ -197,7 +197,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] **CWS Data Usage checkbox choice（保守者判断待ち）**: Decide between Option A (check `Website content` to avoid CWS bounce for off-device transmission to a self-hosted server) and Option B (leave all boxes unchecked and explain in Reviewer Notes; see Section 3).
 - [ ] **Firefox `strict_min_version` (`extension/manifest.mjs`)（保守者判断待ち）**: Decide whether to keep `"128.0"` (ESR 128 support; `web-ext lint` shows 2 compatibility warnings for `data_collection_permissions`) or bump to `"140.0"` / `"142.0"` (0 `web-ext lint` warnings; see `specs/dist-clients.md` R8).
 - [ ] **Temporary demo server for store reviewers（保守者判断待ち）**: Decide whether to submit with `extension/store/reviewer-notes.md` + screenshots only, or also provide a temporary review-period test account/server (`specs/dist-clients.md`「承認時に決めること」5).
-- [ ] **Review store copy & screenshots**: Final read-through of Section 3 above, `extension/store/listing-ja.md` (if adding Japanese localization on CWS/AMO), and the PNGs in `extension/store/screenshots/`.
+- [ ] **Review store copy & screenshots**: Final read-through of Section 3 above, `extension/store/listing-ja.md` (if adding Japanese localization on CWS/AMO), and the PNGs in `extension/store/screenshots/` and `extension/store/assets/`.
 - [ ] **Firefox real-browser verification (R11, recommended)**: Load `extension/dist/firefox/manifest.json` via `about:debugging#/runtime/this-firefox` and run the 5-step check in `specs/dist-clients.md` ("Firefox R11 事前確認の手順"), recording the result.
 
 ### Chrome Web Store Submission
@@ -207,8 +207,8 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 - [ ] Create a new item and upload `extension/dist/biblioflow-clipper-chrome-<version>.zip`.
 - [ ] Fill **Store listing**:
   - Name, Short description, Detailed description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
-  - Category ( under Productivity), Language (, plus  if localized).
-  - Store icon:  (, 96×96 artwork + 16 px transparent padding per CWS guideline).
+  - Category (`Workflow & Planning` under Productivity), Language (`English`, plus `Japanese` if localized).
+  - Store icon: `extension/store/assets/store-icon-128.png` (`128×128`, 96×96 artwork + 16 px transparent padding per CWS guideline).
   - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblioflow.png`, `03-settings.png` (`1280×800`).
   - Small promo tile: `extension/store/assets/promo-small-440x280.png` (`440×280`).
   - Marquee promo tile (optional): `extension/store/assets/promo-marquee-1400x560.png` (`1400×560`).
