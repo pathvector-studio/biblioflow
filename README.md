@@ -6,9 +6,9 @@ A self-hosted paper manager and AI research assistant for researchers and labs. 
 
 Website: https://biblioflow.pathvector.dev
 
-> **New name.** BiblioFlow is now **Biblitide**, made by **Storydrift** (the GitHub organization moved from `pathvector-studio` to [`storydrift`](https://github.com/storydrift); old links redirect). So far the name has changed in the docs and in the MCP server, which becomes `biblitide-mcp` from the next release (`biblioflow-mcp` stays installable, and the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` still work; see [MCP](#search-embeddings-and-mcp)). The commands, the `~/biblioflow` directory, container names (`biblioflow-*`), the server's environment variables (`BIBLIOFLOW_*`, …), the browser extension and the website address are unchanged, so existing installs need no changes. What changes later, and how old names keep working, is in [specs/rename-biblitide.md](specs/rename-biblitide.md).
+> **New name.** BiblioFlow is now **Biblitide**, made by **Storydrift** (the GitHub organization moved from `pathvector-studio` to [`storydrift`](https://github.com/storydrift); old links redirect). So far the name has changed in the docs and in the MCP server, which is published as `biblitide-mcp` from v0.5.3 (`biblioflow-mcp` stays installable, and the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` still work; see [MCP](#search-embeddings-and-mcp)). The commands, the `~/biblioflow` directory, container names (`biblioflow-*`), the server's environment variables (`BIBLIOFLOW_*`, …), the browser extension and the website address are unchanged, so existing installs need no changes. What changes later, and how old names keep working, is in [specs/rename-biblitide.md](specs/rename-biblitide.md).
 
-> **Status: early preview (v0.5.2).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
+> **Status: early preview (v0.5.3).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
 
 ![A paper open in Biblitide: the PDF on the left with a highlighted passage, and the AI tab on the right with an answer whose citation badge jumped to that passage](docs/images/paper-ai.png)
 
@@ -400,7 +400,7 @@ claude mcp add biblitide \
   -- uvx biblitide-mcp
 ```
 
-From the next release the package is published on PyPI as [`biblitide-mcp`](https://pypi.org/project/biblitide-mcp/). Until then, the released version is [`biblioflow-mcp`](https://pypi.org/project/biblioflow-mcp/) (`uvx biblioflow-mcp`, with `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN`). `biblitide-mcp` still reads the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` when the new names are unset. To try the unreleased `main` instead, replace `uvx biblitide-mcp` with `uvx --from "git+https://github.com/storydrift/biblitide#subdirectory=mcp" biblitide-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
+From v0.5.3 the package is published on PyPI as [`biblitide-mcp`](https://pypi.org/project/biblitide-mcp/). Versions up to 0.5.2 were published as [`biblioflow-mcp`](https://pypi.org/project/biblioflow-mcp/); to move, change the command in your MCP client settings from `biblioflow-mcp` to `biblitide-mcp`. `biblitide-mcp` still reads the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` when the new names are unset. To try the unreleased `main` instead, replace `uvx biblitide-mcp` with `uvx --from "git+https://github.com/storydrift/biblitide#subdirectory=mcp" biblitide-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
 
 ## AI chat and figure explanations
 
@@ -522,7 +522,7 @@ Ask questions and share ideas in [GitHub Discussions](https://github.com/storydr
 
 Translation of selected text and the Zotero-parity features (books and other non-PDF items, duplicate merging, open-access PDFs, trash, saved searches, annotations exported to notes) are in place. What is still open (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
 
-- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on [PyPI](https://pypi.org/project/biblioflow-mcp/).
+- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). The MCP server is on PyPI as [`biblitide-mcp`](https://pypi.org/project/biblitide-mcp/) (formerly `biblioflow-mcp`).
 - **Plugins beyond outgoing webhooks**: later stages of the plugin system are still being designed.
 
 ## Security

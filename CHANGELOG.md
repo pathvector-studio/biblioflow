@@ -6,6 +6,10 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-31
+
+BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/biblitide`; old links redirect). This is also the first release of the MCP server on PyPI under its new name, **`biblitide-mcp`** (`uvx biblitide-mcp`). Existing installs need no changes.
+
 ### Added
 - Browser extension: an offline end-to-end regression test (`extension/test/publisher-flow.test.js`) runs every publisher-shaped fixture through the real page reader, the popup's inspect, and Save against a mocked publisher and BiblioFlow API. It checks that the PDF is fetched once from the page's PDF URL with the page's cookies and without the PAT, that the upload carries the identifier, and that a paywall (403) or HTML answer still saves a wishlist entry. New fixtures are picked up automatically. No real site is contacted.
 - Library: the search box now also searches the text inside your PDFs. Below the list, "Matches in PDF text" shows up to 20 matching passages grouped by paper, with the query words highlighted. Each page badge opens the PDF at that page and highlights the passage.
@@ -17,11 +21,11 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
 
 ### Changed
-- MCP server PyPI package preparation (`biblitide-mcp`): renamed the package in `mcp/` from `biblioflow-mcp` (`biblioflow_mcp`) to `biblitide-mcp` (`biblitide_mcp`), updated `mcp/pyproject.toml` metadata and `storydrift/biblitide` URLs, `mcp/uv.lock`, `scripts/check-mcp-dist.py`, `scripts/version.py`, `.github/workflows/ci.yml`, `.github/workflows/publish-mcp.yml`, and MCP docs (`README.md`, `mcp/README.md`, `docs/quickstart.md`, `LOCAL_DEV.md`, `scripts/with-env.sh`, `scripts/dev-setup.sh`, `.env.example`), and added `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` while keeping legacy `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` working with a one-line `stderr` deprecation notice (nothing tagged or published yet).
+- MCP server PyPI package preparation (`biblitide-mcp`): renamed the package in `mcp/` from `biblioflow-mcp` (`biblioflow_mcp`) to `biblitide-mcp` (`biblitide_mcp`), updated `mcp/pyproject.toml` metadata and `storydrift/biblitide` URLs, `mcp/uv.lock`, `scripts/check-mcp-dist.py`, `scripts/version.py`, `.github/workflows/ci.yml`, `.github/workflows/publish-mcp.yml`, and MCP docs (`README.md`, `mcp/README.md`, `docs/quickstart.md`, `LOCAL_DEV.md`, `scripts/with-env.sh`, `scripts/dev-setup.sh`, `.env.example`), and added `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` while keeping legacy `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` working with a one-line `stderr` deprecation notice. This release is the first one of `biblitide-mcp` on PyPI; the old `biblioflow-mcp` package is not updated by it.
 - Browser extension rename preparation: updated `extension/` manifest (`author: "Storydrift"`), `_locales/{en,ja}/messages.json`, `popup.html`, `options.html`, store listing/disclosure copy (`extension/store/`), and promo tile HTML templates to **Biblitide Clipper** / **Storydrift** (`storydrift/biblitide`), keeping `gecko.id`, permissions, storage keys, and `homepage_url` unchanged; documented re-review requirements and BOOTH listing rename drafts in `specs/rename-channels.md` (nothing submitted, published, or repriced).
-- BiblioFlow is now called **Biblitide**, made by **Storydrift**. The README, docs, security and support pages, issue forms and license notices use the new names, and links point to the `storydrift` GitHub organization (old `pathvector-studio` links redirect). Commands, container names, environment variables, the `biblioflow-mcp` package, the data directories and the website address are unchanged, so existing installs need no changes. The later steps are planned in `specs/rename-biblitide.md`.
+- BiblioFlow is now called **Biblitide**, made by **Storydrift**. The README, docs, security and support pages, issue forms and license notices use the new names, and links point to the `storydrift` GitHub organization (old `pathvector-studio` links redirect). Commands, container names, environment variables, the data directories and the website address are unchanged, so existing installs need no changes; only the MCP server's PyPI package has a new name (`biblitide-mcp`, see above). The later steps are planned in `specs/rename-biblitide.md`.
 - Profiled idle and light-load resource usage on a throwaway 8-container stack and reduced idle CPU by 59% (7.40% -> 3.01% of one core), eliminated idle log churn (~2.47 MB/day -> 0 B during idle windows), and cut `biblioflow-model-init` idle RAM by 30% (21.0 -> 14.7 MiB) by suppressing healthy `/healthz` access logs and no-op watch/auto-export cron ticks (`app/core/logging_filters.py`), lazy-importing `httpx` in `app/embedder/fetch.py`, and switching `biblioflow-frontend` to a `wget` healthcheck with 30s steady-state / 5s `start_interval` healthchecks; documented the measured RAM, CPU, log, and backup numbers in `README.md`, `specs/release-smoke.md`, and `specs/v0.5-public-docs-pages.md`.
-- First-run docs: `docs/quickstart.md` now lists Linux or macOS as the tested hosts (Windows and WSL2 are not tested) and `rsync` for backups, and the README links `mcp/README.md` and the `biblioflow-mcp` PyPI page.
+- First-run docs: `docs/quickstart.md` now lists Linux or macOS as the tested hosts (Windows and WSL2 are not tested) and `rsync` for backups, and the README links `mcp/README.md` and the `biblitide-mcp` PyPI page.
 - JANOG demo audit: the handout, video script and recorder no longer claim "zero external traffic by default" (metadata lookups to arXiv, CrossRef and Semantic Scholar are on by default; there is no telemetry), say the browser extension's store listings are still in review, drop narration timestamps from the video slides, and stop giving the fake papers arXiv-style IDs (an explicit ID is resolved online, so it could pull in a real paper's metadata). The field checklist gains a pre-departure section (rehearsing the live-demo runbook, pre-building for offline use, re-recording the video, checking the current version, no prices on paper).
 
 ### Fixed
@@ -29,6 +33,10 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Installer: when port 3000 was taken, rerunning with `BIBLIOFLOW_PORT=<free port>` (as the error and the quickstart say) did nothing because `.env` already existed. A rerun now moves `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS` to the new port and keeps the secrets, data and any other origins. Ports outside 1–65535 are refused.
 - Browser extension: the server URL in Settings now accepts a bare host such as `papers.example.com` or `localhost:3000` (https is assumed, http for localhost, IP addresses and `.local` names, and the field shows the address used). Before, Save settings was blocked by the browser and Test connection said the server refused the request; an invalid address now gets its own message with examples.
 - Browser extension: if the permission to reach the BiblioFlow server was withdrawn after setup (Firefox's add-on permissions, Chrome's site access), the popup now says so and points to Test connection to grant it again, instead of "Could not reach the server".
+
+### Upgrade notes
+- Server: no new `.env` keys, no new migrations and no manual steps; upgrade with `scripts/deploy.sh v0.5.3` as usual. The container healthchecks now use `start_interval`, which needs Docker Compose 2.20.2 or later (check with `docker compose version`); Docker Engine 25 or later applies it, older engines ignore it.
+- MCP server: change the command in your MCP client settings from `biblioflow-mcp` to `biblitide-mcp` (for example `uvx biblitide-mcp`). Rename `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` to `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` when convenient; the old names still work and print a one-line notice on `stderr`. Your server, data and tokens are not affected.
 
 ## [0.5.2] - 2026-12-31
 
@@ -346,7 +354,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/storydrift/biblioflow/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/storydrift/biblitide/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/storydrift/biblitide/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/storydrift/biblioflow/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/storydrift/biblioflow/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/storydrift/biblioflow/compare/v0.4.0...v0.5.0
