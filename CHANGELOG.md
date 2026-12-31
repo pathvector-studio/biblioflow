@@ -6,6 +6,10 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+
+- Library: the search box now also searches the text inside your PDFs. Below the list, "Matches in PDF text" shows up to 20 matching passages grouped by paper, with the query words highlighted. Each page badge opens the PDF at that page and highlights the passage.
+
 ## [0.5.2] - 2026-12-31
 
 ### Changed

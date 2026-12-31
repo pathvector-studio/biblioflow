@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CollectionsSidebar } from "@/components/library/collections-sidebar";
 import { DuplicatesView } from "@/components/library/duplicates-view";
+import { FulltextResults } from "@/components/library/fulltext-results";
 import { type LibraryFilters, SavedSearches } from "@/components/library/saved-searches";
 import { TrashView } from "@/components/library/trash-view";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
@@ -528,6 +529,9 @@ export function LibraryView() {
             </Button>
           </div>
         </div>
+
+        {/* 一覧の検索はタイトル・著者・識別子だけなので、同じ語で PDF の本文も探して下に出す */}
+        {!wishlistTab && <FulltextResults workspaceId={current.id} q={q} />}
           </>
         )}
       </section>
