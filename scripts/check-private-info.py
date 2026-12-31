@@ -42,6 +42,7 @@ PUBLIC_EMAILS = {
     "kaoru.nagashima.biz@gmail.com",  # Maintainer-approved public Code of Conduct contact (2026-12-30).
     # Planned public role addresses of the Storydrift trade name (rename decided 2026-12-31, specs/rename-channels.md).
     "info@storydrift.dev",
+    "hello@storydrift.dev",
     "security@storydrift.dev",
     "conduct@storydrift.dev",
     "dev@storydrift.dev",
