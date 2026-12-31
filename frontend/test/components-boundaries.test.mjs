@@ -221,7 +221,7 @@ describe("LibraryView paging, filter, permission, special-char, and error bounda
       workspaces: [WS_OWNER],
       queryClient: librarySeed(WS_OWNER.id, baseFilters, { items: [], total: 0 }),
     });
-    assert.ok(emptyHtml.includes(en.library.empty));
+    assert.ok(emptyHtml.includes(en.library.start.title));
     assert.ok(emptyHtml.includes(fmt(en.library.count, { from: 0, to: 0, total: 0 })));
     assert.ok(emptyHtml.includes(`aria-label="${en.library.prev}" disabled=""`));
     assert.ok(emptyHtml.includes(`aria-label="${en.library.next}" disabled=""`));
@@ -250,6 +250,41 @@ describe("LibraryView paging, filter, permission, special-char, and error bounda
     assert.ok(page1of51.includes(fmt(en.library.count, { from: 51, to: 51, total: 51 })));
     assert.ok(!page1of51.includes(`aria-label="${en.library.prev}" disabled=""`));
     assert.ok(page1of51.includes(`aria-label="${en.library.next}" disabled=""`));
+  });
+
+  it("guides the first paper only when the whole workspace is empty, and not for viewers", () => {
+    const editorHtml = renderWithProviders(React.createElement(LibraryView), {
+      workspaces: [WS_EDITOR],
+      queryClient: librarySeed(WS_EDITOR.id, baseFilters, { items: [], total: 0 }),
+    });
+    assert.ok(editorHtml.includes(en.library.start.addFirst));
+    assert.ok(editorHtml.includes('href="/add"'));
+    assert.ok(editorHtml.includes('href="/settings"'));
+    assert.ok(!editorHtml.includes(en.library.empty));
+
+    const viewerHtml = renderWithProviders(React.createElement(LibraryView), {
+      workspaces: [WS_VIEWER],
+      queryClient: librarySeed(WS_VIEWER.id, baseFilters, { items: [], total: 0 }),
+    });
+    assert.ok(viewerHtml.includes(en.library.start.viewerBody));
+    assert.ok(!viewerHtml.includes(en.library.start.addFirst));
+    assert.ok(!viewerHtml.includes('href="/add"'));
+
+    // 絞り込み・Wishlist タブでの 0 件は「空のワークスペース」ではない
+    const cases = [
+      [{ pathname: "/library", search: "?q=bgp" }, { ...baseFilters, q: "bgp" }],
+      [{ pathname: "/library", search: "?year=2024" }, { ...baseFilters, year: "2024" }],
+      [{ pathname: "/library", search: "?tab=wishlist" }, { ...baseFilters, status: "wishlist" }],
+    ];
+    for (const [nav, filters] of cases) {
+      const html = renderWithProviders(React.createElement(LibraryView), {
+        workspaces: [WS_OWNER],
+        nav,
+        queryClient: librarySeed(WS_OWNER.id, filters, { items: [], total: 0 }),
+      });
+      assert.ok(html.includes(en.library.empty), `expected plain empty for ${nav.search}`);
+      assert.ok(!html.includes(en.library.start.title), `unexpected guide for ${nav.search}`);
+    }
   });
 
   it("clamps negative and non-numeric page query parameters to 0", () => {

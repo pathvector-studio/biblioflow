@@ -31,6 +31,7 @@ import { CollectionsSidebar } from "@/components/library/collections-sidebar";
 import { DuplicatesView } from "@/components/library/duplicates-view";
 import { type LibraryFilters, SavedSearches } from "@/components/library/saved-searches";
 import { TrashView } from "@/components/library/trash-view";
+import { LibraryEmptyStart } from "@/components/library/library-empty";
 import { BibliographyDialog } from "@/components/bibliography/bibliography-dialog";
 import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { RetractionBadge } from "@/components/paper/retraction-badge";
@@ -224,6 +225,7 @@ export function LibraryView() {
   const total = papers.data?.total ?? 0;
   const allSelected = items.length > 0 && items.every((p) => selected.has(p.id));
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
+  const unfilteredAll = activeTab === "all" && !q && !status && !year && !tag && !collection && page === 0;
 
   function statusSelect(p: PaperLight, className: string) {
     return (
@@ -491,7 +493,8 @@ export function LibraryView() {
               {!papers.isPending && items.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-2 py-8 text-center text-muted-foreground">
-                    {t.library.empty}
+                    {/* 絞り込みなしで 0 件＝ワークスペースが空なので、最初の 1 本の入れ方を出す */}
+                    {unfilteredAll && total === 0 ? <LibraryEmptyStart canEdit={canEdit} /> : t.library.empty}
                   </td>
                 </tr>
               )}

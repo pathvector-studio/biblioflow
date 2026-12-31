@@ -139,6 +139,18 @@ export const en: Dict = {
     prev: "Previous page",
     next: "Next page",
     empty: "No matching papers.",
+    start: {
+      title: "This workspace has no papers yet",
+      intro: "Add your first paper. Each of these is on the Add page.",
+      upload: "Upload a PDF: the title, authors and year are filled in from the arXiv ID or DOI in the PDF.",
+      wishlist: "No PDF yet: add a DOI, arXiv ID or title to the Wishlist and attach the PDF later.",
+      importFile: "Coming from Zotero or a .bib file: import the bibliography file (BibTeX, RIS, CSL JSON, Zotero RDF).",
+      extension: "Saving from a publisher's page: create a token under \"API tokens\" in Settings and enter it in the browser extension.",
+      openSettings: "Open Settings",
+      addFirst: "Add your first paper",
+      next: "Once it is added, click its title in this list to open the PDF and add highlights and notes.",
+      viewerBody: "You can only view this workspace. Papers appear here when an owner or editor adds them.",
+    },
     deleteTitle: "Move this paper to the trash?",
     deleteBody:
       "It disappears from the list and search. Its annotations, tags, collections and PDF are kept, and you can restore it from the trash at any time.",
