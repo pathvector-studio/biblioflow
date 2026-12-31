@@ -6275,7 +6275,7 @@
     },
     "/api/v1/export": {
       "get": {
-        "description": "Download the papers matching the same filters as ``/papers/light`` as BibTeX, RIS or CSL JSON.",
+        "description": "Download the papers matching the same filters as ``/papers/light`` as BibTeX, RIS, CSL JSON or Zotero RDF.",
         "operationId": "export_papers_api_v1_export_get",
         "parameters": [
           {
@@ -6287,7 +6287,8 @@
               "enum": [
                 "bibtex",
                 "ris",
-                "csljson"
+                "csljson",
+                "zotero_rdf"
               ],
               "title": "Format",
               "type": "string"
