@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Changed
+- Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
+
 ### Added
 - Restore drill tooling for v1.0 criterion 5-2: `scripts/restore-drill.sh run [ref]` installs a throwaway instance, seeds it, backs it up, wipes the database, Valkey and library, restores with `scripts/restore.sh --check`/`--yes`, and checks every table, every library file, cookies, the PAT, login and search (passed twice on v0.5.1). The read-only `scripts/fingerprint.sh` prints per-table row checksums and library file hashes so a restore can be shown to be exact. The one-sitting production runbook is `specs/v1-restore-drill.md`.
 - JANOG self-guided demo package: Japanese 3–5 minute video storyboard/narration script (`specs/janog-demo-storyboard.md`), one-page printable handout draft with site/BOOTH/Sponsors QR placeholders (`specs/janog-handout.md`), and a one-command Playwright demo recorder against a throwaway fake-paper instance (`scripts/record-janog-demo.sh`, `scripts/demo/record.mjs`, `deploy/compose.demo.yml`).
