@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- Library: an empty workspace now shows how to add the first paper (upload a PDF, add a DOI or arXiv ID to the Wishlist, import a `.bib` file, or set up the browser extension) with an "Add your first paper" button. Viewers see that papers appear once an owner or editor adds them. Filtered searches with no results still say "No matching papers".
+
 ## [0.5.3] - 2026-12-31
 
 BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/biblitide`; old links redirect). This is also the first release of the MCP server on PyPI under its new name, **`biblitide-mcp`** (`uvx biblitide-mcp`). Existing installs need no changes.
@@ -19,7 +22,6 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 - Rename announcement drafts (`docs/rename-announcement.md`): short posts for X (personal, and the official `@storydrift_dev` in Japanese and English) and a Japanese blog post covering why the name changed (the old name was already in use), what Biblitide and Storydrift mean, how old URLs redirect, and what stays the same. Drafts only; nothing has been posted.
 - Rename preparation, mail / BOOTH / Chrome Web Store steps (`specs/rename-channels.md` §3.5, §4, §5.3–5.4): how to create `info@storydrift.dev` and the other role addresses with Cloudflare Email Routing while keeping the old `info@pathvector.dev` forwarding, why the BOOTH shop URL stays (a published shop's subdomain cannot be changed) and how to update the shop and item wording without touching the price, and the steps to submit the renamed extension to the Chrome Web Store. Nothing has been submitted, published or repriced.
 - Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
-- Library: an empty workspace now shows how to add the first paper (upload a PDF, add a DOI or arXiv ID to the Wishlist, import a `.bib` file, or set up the browser extension) with an "Add your first paper" button. Viewers see that papers appear once an owner or editor adds them. Filtered searches with no results still say "No matching papers".
 
 ### Changed
 - MCP server PyPI package preparation (`biblitide-mcp`): renamed the package in `mcp/` from `biblioflow-mcp` (`biblioflow_mcp`) to `biblitide-mcp` (`biblitide_mcp`), updated `mcp/pyproject.toml` metadata and `storydrift/biblitide` URLs, `mcp/uv.lock`, `scripts/check-mcp-dist.py`, `scripts/version.py`, `.github/workflows/ci.yml`, `.github/workflows/publish-mcp.yml`, and MCP docs (`README.md`, `mcp/README.md`, `docs/quickstart.md`, `LOCAL_DEV.md`, `scripts/with-env.sh`, `scripts/dev-setup.sh`, `.env.example`), and added `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` while keeping legacy `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` working with a one-line `stderr` deprecation notice. This release is the first one of `biblitide-mcp` on PyPI; the old `biblioflow-mcp` package is not updated by it.
