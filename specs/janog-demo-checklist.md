@@ -10,7 +10,7 @@
 
 | 状況 | 使う資材 | 所要時間 | 参照先 |
 |---|---|---:|---|
-| 離席中・多忙（無人で流す／手短に渡す） | 録画動画（ループ再生）＋ A4 ハンドアウト | 動画 約 1 分 20 秒〜4 分 15 秒（※下記 4 節） | `specs/janog-demo-storyboard.md` / `specs/janog-handout.md` |
+| 離席中・多忙（無人で流す／手短に渡す） | 録画動画（ループ再生）＋ A4 ハンドアウト | 動画 約 1 分 20 秒（※下記 4 節） | `specs/janog-demo-storyboard.md` / `specs/janog-handout.md` |
 | 対話できる（ブース・懇親会・LT） | 合成データ入り一時インスタンスでライブ実演 | 5〜8 分（MCP 省略時 4〜5 分） | `specs/demo-runbook.md` |
 
 ---
@@ -26,16 +26,19 @@
 | GitHub リポジトリ | `https://github.com/pathvector-studio/biblioflow` | 200 OK（実在） | そのまま使用可 |
 | GitHub Sponsors | `https://github.com/sponsors/pathvector-studio` | 200 OK（実在） | そのまま使用可 |
 | `biblioflow-mcp` (PyPI) | `uvx biblioflow-mcp` | 200 OK（PyPI 実在） | ライブデモ §4-5 で使用可 |
-| **BOOTH** | `https://[booth-url-placeholder]` | **未確定（プレースホルダ）** | **印刷前に確定 URL へ差し替え必須** |
+| **BOOTH** | `https://pathvector.booth.pm/items/9572186` | **確定済み（実 URL 反映済み）** | 印刷時に QR 画像を生成して貼り付け |
 
 ### 2.2 QR プレースホルダの扱い（`specs/janog-handout.md`）
 
-`specs/janog-handout.md` には 3 つのプレースホルダ（`[QR PLACEHOLDER: Site]` / `[QR PLACEHOLDER: BOOTH]` / `[QR PLACEHOLDER: Sponsors]`）と `https://[booth-url-placeholder]` が残っている。印刷前に必ず以下を完了する:
+`specs/janog-handout.md` には印刷時差し替え用の 3 つの貼り付け位置（`[QR PLACEHOLDER: Site]` / `[QR PLACEHOLDER: BOOTH]` / `[QR PLACEHOLDER: Sponsors]`）が定義されている。印刷前に必ず以下を完了する:
 
-- [ ] **Site**（`https://biblioflow.pathvector.dev`）と **Sponsors**（`https://github.com/sponsors/pathvector-studio`）の実 QR 画像を生成し差し替え、スマホで読み取りテストする。
-- [ ] **BOOTH URL が確定している場合**: `[booth-url-placeholder]` と `[QR PLACEHOLDER: BOOTH]` を実 URL・実 QR に差し替え、読み取りテストする。
-- [ ] **BOOTH URL が印刷締切に間に合わない場合（フォールバック）**: 未確定のまま印刷せず、BOOTH 列を **GitHub リポジトリ**（`https://github.com/pathvector-studio/biblioflow`）の QR に差し替えるか、2 列構成（公式サイト / GitHub Sponsors）へ縮めて印刷する。
-- [ ] 印刷用 PDF / HTML に `PLACEHOLDER` や `[booth-url-placeholder]` の文字列および末尾の HTML コメント（制作メモ）が残っていないことを目視確認する。
+- [ ] 以下のコマンド例で 3 種類の QR 画像を生成し、`specs/janog-handout.md` の「リンク・QR コード」表の対応列（`[QR PLACEHOLDER: ...]`）へ貼り付けて、スマホで読み取りテストする。
+  ```bash
+  qrencode -o qr-site.png     -s 8 "https://biblioflow.pathvector.dev"
+  qrencode -o qr-booth.png    -s 8 "https://pathvector.booth.pm/items/9572186"
+  qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/pathvector-studio"
+  ```
+- [ ] 印刷用 PDF / HTML に `PLACEHOLDER` の文字列および末尾の HTML コメント（制作メモ）や印刷用手順ブロックが残っていないことを目視確認する。
 
 ---
 
@@ -76,15 +79,15 @@
 | 対象 | ドキュメント記載 | 実測・内訳 | 整合状況と対処 |
 |---|---|---|---|
 | ライブデモ実演（`demo-runbook.md`） | 5〜8 分（MCP 省略時 4〜5 分） | §4 の 6 項目合計 **6.5 分**（1 + 1 + 1.5 + 1 + 1.5 + 0.5 分、MCP 省略時 **5 分**） | **整合**（表の「下記 4 章」は §4 全体を指す） |
-| 絵コンテ・ナレーション台本（`janog-demo-storyboard.md`） | 約 4 分 15 秒（255 秒） | Scene 0〜6 合計 **255 秒**（30+45+45+40+40+30+25 秒） | 台本内は整合 |
-| **自動録画動画**（`record-janog-demo.sh` / `DEMO_PACE=1.0`） | スライド内タイムスタンプは `0:00 – 4:15`、ハンドアウトは「約 4 分」 | 実録画 `janog-demo.webm` は **約 1 分 20 秒（77 秒）** | **不整合あり（要選択）** |
+| 絵コンテ・ナレーション台本（`janog-demo-storyboard.md`） | 実録画 約 1 分 20 秒（77 秒）／ナレーション版 約 4 分 15 秒（255 秒） | Scene 0〜6 合計 255 秒（音声収録時目安） | **整合**（実録画尺に統一済み） |
+| **自動録画動画**（`record-janog-demo.sh` / `DEMO_PACE=1.0`） | 約 1 分 20 秒（ハンドアウト・台本とも約 1 分 20 秒に統一） | 実録画 `janog-demo.webm` は **約 1 分 20 秒（77 秒）** | **整合** |
 
-### 動画尺の運用判断（出発前にどちらかを選ぶ）
+### 動画尺の運用方針（既定: 約 1 分 20 秒）
 
-- **案 A（ブース垂れ流し向き・現状の約 1 分 20 秒をそのまま使う）**:
-  - 無音ループ視聴では 1 分 20 秒のほうが立ち止まりやすい。この場合、ハンドアウトの「約 4 分のウォークスルー動画」を「約 1.5 分のウォークスルー動画」に直すと実物と一致する（スライド内バッジの `0:00 – 4:15` はナレーション版タイムスタンプと割り切るか、再録画時に外す）。
-- **案 B（絵コンテどおり約 4 分に揃える）**:
-  - `DEMO_PACE=3.0 scripts/record-janog-demo.sh` のようにペース倍率を上げて再録画すると、約 3.5〜4 分の尺になり、ハンドアウトおよびスライド表記と整合する。
+- **既定（ブース垂れ流し向き・約 1 分 20 秒をそのまま使う）**:
+  - 無音ループ視聴では 1 分 20 秒のほうが立ち止まりやすく、ハンドアウト・台本の表記も実録画（約 1 分 20 秒 / 約 77 秒）に統一済み。
+- **再録画する場合の選択肢（ナレーション版 約 4 分に揃える）**:
+  - `DEMO_PACE=3.0 scripts/record-janog-demo.sh` のようにペース倍率を上げて再録画すると、約 3.5〜4 分の尺になり、台本のナレーション版タイムスタンプ（`0:00 – 4:15`）と一致する。
 
 ---
 
