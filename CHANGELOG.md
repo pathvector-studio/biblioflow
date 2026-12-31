@@ -6,17 +6,24 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-31
+
 ### Changed
+- Rewrote `.env.example` comments to be English-first with concise Japanese maintainer notes while keeping every variable, default, and order unchanged.
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
 ### Added
 - Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
+- Restore drill tooling for v1.0 criterion 5-2: `scripts/restore-drill.sh run [ref]` installs a throwaway instance, seeds it, backs it up, wipes the database, Valkey and library, restores with `scripts/restore.sh --check`/`--yes`, and checks every table, every library file, cookies, the PAT, login and search (passed twice on v0.5.1). The read-only `scripts/fingerprint.sh` prints per-table row checksums and library file hashes so a restore can be shown to be exact. The one-sitting production runbook is `specs/v1-restore-drill.md`.
 - JANOG self-guided demo package: Japanese 3–5 minute video storyboard/narration script (`specs/janog-demo-storyboard.md`), one-page printable handout draft with site/BOOTH/Sponsors QR placeholders (`specs/janog-handout.md`), and a one-command Playwright demo recorder against a throwaway fake-paper instance (`scripts/record-janog-demo.sh`, `scripts/demo/record.mjs`, `deploy/compose.demo.yml`).
 - First-run onboarding: a new-user checklist in `docs/quickstart.md` (install, first paper via the app or the extension, where data and backups are, where to ask), linked from the README and the installer. The app now says which address to add to `CORS_ALLOWED_ORIGINS` instead of "no permission" when a change is refused by the origin check, and `create-user` states the 12–128 character password rule in its prompt.
 - Phase 1 shadow operation specification for the release-to-announcement graph (`specs/release-graph.md`), per-release state GitHub Issue template (`.github/ISSUE_TEMPLATE/release-state.yml`), output contracts (daily 3-line summary, max-5-line deduplicated stop notices), and `v0.5.1` shadow simulation (`specs/release-graph-shadow-v0.5.1.md`) without changing existing auto-release behavior or permissions.
 - Automated upgrade-path verification (`scripts/verify-upgrade-paths.sh`) covering `v0.4.0 -> v0.5.1` (migrations `0009 -> 0016`) and `v0.5.0 -> v0.5.1` (`0016 -> 0016`) with seeded workspaces, papers, trash, and webhooks plus verified rollback procedures and notes (`specs/release-smoke.md`).
 - GitHub Discussions operation guide and ready-to-post drafts (recommended categories, pinned Welcome and Install help threads, best-effort response policy aligned with `SUPPORT.md`, and Issues vs. Discussions triage rules in `specs/discussions-operation.md`), plus a first-run FAQ section in `README.md` (documentation only; nothing posted externally).
 - Automated real-TLS verification (`scripts/verify-real-tls.sh`, `deploy/compose.tls-check.yml`) confirming HTTP-to-HTTPS 308 redirect, HSTS, `Secure`/`HttpOnly`/`SameSite=lax` session cookie persistence and logout deletion over real TLS (and plain-HTTP non-transmission / spoofed `X-Forwarded-Proto` rejection on `:8080`), headless browser-extension DOM/network-blocker interference resilience tests (`extension/test/interference.test.js`), and updated known-limitations docs with a 5-step manual Firefox/Safari profile check procedure (`specs/release-smoke.md`, `specs/v0.5-public-docs-pages.md`, `specs/v0.5-public-docs.md`).
+
+### Changed
+- Profiled idle and light-load resource usage on a throwaway 8-container stack and reduced idle CPU by 59% (7.40% -> 3.01% of one core), eliminated idle log churn (~2.47 MB/day -> 0 B during idle windows), and cut `biblioflow-model-init` idle RAM by 30% (21.0 -> 14.7 MiB) by suppressing healthy `/healthz` access logs and no-op watch/auto-export cron ticks (`app/core/logging_filters.py`), lazy-importing `httpx` in `app/embedder/fetch.py`, and switching `biblioflow-frontend` to a `wget` healthcheck with 30s steady-state / 5s `start_interval` healthchecks; documented the measured RAM, CPU, log, and backup numbers in `README.md`, `specs/release-smoke.md`, and `specs/v0.5-public-docs-pages.md`.
 
 ### Security
 - Logs and error responses are safe to paste into bug reports: database errors are logged without the stored values their messages quote (e.g. webhook secrets), `422` responses no longer echo passwords, tokens or secrets, and the gateway drops Cloudflare Access credentials from its access and error logs (checked in CI by `scripts/check-gateway-log-redaction.sh`). The bug report template now asks for version, install method and logs, with redaction guidance (English and Japanese).
@@ -320,7 +327,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0

@@ -6,7 +6,7 @@ A self-hosted paper manager and AI research assistant for researchers and labs. 
 
 Website: https://biblioflow.pathvector.dev
 
-> **Status: early preview (v0.5.1).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
+> **Status: early preview (v0.5.2).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
 
 ![A paper open in BiblioFlow: the PDF on the left with a highlighted passage, and the AI tab on the right with an answer whose citation badge jumped to that passage](docs/images/paper-ai.png)
 
@@ -72,6 +72,14 @@ docker compose ps        # every service should become healthy
 ```
 
 Only one port is published to the host: the `biblioflow-gateway` (Caddy) on `BIND_ADDRESS:FRONTEND_PORT` (default http://127.0.0.1:3000). The database, Redis, the API and the frontend are not published. The gateway sends `/api/*` straight to the API and everything else to the frontend.
+
+### Resource usage
+
+Measured on a throwaway 8-container default stack (`EMBEDDING_PROVIDER=none`, `LLM_PROVIDER=none`, arm64 Docker 29.8.2; per-container breakdown in `specs/release-smoke.md`):
+
+- **RAM (semantic search off):** about **292 MiB** across all 8 containers right after boot (about **311 MiB** under light API/upload load; about 215 MiB on a long-running idle instance). Plan **1 GiB minimum / 2 GiB recommended** to leave room for PostgreSQL and the resource-limited PDF/CSL child processes (capped at 1 GiB). With optional local semantic search (`EMBEDDING_PROVIDER=local`, `int8`), add about **1 GiB** for the loaded embedder (**4 GiB total** recommended).
+- **CPU at idle:** about **3.0%** of one CPU core across all 8 containers combined.
+- **Disk, logs and backups:** about **2.1 GB** for the default container images on arm64 (plan **4–5 GB** free plus your PDFs and backups; add ~0.6 GB for the optional `int8` embedding model). Container logs are rotated at 10 MB × 5 files per service, and healthy idle probes / no-op watch ticks produce **0 B** of idle log churn (gateway access logs are ~810 B per request). Daily `scripts/backup.sh` snapshots hard-link unchanged PDFs (`rsync --link-dest`), so unchanged snapshots only add another compressed `pg_dump` (`db.dump`, ~61 KB on a small library).
 
 ### Updating
 

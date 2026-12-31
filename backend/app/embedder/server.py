@@ -20,6 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, StringConstraints
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.logging_filters import install_healthz_access_filter
 from app.embedder import spec
 
 logger = logging.getLogger("biblioflow.embedder")
@@ -145,6 +146,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        install_healthz_access_filter(("/healthz",))
         app.state.engine, app.state.model, app.state.model_state = None, None, ModelState.DISABLED
         task = None
         if engine is not None:
