@@ -7,7 +7,12 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Changed
-- JANOG demo audit: the handout, video script and recorder no longer claim "zero external traffic by default" (metadata lookups to arXiv, CrossRef and Semantic Scholar are on by default; there is no telemetry), say the browser extension's store listings are still in review, drop narration timestamps from the video slides, and stop giving the fake papers arXiv-style IDs (an explicit ID is resolved online, so it could pull in a real paper's metadata). The field checklist gains a pre-departure section (the live-demo runbook is still in PR #341, pre-building for offline use, re-recording the video, current version `v0.5.1`, no prices on paper).
+- JANOG demo audit: the handout, video script and recorder no longer claim "zero external traffic by default" (metadata lookups to arXiv, CrossRef and Semantic Scholar are on by default; there is no telemetry), say the browser extension's store listings are still in review, drop narration timestamps from the video slides, and stop giving the fake papers arXiv-style IDs (an explicit ID is resolved online, so it could pull in a real paper's metadata). The field checklist gains a pre-departure section (the live-demo runbook is still in PR #341, pre-building for offline use, re-recording the video, checking the current version, no prices on paper).
+
+## [0.5.2] - 2026-12-31
+
+### Changed
+- Rewrote `.env.example` comments to be English-first with concise Japanese maintainer notes while keeping every variable, default, and order unchanged.
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
 ### Added
@@ -20,9 +25,6 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ### Security
 - Logs and error responses are safe to paste into bug reports: database errors are logged without the stored values their messages quote (e.g. webhook secrets), `422` responses no longer echo passwords, tokens or secrets, and the gateway drops Cloudflare Access credentials from its access and error logs (checked in CI by `scripts/check-gateway-log-redaction.sh`). The bug report template now asks for version, install method and logs, with redaction guidance (English and Japanese).
-
-### Changed
-- Rewrote `.env.example` comments to be English-first with concise Japanese maintainer notes while keeping every variable, default, and order unchanged.
 
 ## [0.5.1] - 2026-12-30
 
@@ -323,7 +325,8 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0
