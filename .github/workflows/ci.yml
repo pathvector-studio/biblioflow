@@ -122,12 +122,12 @@ jobs:
           uv venv "$RUNNER_TEMP/mcp-smoke"
           uv pip install --python "$RUNNER_TEMP/mcp-smoke/bin/python" dist/*.whl
           set +e
-          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblioflow-mcp" 2>&1)"
+          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblitide-mcp" 2>&1)"
           code=$?
           set -e
           echo "exit=$code stderr=$err"
           test "$code" = 2
-          grep -q 'BIBLIOFLOW_URL' <<<"$err"
+          grep -q 'BIBLITIDE_URL' <<<"$err"
 
   # VERSION is the one place the version is set (scripts/version.py); a release tag must be v$(cat VERSION).
   version:

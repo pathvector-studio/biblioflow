@@ -1,14 +1,32 @@
-"""Minimal async HTTP client for the BiblioFlow API. Never logs or echoes credentials."""
+"""Minimal async HTTP client for the Biblitide API. Never logs or echoes credentials."""
 
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 
 TIMEOUT = 30.0
+
+LEGACY_ENV_NOTICE = (
+    "biblitide-mcp: BIBLIOFLOW_URL / BIBLIOFLOW_TOKEN are deprecated; "
+    "rename them to BIBLITIDE_URL / BIBLITIDE_TOKEN."
+)
+
+
+def _read(env: dict[str, str], suffix: str) -> tuple[str, bool]:
+    """Read BIBLITIDE_<suffix>, falling back to the old BIBLIOFLOW_<suffix>.
+
+    Returns the stripped value and whether it came from the old name. The new name wins when both are set.
+    """
+    new = env.get(f"BIBLITIDE_{suffix}", "").strip()
+    if new:
+        return new, False
+    old = env.get(f"BIBLIOFLOW_{suffix}", "").strip()
+    return old, bool(old)
 
 
 class ApiError(Exception):
@@ -26,15 +44,19 @@ class Config:
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
         env = dict(os.environ) if env is None else env
-        url = env.get("BIBLIOFLOW_URL", "").strip().rstrip("/")
-        token = env.get("BIBLIOFLOW_TOKEN", "").strip()
+        url, url_legacy = _read(env, "URL")
+        url = url.rstrip("/")
+        token, token_legacy = _read(env, "TOKEN")
         if not url or not token:
             raise ApiError(
-                "BIBLIOFLOW_URL and BIBLIOFLOW_TOKEN must be set "
-                "(BIBLIOFLOW_URL と BIBLIOFLOW_TOKEN を環境変数で指定してください)."
+                "BIBLITIDE_URL and BIBLITIDE_TOKEN must be set "
+                "(BIBLITIDE_URL と BIBLITIDE_TOKEN を環境変数で指定してください。"
+                "旧名 BIBLIOFLOW_URL / BIBLIOFLOW_TOKEN も使えます)."
             )
         if not url.startswith(("http://", "https://")):
-            raise ApiError("BIBLIOFLOW_URL must start with http:// or https://")
+            raise ApiError("BIBLITIDE_URL must start with http:// or https://")
+        if url_legacy or token_legacy:
+            print(LEGACY_ENV_NOTICE, file=sys.stderr)
         cf_id = env.get("CF_ACCESS_CLIENT_ID", "").strip() or None
         cf_secret = env.get("CF_ACCESS_CLIENT_SECRET", "").strip() or None
         if bool(cf_id) != bool(cf_secret):
@@ -76,11 +98,11 @@ class BiblioflowClient:
             response = await self._http.request(method, path, params=clean, json=json)
         except httpx.TimeoutException:
             raise ApiError(
-                "The BiblioFlow server did not answer in time (サーバーが時間内に応答しませんでした)."
+                "The Biblitide server did not answer in time (サーバーが時間内に応答しませんでした)."
             ) from None
         except httpx.HTTPError as exc:
             raise ApiError(
-                f"Could not reach the BiblioFlow server: {type(exc).__name__} (サーバーに接続できません)."
+                f"Could not reach the Biblitide server: {type(exc).__name__} (サーバーに接続できません)."
             ) from None
         return self._check(response, text=text), response.headers
 
@@ -120,18 +142,18 @@ class BiblioflowClient:
             detail = _detail(response)
             raise ApiError(f"Invalid request: {detail or 'validation failed'} (リクエストが不正です).")
         if status >= 400:
-            raise ApiError(f"BiblioFlow returned HTTP {status} (サーバーエラー).")
+            raise ApiError(f"Biblitide returned HTTP {status} (サーバーエラー).")
         if text:
             if not response.headers.get("content-type", "").startswith("text/plain"):
                 raise ApiError(
-                    "The server did not answer with text; check BIBLIOFLOW_URL "
-                    "(テキストではない応答です。BIBLIOFLOW_URL を確認してください)."
+                    "The server did not answer with text; check BIBLITIDE_URL "
+                    "(テキストではない応答です。BIBLITIDE_URL を確認してください)."
                 )
             return response.text
         if "json" not in response.headers.get("content-type", ""):
             raise ApiError(
-                "The server did not answer with JSON; check BIBLIOFLOW_URL "
-                "(JSON ではない応答です。BIBLIOFLOW_URL を確認してください)."
+                "The server did not answer with JSON; check BIBLITIDE_URL "
+                "(JSON ではない応答です。BIBLITIDE_URL を確認してください)."
             )
         return response.json()
 

@@ -35,19 +35,19 @@
 
 PyPI のプロジェクト名は変更できない。新しいプロジェクト `biblitide-mcp` を作り、旧 `biblioflow-mcp` は案内だけを出す最後の版を公開してから止める。
 
-### 2.1 リポジトリ側（改名 spec で行う。ここでは前提として列挙）
-- `mcp/pyproject.toml`: `name = "biblitide-mcp"`、`[project.scripts]` に `biblitide-mcp`、モジュールは `biblitide_mcp`。`authors` を `Storydrift` に、`[project.urls]` を新 URL に。
-- 移行期間は、旧コマンド名 `biblioflow-mcp` を `[project.scripts]` に残すか（決めること 3）。
-- 環境変数 `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` は、新名 `BIBLITIDE_*` を読みつつ旧名もしばらく受け付けるか（決めること 4）。MCP クライアントの設定を書き換えずに済むかどうかがここで決まる。
-- `scripts/check-mcp-dist.py`・`publish-mcp.yml` のパッケージ名・成果物名（`biblitide_mcp-X.Y.Z-*`）。
+### 2.1 リポジトリ側（準備 PR で更新済み／未公開）
+- `mcp/pyproject.toml`: `name = "biblitide-mcp"`、`description`・`keywords` を新名（旧名併記）へ、`[project.scripts]` に `biblitide-mcp`、モジュールは `biblitide_mcp`、`authors` を `Storydrift` に、`[project.urls]` の GitHub URL を `https://github.com/storydrift/biblitide` に更新済み（`Homepage` は新サイト公開まで `https://biblioflow.pathvector.dev` を据え置き）。
+- 環境変数 `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` を優先しつつ、旧名 `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` も受け付けて `stderr` に 1 行の移行案内を出すように対応済み。
+- `scripts/check-mcp-dist.py`・`scripts/version.py`・`.github/workflows/ci.yml`・`.github/workflows/publish-mcp.yml` のパッケージ名・成果物名（`biblitide_mcp-X.Y.Z-*`）・`environment.url`（`https://pypi.org/p/biblitide-mcp`）を更新済み。
+- `README.md`・`mcp/README.md`・`docs/quickstart.md`・`LOCAL_DEV.md`・`scripts/with-env.sh`・`scripts/dev-setup.sh`・`.env.example` の参照を `biblitide-mcp` に更新済み。
 
 ### 2.2 保守者の手順: Trusted Publisher の登録（新プロジェクト）
 - [ ] <https://pypi.org/project/biblitide-mcp/> が 404（未取得）であることを確認する。取られていたら名前を決め直す（タイポスクワット対策として、取得後すぐ公開まで進める）。
 - [ ] PyPI の **Your account → Publishing → Add a new pending publisher** に登録する。API トークンは発行しない。
   - PyPI Project Name: `biblitide-mcp`
   - Owner: `storydrift`（改名後の組織名。OIDC のクレームは現在の owner / repository 名で発行されるので、旧名 `pathvector-studio` で登録すると交換に失敗する）
-  - Repository name: `biblioflow`（リポジトリも改名するなら改名後の名前。決めること 12）
-  - Workflow name: `publish-mcp.yml`（ファイル名を変えるなら変えた後の名前）
+  - Repository name: `biblitide`（改名後のリポジトリ名。旧名 `biblioflow` のままだと OIDC 交換に失敗する）
+  - Workflow name: `publish-mcp.yml`
   - Environment name: `pypi`
 - [ ] GitHub の Environment `pypi`（Required reviewers・タグ `v*.*.*` のみ）はそのまま使える。名前を変える場合は、**タグを push する前に**新しい Environment を同じ保護ルールで作る（存在しない Environment は保護なしで自動作成されるため。`specs/mcp-pypi-publishing.md` Step C）。
 - [ ] PyPI の組織（Organization）を `Storydrift` で作るか決める（決めること 5）。作るなら、公開後に `biblitide-mcp` を組織へ移す。
@@ -77,13 +77,12 @@ Install the new package instead:
     uvx biblitide-mcp
 
 In your MCP client settings, change the command from `biblioflow-mcp` to `biblitide-mcp`.
-<!-- 決めること 4 の結果に合わせて、どちらかを残す -->
-The environment variables `BIBLIOFLOW_URL` and `BIBLIOFLOW_TOKEN` still work. / Rename the environment variables to `BIBLITIDE_URL` and `BIBLITIDE_TOKEN`.
+The environment variables `BIBLIOFLOW_URL` and `BIBLIOFLOW_TOKEN` still work (a one-line deprecation notice on `stderr` asks you to rename them to `BIBLITIDE_URL` and `BIBLITIDE_TOKEN`).
 
 This last release only installs `biblitide-mcp` and prints a notice when it starts. Your BiblioFlow / Biblitide server, its data and your tokens are not affected.
 
 - New package: https://pypi.org/project/biblitide-mcp/
-- Changelog: <new repository URL>/blob/main/CHANGELOG.md
+- Changelog: https://github.com/storydrift/biblitide/blob/main/CHANGELOG.md
 
 ---
 
