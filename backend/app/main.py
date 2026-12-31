@@ -12,6 +12,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core import log_redaction
 from app.core.errors import register_exception_handlers
+from app.core.logging_filters import install_healthz_access_filter
 from app.core.queue import close_arq_pool
 from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.core.redis import close_redis
@@ -29,6 +30,7 @@ IMPORT_PATHS = ("/api/v1/imports", "/api/v1/imports/preview")  # bibliography fi
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    install_healthz_access_filter(("/api/v1/healthz",))
     problem = get_settings().llm_config_problem
     if problem:  # chat stays off (503 llm_disabled) instead of the API refusing to start
         logging.getLogger("biblioflow.llm").warning("AI chat is disabled: %s (set LLM_PROVIDER=none to silence)", problem)
