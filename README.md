@@ -389,7 +389,7 @@ docker compose exec biblioflow-api python -m app.cli reindex --all --embeddings-
 
 Without `--embeddings-only`, `reindex` extracts the text again (`--all`, or `--paper <paper-id>` for one paper).
 
-`mcp/` contains `biblioflow-mcp`, an MCP server (stdio) for Claude Code and other MCP clients. It is a thin client of the HTTP API: it needs a personal access token (Settings > API tokens; `read:papers`, plus `write:papers` for `add_note`) and no LLM key. Tools: `search_library` (with `mode`; results show which lists matched and whether semantic search was unavailable), `list_papers`, `get_paper`, `read_pages`, `list_annotations`, `format_bibliography` (a reference list in a citation style for chosen papers or filters), `add_note`. Text that comes from papers is wrapped in `<paper_context>` tags, which the client is told to treat as data, not instructions.
+[`mcp/`](mcp/README.md) contains `biblioflow-mcp`, an MCP server (stdio) for Claude Code and other MCP clients. It is a thin client of the HTTP API: it needs a personal access token (Settings > API tokens; `read:papers`, plus `write:papers` for `add_note`) and no LLM key. Tools: `search_library` (with `mode`; results show which lists matched and whether semantic search was unavailable), `list_papers`, `get_paper`, `read_pages`, `list_annotations`, `format_bibliography` (a reference list in a citation style for chosen papers or filters), `add_note`. Text that comes from papers is wrapped in `<paper_context>` tags, which the client is told to treat as data, not instructions.
 
 ```bash
 claude mcp add biblioflow \
@@ -398,7 +398,7 @@ claude mcp add biblioflow \
   -- uvx biblioflow-mcp
 ```
 
-`biblioflow-mcp` is on PyPI; to try the unreleased `main` instead, replace `uvx biblioflow-mcp` with `uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
+`biblioflow-mcp` is on [PyPI](https://pypi.org/project/biblioflow-mcp/); to try the unreleased `main` instead, replace `uvx biblioflow-mcp` with `uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
 
 ## AI chat and figure explanations
 
@@ -520,7 +520,7 @@ Ask questions and share ideas in [GitHub Discussions](https://github.com/pathvec
 
 Translation of selected text and the Zotero-parity features (books and other non-PDF items, duplicate merging, open-access PDFs, trash, saved searches, annotations exported to notes) are in place. What is still open (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
 
-- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on PyPI.
+- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on [PyPI](https://pypi.org/project/biblioflow-mcp/).
 - **Plugins beyond outgoing webhooks**: later stages of the plugin system are still being designed.
 
 ## Security
