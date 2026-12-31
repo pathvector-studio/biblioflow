@@ -21,6 +21,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Security
 - Logs and error responses are safe to paste into bug reports: database errors are logged without the stored values their messages quote (e.g. webhook secrets), `422` responses no longer echo passwords, tokens or secrets, and the gateway drops Cloudflare Access credentials from its access and error logs (checked in CI by `scripts/check-gateway-log-redaction.sh`). The bug report template now asks for version, install method and logs, with redaction guidance (English and Japanese).
 
+### Changed
+- Rewrote `.env.example` comments to be English-first with concise Japanese maintainer notes while keeping every variable, default, and order unchanged.
+
 ## [0.5.1] - 2026-12-30
 
 ### Changed
