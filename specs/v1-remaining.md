@@ -127,6 +127,7 @@
 - **うみ・エージェントで準備可**:
   - （#168 でマージ済み）R10 のスクリーンショットと小プロモタイル: `BF_INSTANCE` を分けた一時インスタンス（偽データ・オープンアクセス論文）で撮影し、`extension/store/screenshots/` に配置済み。
   - （検証・記録済み #173）提出用 zip の作成（`node extension/build.mjs`）と `node scripts/check-extension.mjs`・`node --test 'extension/test/*.test.js'`・zip 中身の確認（版 `0.4.0`）。提出前の最新版での再ビルドは公開時に実施。
+  - 保存フローの通し検証: 拡張側（フィクスチャ → ページの読み取り → inspect → save、API はメモリ上の偽物）は `extension/test/publisher-flow.test.js`（#356）。API 側は `backend/tests/test_extension_clip_flow.py` で、拡張と同じ形のリクエスト（PAT のみ・Cookie と Origin なし、multipart の `file`=`paper.pdf`・`workspace_id`・`identifier`、metadata-only の識別子 → タイトルへの切り替え）を実際の API に送り、拡張が読む応答（`id`・`has_pdf`・`created_at`、409 の `paper_id`、`paper_in_trash`、401/403/404）と、保存した論文がライブラリの検索（`/papers/light` の `q`・`status=wishlist`）で見つかることまでを確認する。実際のブラウザ・出版社サイト・ストア版は対象外。
 - **次の一手**: 6-0 の決定は 2026-12-30 に確定（プライバシーポリシーは `https://biblioflow.pathvector.dev/privacy` で公開済み、データ使用の申告は案 A＝`extension/store/cws-privacy-form.md`、デモ環境なし＝`extension/store/reviewer-notes.md`）。残りはかおるのデベロッパー登録・掲載文面の最終確認・提出。
 
 ### 6-3. Firefox Add-ons（AMO）
