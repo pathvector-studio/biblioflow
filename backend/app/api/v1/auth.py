@@ -13,7 +13,7 @@ from app.core.redis import get_redis
 from app.core.security import create_access_token, hash_password, password_needs_rehash, verify_password
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, MeResponse, PasswordChangeRequest, RegisterRequest
+from app.schemas.auth import LoginRequest, MeResponse, PasswordChangeRequest, RegisterRequest, SetupStatus
 from app.schemas.user import UserOut
 from app.services.users import create_user
 
@@ -126,6 +126,17 @@ async def change_password(
 @router.get("/me", response_model=MeResponse)
 async def me(principal: Principal = Depends(get_principal)) -> MeResponse:
     return MeResponse(user=UserOut.model_validate(principal.user), auth_method=principal.auth_method, scopes=sorted(principal.scopes))
+
+
+@router.get("/setup-status", response_model=SetupStatus)
+async def setup_status(db: AsyncSession = Depends(get_db)) -> SetupStatus:
+    """Unauthenticated: lets the login page tell a fresh install to run `create-user`.
+
+    Reveals only whether the instance has any user; once one exists it is always false,
+    so it cannot be used to probe accounts.
+    """
+    any_user = (await db.execute(select(User.id).limit(1))).scalar_one_or_none()
+    return SetupStatus(needs_first_user=any_user is None)
 
 
 @router.post("/register", response_model=UserOut, status_code=201)

@@ -4057,6 +4057,19 @@
         "title": "SearchStatus",
         "type": "object"
       },
+      "SetupStatus": {
+        "properties": {
+          "needs_first_user": {
+            "title": "Needs First User",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needs_first_user"
+        ],
+        "title": "SetupStatus",
+        "type": "object"
+      },
       "StyleOut": {
         "properties": {
           "id": {
@@ -5556,6 +5569,28 @@
           }
         },
         "summary": "Register",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/setup-status": {
+      "get": {
+        "description": "Unauthenticated: lets the login page tell a fresh install to run `create-user`.\n\nReveals only whether the instance has any user; once one exists it is always false,\nso it cannot be used to probe accounts.",
+        "operationId": "setup_status_api_v1_auth_setup_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Setup Status",
         "tags": [
           "auth"
         ]

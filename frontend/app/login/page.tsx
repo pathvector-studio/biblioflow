@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, describeError } from "@/lib/api";
 import { useI18n, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,34 @@ import { Select } from "@/components/ui/select";
 function safeNext(raw: string | null): string {
   if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw;
   return "/library";
+}
+
+const CREATE_USER_CMD =
+  "docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin";
+const QUICKSTART_URL = "https://github.com/storydrift/biblioflow/blob/main/docs/quickstart.md";
+
+/** Shown only on a fresh install (no user yet), so the first visitor knows to run create-user. */
+function FirstUserHint() {
+  const { t } = useI18n();
+  const { data } = useQuery({
+    queryKey: ["auth", "setup-status"],
+    queryFn: () => api.get<{ needs_first_user: boolean }>("/auth/setup-status"),
+    retry: false,
+    staleTime: Infinity,
+  });
+  if (!data?.needs_first_user) return null;
+  return (
+    <div role="status" className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/15 p-3 text-sm">
+      <p className="font-medium text-amber-800 dark:text-amber-300">{t.login.firstUserTitle}</p>
+      <p>{t.login.firstUserBody}</p>
+      <pre className="whitespace-pre-wrap break-all rounded bg-muted p-2 font-mono text-xs">
+        {CREATE_USER_CMD}
+      </pre>
+      <a className="underline" href={QUICKSTART_URL} target="_blank" rel="noreferrer">
+        {t.login.firstUserDocs}
+      </a>
+    </div>
+  );
 }
 
 export default function LoginPage() {
@@ -55,6 +83,7 @@ export default function LoginPage() {
             <option value="en">English</option>
           </Select>
         </div>
+        <FirstUserHint />
         <div className="space-y-1.5">
           <Label htmlFor="email">{t.login.email}</Label>
           <Input
