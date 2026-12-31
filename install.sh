@@ -152,18 +152,20 @@ main() {
     ref="$(latest_tag)" || die "Cannot reach ${repo}. Check your network and retry."
     ref="${ref:-main}"
   fi
+  # Files git writes must stay world-readable whatever the caller's umask (e.g. 077): the containers run as
+  # other users and read the bind-mounted configs (deploy/Caddyfile, db/init). Only the git commands get 022.
   if [ -d "$dir/.git" ]; then
     info "Updating existing checkout in ${dir}"
     if [ -n "$(git -C "$dir" status --porcelain --untracked-files=no)" ]; then
       die "${dir} has local changes. Commit or stash them, then retry."
     fi
     git -C "$dir" fetch -q --depth 1 origin "$ref"
-    git -C "$dir" checkout -q FETCH_HEAD
+    (umask 022 && git -C "$dir" checkout -q FETCH_HEAD)
   elif [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
     die "${dir} exists and is not a BiblioFlow checkout. Set BIBLIOFLOW_DIR to another path."
   else
     info "Cloning ${repo} (${ref}) into ${dir}"
-    git clone -q --depth 1 --branch "$ref" "$repo" "$dir"
+    (umask 022 && git clone -q --depth 1 --branch "$ref" "$repo" "$dir")
   fi
   cd "$dir"
   if [ ! -f docker-compose.yml ] || [ ! -f .env.example ]; then

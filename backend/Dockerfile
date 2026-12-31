@@ -34,12 +34,15 @@ RUN groupadd --gid "${GID}" app \
  && chown -R app:app /data /models
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
-COPY pyproject.toml alembic.ini ./
-COPY alembic ./alembic
-COPY app ./app
+# --chmod: COPY keeps the build context's file modes, so a checkout made under umask 077 (files 600, dirs 700)
+# would leave the code unreadable for the non-root user (PermissionError on `alembic upgrade` / import).
+# Root-owned and read-only for everyone else; X keeps directories traversable. tests/test_dockerfile.py checks this.
+COPY --chmod=u=rwX,go=rX pyproject.toml alembic.ini ./
+COPY --chmod=u=rwX,go=rX alembic ./alembic
+COPY --chmod=u=rwX,go=rX app ./app
 # Pre-compiled: the root filesystem is read-only, and the PDF parser child process imports app on every upload.
 RUN python -m compileall -q app
-COPY tests ./tests
+COPY --chmod=u=rwX,go=rX tests ./tests
 USER app
 EXPOSE 8000
 # --forwarded-allow-ips=* is safe only because this container is never published:
