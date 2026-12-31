@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- Release-to-announcement graph, Phase 2 preparation: an offline state-transition core (`scripts/release_graph.py`, `specs/release-graph.md` §6) that enforces the graph's edges, retry limits, R4/R12 approval gates, the 3-call + 1-regeneration LLM budget, Personal X draft-only rule, and deduplicated 5-line stop / 3-line daily notices, with a `replay` command for shadow runs. It makes no network calls and publishes nothing.
+
 ### Changed
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
