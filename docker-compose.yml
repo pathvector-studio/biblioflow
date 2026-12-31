@@ -69,9 +69,11 @@ services:
       - biblioflow-internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 5s
+      interval: 30s
       timeout: 5s
       retries: 10
+      start_period: 15s
+      start_interval: 5s
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -91,9 +93,11 @@ services:
       - biblioflow-internal
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
-      interval: 5s
+      interval: 30s
       timeout: 3s
       retries: 10
+      start_period: 10s
+      start_interval: 5s
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -106,10 +110,11 @@ services:
       - "8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/healthz', timeout=3)"]
-      interval: 10s
+      interval: 30s
       timeout: 5s
       retries: 6
       start_period: 20s
+      start_interval: 5s
 
   biblioflow-worker:
     <<: *backend-common
@@ -123,10 +128,11 @@ services:
       - biblioflow-plugins
     healthcheck:
       test: ["CMD", "python", "-c", "import os,redis; redis.Redis.from_url(os.environ['REDIS_URL']).ping()"]
-      interval: 15s
+      interval: 30s
       timeout: 5s
       retries: 5
       start_period: 15s
+      start_interval: 5s
 
   # Downloads the pinned embedding model once (about 0.6 GB for int8, from the project's GitHub Release; sha256-
   # verified, nothing is converted) into the `models` volume, writes the READY marker last, then exits. Needs the
@@ -184,10 +190,11 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
-      interval: 10s
+      interval: 30s
       timeout: 5s
       retries: 6
       start_period: 20s
+      start_interval: 5s
     restart: unless-stopped
 
   biblioflow-frontend:
@@ -216,11 +223,12 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
       timeout: 5s
       retries: 6
       start_period: 10s
+      start_interval: 5s
     restart: unless-stopped
 
   # The only service published to the host. Three listeners:
@@ -260,10 +268,11 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gateway-healthz"]
-      interval: 10s
+      interval: 30s
       timeout: 5s
       retries: 6
       start_period: 5s
+      start_interval: 5s
     restart: unless-stopped
 
   # Optional: expose the app through Cloudflare Tunnel (outbound only, no open ports).
