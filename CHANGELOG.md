@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- Library: an empty workspace now shows how to add the first paper (upload a PDF, add a DOI or arXiv ID to the Wishlist, import a `.bib` file, or set up the browser extension) with an "Add your first paper" button. Viewers see that papers appear once an owner or editor adds them. Filtered searches with no results still say "No matching papers".
+
 ### Fixed
 - Browser extension: a successful "Test connection" now also saves the URL and token ("Connected and saved"). Before, settings were kept only by "Save", so a new user who tested, saw "Connected" and closed the page got "Set your Biblitide URL and API token first" in the popup.
 - First-run docs: `docs/quickstart.md` names the folder to load (`extension/dist/chrome`, or `extension/dist/firefox/manifest.json`) and has a "Find your papers again" section: the library's search box filters by title, authors and identifiers and shows matches in the PDF text below the list, and the same text search is available from the AI page, MCP and `GET /api/v1/search`, once a new PDF's text has been extracted.
