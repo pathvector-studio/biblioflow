@@ -22,7 +22,7 @@ const METADATA_CHUNKS = new Set(["tEXt", "iTXt", "zTXt", "tIME", "eXIf"]);
 
 const ASSETS = [
   { file: join(store, "screenshots", "01-popup-on-paper.png"), kind: "screenshot" },
-  { file: join(store, "screenshots", "02-saved-open-in-biblioflow.png"), kind: "screenshot" },
+  { file: join(store, "screenshots", "02-saved-open-in-biblitide.png"), kind: "screenshot" },
   { file: join(store, "screenshots", "03-settings.png"), kind: "screenshot" },
   { file: join(here, "promo-small-440x280.png"), kind: "tile", size: [440, 280] },
   { file: join(here, "promo-marquee-1400x560.png"), kind: "tile", size: [1400, 560] },
