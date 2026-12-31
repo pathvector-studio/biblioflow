@@ -29,7 +29,7 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 # ブラウザで http://localhost:3000 を開いてログイン（インストーラが最後に表示する URL）
 ```
 
-最新のリリースタグ（2026-12-31 時点で `v0.5.1`）が入ります。手順の詳細とつまずいたときの対処は `docs/quickstart.md`。
+最新のリリースタグ（2026-12-31 時点で `v0.5.2`）が入ります。手順の詳細とつまずいたときの対処は `docs/quickstart.md`。
 
 ---
 
@@ -56,6 +56,6 @@ qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/pathvector-studio"
 
 <!-- 制作メモ（配布版では削除）:
 - 印刷前に `QR PLACEHOLDER` 文字列およびこの HTML コメントを削除する。
-- 版数（`v0.5.1`。`v0.5.2` のタグが打たれたら直す）とストアの状況（審査中）は印刷直前に `specs/janog-demo-checklist.md` の 0 章で確かめて直す。価格（BOOTH・Sponsors の金額）は古くなるので紙に書かない。
+- 版数（`v0.5.2`。新しいタグが打たれたら直す）とストアの状況（審査中）は印刷直前に `specs/janog-demo-checklist.md` の 0 章で確かめて直す。価格（BOOTH・Sponsors の金額）は古くなるので紙に書かない。
 - A4 1枚に収まる分量に抑えている。HTML/PDF 化する場合は余白 15mm・本文 10.5pt 目安。
 -->
