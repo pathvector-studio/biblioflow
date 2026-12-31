@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Fixed
+- Installer: when port 3000 was taken, rerunning with `BIBLIOFLOW_PORT=<free port>` (as the error and the quickstart say) did nothing because `.env` already existed. A rerun now moves `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS` to the new port and keeps the secrets, data and any other origins. Ports outside 1–65535 are refused.
+
 ### Changed
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
