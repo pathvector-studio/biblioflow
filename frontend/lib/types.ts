@@ -69,6 +69,20 @@ export interface SearchStatus {
   degraded: boolean;
 }
 
+export interface SearchHit {
+  paper_id: string;
+  workspace_id: string;
+  title: string;
+  year: number | null;
+  citekey: string | null;
+  chunk_id: string;
+  page_number: number;
+  section: string | null;
+  snippet: string;
+  score: number;
+  matched: string[];
+}
+
 export interface OpenAccessStatus {
   enabled: boolean;
   problem: string | null;

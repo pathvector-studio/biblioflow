@@ -137,7 +137,7 @@ lines = [
     ("F2", 16, title[:68]),
     ("F2", 16, title[68:].strip()) if len(title) > 68 else None,
     ("F1", 11, f"Authors: {authors}"),
-    ("F1", 10, f"Synthetic Demo Identifier: {ident}  (Fake Paper for BiblioFlow JANOG Demo)"),
+    ("F1", 10, f"Synthetic demo label: {ident}  (Fake Paper for BiblioFlow JANOG Demo)"),
     ("F1", 10, "--------------------------------------------------------------------------------"),
     ("F2", 12, "1. Abstract"),
 ]
@@ -193,9 +193,12 @@ PY
 make_fake_pdf "$work/clipper-paper.pdf" \
   "Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics" \
   "Sato, Kenji; Takahashi, Miki" \
-  "2501.00401" \
+  "demo-bgp-evpn" \
   "Large multi-tenant Clos fabrics rely on BGP EVPN control planes to distribute MAC and IP reachability across leaf switches. This synthetic study evaluates hierarchical route reflection topologies, BGP convergence latency under link flaps, and control-plane memory usage."
 
+# Labels are deliberately not arXiv IDs or DOIs, and no `identifier` is sent: an explicit identifier is
+# resolved online and trusted, so a made-up arXiv ID would import the real paper that owns it. Without one
+# the upload gets an internal BF- identifier.
 seed_paper() {
   local ident="$1" title="$2" authors_json="$3" year="$4" venue="$5" status="$6" tags_json="$7" body="$8"
   local pdf_file="$work/${ident}.pdf"
@@ -204,7 +207,6 @@ seed_paper() {
   pid="$(curl -fsS -H "Authorization: Bearer $pat" \
     -F "file=@$pdf_file;type=application/pdf" \
     -F "workspace_id=$ws_id" \
-    -F "identifier=$ident" \
     "$base/papers/upload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
   local payload
   payload="$(python3 - "$title" "$authors_json" "$year" "$venue" "$status" "$tags_json" "$body" <<'PY'
@@ -233,25 +235,25 @@ PY
   printf '%s' "$pid"
 }
 
-p_rpki="$(seed_paper "2411.00912" \
+p_rpki="$(seed_paper "demo-rpki" \
   "RPKI Route Origin Validation Deployment Patterns Across Regional IXPs" \
   '["Tanaka, Hiroki", "Suzuki, Aoi"]' 2024 \
   "Journal of Synthetic Internet Operations" "read" '["BGP", "RPKI", "IXP"]' \
   "We analyze synthetic RPKI ROA coverage and Route Origin Validation filtering behavior across regional Internet Exchange Points and BGP route servers.")"
 
-p_srv6="$(seed_paper "2409.00318" \
+p_srv6="$(seed_paper "demo-srv6" \
   "SRv6 uSID Compression Overhead in Metro Aggregation Networks" \
   '["Watanabe, Ren", "Ito, Sakura"]' 2024 \
   "Proc. FakeNet Engineering" "reading" '["SRv6", "Routing"]' \
   "This synthetic study benchmarks SRv6 micro-SID header compression overhead, MTU impact, and hardware forwarding latency in metro aggregation topologies.")"
 
-p_quic="$(seed_paper "2406.00745" \
+p_quic="$(seed_paper "demo-quic" \
   "Passive QUIC Loss Telemetry at 400G Backbone Links" \
   '["Yamamoto, Taro", "Nakamura, Yui"]' 2024 \
   "Synthetic Measurement Workshop" "unread" '["QUIC", "Telemetry"]' \
   "We evaluate passive spin-bit and loss-bit QUIC telemetry sampling on synthetic 400G backbone links without decrypting user payloads.")"
 
-p_opt="$(seed_paper "2403.00520" \
+p_opt="$(seed_paper "demo-optical" \
   "Cross-Layer Optical and IP Failure Correlation in Wide-Area Backbones" \
   '["Kobayashi, Daiki", "Kato, Emi"]' 2024 \
   "Synthetic Transactions on Network Reliability" "read" '["Optical", "BGP", "Reliability"]' \
