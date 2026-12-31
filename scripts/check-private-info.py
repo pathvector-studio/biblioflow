@@ -45,6 +45,8 @@ PUBLIC_EMAILS = {
     "security@storydrift.dev",
     "conduct@storydrift.dev",
     "dev@storydrift.dev",
+    # Role address of the former trade name, kept forwarding after the rename (specs/rename-channels.md §5.4).
+    "info@pathvector.dev",
 }
 PUBLIC_HOSTS = {"biblioflow.pathvector.dev"}
 MDNS_ALLOWED = {"dev-host.local"}

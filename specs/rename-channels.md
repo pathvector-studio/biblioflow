@@ -17,7 +17,7 @@
 | BOOTH | `https://pathvector.booth.pm/items/9572186` | 公開中（JANOG の配布物から QR でリンク） |
 | サイト | `https://biblioflow.pathvector.dev`（`install.sh` の配信、プライバシーポリシー `/privacy`） | 公開中。拡張の `homepage_url` とストアのプライバシーポリシー URL がここを指す |
 | GitHub | 組織・リポジトリとも**改名済み**: `storydrift/biblitide`（旧 `pathvector-studio/biblioflow` / `storydrift/biblioflow` からは GitHub が転送する） | PyPI の既存の Trusted Publisher は旧 owner / repo 名で登録されている（§2.3） |
-| 連絡先 | 屋号のドメインのメールはまだない | `CODE_OF_CONDUCT.md`・`SECURITY.md`・ストアの開発者連絡先は、新しいアドレスができたら差し替える |
+| 連絡先 | 屋号のドメインのメールはまだない。旧屋号の `info@pathvector.dev`（転送のみ）は移行後も転送を維持する（§5.4） | `CODE_OF_CONDUCT.md`・`SECURITY.md`・ストアの開発者連絡先は、新しいアドレスができたら差し替える |
 
 ---
 
@@ -142,6 +142,27 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 - [ ] AMO: プロフィールの表示名・連絡先を変え、新しい zip を出し、Product Page の名前・説明・スラッグ・ホームページ・プライバシーポリシー・サポートのメールを更新する。
 - [ ] 公開後、両ストアで新しい名前が表示され、既存のインストールが更新で新しい名前になることをきれいなプロファイルで確かめる。
 
+### 3.5 Chrome Web Store: 名前を変えた版の提出手順（保守者が行う。この PR では提出しない）
+
+前提:
+- ストアの表示名は manifest の `name`（`__MSG_ext_name__` → `_locales/{en,ja}/messages.json` の `ext_name`）から決まる。デベロッパーダッシュボードの「ストアの掲載情報」では名前を直接編集できないので、**新しいパッケージの提出が必須**。
+- 審査中（Pending review）の item には新しいパッケージを上げられない。審査中の版を差し替えるなら「Cancel review」で取り下げてから上げる（§3.3 の案 B）。案 A なら、審査中の版が通って公開されてから次の手順に進む。ダッシュボードの表示は変わることがあるので、そのときの画面の文言で確かめる。
+- 拡張の版はルートの `VERSION` から作られる（`extension/build.mjs` の `readVersion()`）。前回提出した `0.5.0` 以下の版は受け付けられないので、**`VERSION` を上げたリリースのコミット**から zip を作る（リリースの手順は `RELEASING.md`）。
+- 開発者の連絡先メールを `dev@storydrift.dev` にするなら、§5 の転送が先に動いていること（確認メールを受け取る必要がある）。
+
+手順:
+1. [ ] リリースのコミットで `npm --prefix extension run build` → `npm --prefix extension run check` を実行し、`extension/dist/biblioflow-clipper-chrome-<version>.zip` を作る（zip のファイル名は改名 spec で変わる場合がある。ストアの表示には影響しない）。展開した `manifest.json` の `name` が `__MSG_ext_name__`、`_locales/en/messages.json` と `_locales/ja/messages.json` の `ext_name` が `Biblitide Clipper` であることを確かめる。
+2. [ ] ストア画像を新しい名前で作り直す（§3.1: `extension/store/assets/render.sh` でプロモタイル、スクリーンショット 3 枚を再撮影し、`node extension/store/assets/verify.mjs` を通す）。
+3. [ ] プライバシーポリシーの公開ページ（`https://biblioflow.pathvector.dev/privacy`）の本文を `extension/store/privacy.md` と同じにする。
+4. [ ] [デベロッパーダッシュボード](https://chrome.google.com/webstore/devconsole) で**既存の item**（BiblioFlow Clipper）を開く。新しい item は作らない（item ID・ストアの URL・既存の利用者への自動更新を保つため）。
+5. [ ] 「パッケージ」→「新しいパッケージをアップロード」で手順 1 の zip を上げる。アップロード後、item の名前の表示が **Biblitide Clipper** になり、版が上がっていることを確かめる。
+6. [ ] 「ストアの掲載情報」を言語ごと（English・日本語）に更新する: 説明（`extension/store/listing-en.md` / `listing-ja.md`）、スクリーンショット、プロモタイル（小 440×280・マーキー 1400×560）、公式 URL・サポート URL（`https://github.com/storydrift/biblitide`）。カテゴリは変えない。
+7. [ ] 「プライバシーへの取り組み」: 単一用途の説明・権限の理由・データの使用（`extension/store/cws-privacy-form.md`）の製品名を確かめる。権限は変えていないので、チェック項目は前回と同じ。プライバシーポリシー URL は手順 3 のページ。
+8. [ ] 「アカウント」: 開発者の表示名（Publisher name）を **Storydrift** に、連絡先メールを新しいアドレスにする（確認メールのリンクを開く）。確認済みのウェブサイトを item に関連付けている場合は「提供元」がドメイン名で表示されるので、表示名の変更が反映されないことがある。
+9. [ ] 「審査に提出」する。**審査通過後に自動で公開しない**（手動で公開する）設定を選び、告知（§6）と公開の時期を合わせられるようにする。
+10. [ ] 審査を通ったら公開し、ストアのページ（英語・日本語）で名前・説明・画像・提供元を確かめる。既存のインストールで拡張を更新し、名前が変わり設定（サーバー URL・PAT）が残っていることを確かめる。
+- 差し戻されたら、理由に応じて掲載情報か zip を直して出し直す。名前の変更が理由の差し戻し（名称と画像・説明の不一致など）は §3.2 の表を見直す。
+
 ---
 
 ## 4. BOOTH: ショップ URL と商品の表記
@@ -153,8 +174,9 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 
 ### 4.2 ショップ URL（サブドメイン）（決めること 8）
 - 案 A（推奨）: **ショップ URL は当面変えず**、ショップ名と商品の表記だけ変える。印刷済みの JANOG 配布物の QR（`specs/janog-handout.md`）が `pathvector.booth.pm/items/9572186` を指しているため、URL を変えると QR が切れるおそれがある。
-- 案 B: ショップ URL を `storydrift.booth.pm` に変える。変更できるか・旧 URL からリダイレクトされるかは BOOTH の現行の仕様を変更前に確認する（**要確認**。リダイレクトがないなら、配布物の QR は商品 ID の URL `https://booth.pm/ja/items/9572186` のようなショップ名に依存しない形を使う）。
-- 商品の URL（商品 ID `9572186`）は商品名を変えても変わらない前提（**要確認**）。
+- 案 B: ショップ URL を `storydrift.booth.pm` に変える。**BOOTH のヘルプ（pixiv ヘルプセンター）によると、ショップ URL（サブドメイン）は一度でも公開したショップでは変更できない**（2026-12-31 時点の調べ。非公開に戻しても変えられない）。変えるにはショップ（pixiv アカウント）を作り直すしかなく、商品 ID `9572186`・販売履歴・フォロワーが引き継がれず、旧 URL からの転送もない。したがって**案 B は採らない**（案 A 一択）。実際に変える場合だけ、先にヘルプの現行の記述を確かめる。
+- ショップ名（表示名）・アイコン・紹介文はショップ URL と別で、いつでも変えられる。商品名・説明を変えても商品の URL（商品 ID `9572186`）は変わらない。
+- 配布物の QR を今後作り直すときは、ショップのサブドメインに依存しない `https://booth.pm/ja/items/9572186` も候補にする（開けることを確かめてから使う）。
 
 ### 4.3 商品の表記変更案（公開・価格変更はしない）
 
@@ -194,9 +216,16 @@ Biblitide は、Docker Compose 1 つで自分の PC やサーバーに置ける�
 - ブラウザ拡張の画面が写っている画像がある場合は、新名（`Biblitide Clipper`）のキャプチャに合わせる。
 
 ### 4.4 保守者の手順
-- [ ] 決めること 8 を決める。案 B なら、先に BOOTH の仕様（変更可否・リダイレクト）を確認する。
-- [ ] ショップ名・プロフィール・商品名・説明・画像・リンクを更新する（価格は触らない）。
-- [ ] 公開状態のまま、旧 URL と新 URL（案 B のとき）が開けることを確かめる。リポジトリ内の BOOTH の URL（`specs/janog-*.md`・`CHANGELOG.md` の記録は残す）を必要なら直す。
+- [ ] 決めること 8 を確定する（§4.2 のとおり、公開済みのショップは URL を変えられないので案 A）。
+- [ ] 作業前に、現在のショップ・商品ページ（ログアウトした状態）を保存またはスクリーンショットしておく。戻すときに使う。
+- [ ] **ショップ情報**: BOOTH にログイン →「ショップ管理」→ ショップの設定（ショップ情報の編集）で、ショップ名を **Storydrift** に、紹介文を §4.3 の案に、アイコン・ヘッダー画像を必要なら差し替えて保存する。ショップ URL の欄は触らない。
+- [ ] **商品**: 「商品管理」→ 商品 `9572186` の編集で、次だけを変えて保存する。
+  - 商品名・商品説明（§4.3 の案）・商品画像（§4.3 の変更点）・タグ（`Biblitide` を足す。`BiblioFlow` は移行期間は残す）。
+  - **変えない**: 価格・販売形式・バリエーション・在庫・配布ファイル・公開状態。保存前に、価格欄とバリエーションが作業前と同じであることを見直す。
+  - 配布ファイルの中身に旧名がある場合の差し替えは、この作業に含めない（必要なら別に判断する）。
+- [ ] 保存後、ログアウトした状態（またはプライベートウィンドウ）で `https://pathvector.booth.pm/` と `https://pathvector.booth.pm/items/9572186` を開き、ショップ名・商品名・説明・画像・リンクが新しい表記になり、価格が作業前と同じであることを確かめる。印刷済みの QR からも開けることを確かめる。
+- [ ] 連絡先を載せるなら `info@storydrift.dev`（§5 の転送が動いてから）。旧 `info@pathvector.dev` が載っていた場合も転送は残す（§5.4）。
+- [ ] リポジトリ内の BOOTH の URL は変わらないので直さない（`specs/janog-*.md`・`CHANGELOG.md` の記録はそのまま）。
 
 ---
 
@@ -218,7 +247,45 @@ Biblitide は、Docker Compose 1 つで自分の PC やサーバーに置ける�
 - [ ] DNS を設定する: MX（方式の指示どおり）、SPF（`v=spf1 include:<provider> -all`）、DKIM（送信する場合）、DMARC（最初は `v=DMARC1; p=none; rua=mailto:<報告先>` で様子を見て、問題がなければ `quarantine` 以上へ）。
 - [ ] 各アドレスへ外部から送って受信を確かめ、送信するなら SPF / DKIM / DMARC が pass することをヘッダーで確かめる。
 - [ ] 受信したメールの扱い（誰が・どこで読むか）を決め、`security@` は見落とさない受信箱に転送する。
-- [ ] リポジトリ内のアドレスの差し替え（`CODE_OF_CONDUCT.md`・`SECURITY.md`・`extension/store/privacy.md`・ストアの文面）は別 PR で行う。屋号のアドレスは公開してよい情報だが、`scripts/check-private-info.py` の許可リストに足す必要があるかを PR の CI で確かめる。
+- [ ] リポジトリ内のアドレスの差し替え（`CODE_OF_CONDUCT.md`・`SECURITY.md`・`extension/store/privacy.md`・ストアの文面）は別 PR で行う。屋号のアドレス（`info@` / `security@` / `conduct@` / `dev@storydrift.dev`）と旧 `info@pathvector.dev` は `scripts/check-private-info.py` の許可リストに入れてある。
+
+### 5.3 Cloudflare Email Routing で作る手順（案 A のとき。保守者が行う）
+
+Email Routing は受信したメールを確認済みの受信箱へ**転送するだけ**（送信はできない）。無料。ダッシュボードのメニュー名は変わることがあるので（「Email」→「Email Routing」、または「Compute」→「Email Service」→「Email Routing」）、そのときの画面と [Cloudflare のドキュメント](https://developers.cloudflare.com/email-routing/) で確かめる。
+
+前提:
+- [ ] `storydrift.dev` を取得し、Cloudflare にゾーンとして追加してネームサーバーを Cloudflare にしてある（Email Routing は Cloudflare の DNS で管理しているゾーンだけで使える）。
+- [ ] `storydrift.dev` に既存の MX がない（ほかのメールサービスを使っていない）。ある場合、有効化のときに削除を求められる。
+
+手順:
+1. [ ] ダッシュボードで `storydrift.dev` を選び、Email Routing を開いて有効化（「Get started」/「Onboard Domain」）する。
+2. [ ] **転送先（Destination addresses）**: 転送先の受信箱を追加し、届いた確認メールの「Verify email address」を開く。転送先はアカウント単位なので、`pathvector.dev` で確認済みの受信箱があればそのまま選べる（追加し直さない）。
+3. [ ] **DNS**: 画面の案内に従ってレコードを自動で追加する（MX `route1/2/3.mx.cloudflare.net`、SPF の TXT `v=spf1 include:_spf.mx.cloudflare.net ~all`、DKIM の TXT。値は画面に出たものを使う）。追加後、Email Routing の設定画面で DNS の状態がすべて有効になっていることを確かめる。これらのレコードは手で編集しない。
+4. [ ] **ルーティングルール（Custom addresses）**: 「Create address」で次を 1 つずつ作る。動作はすべて「Send to an email」、転送先は手順 2 の受信箱。
+
+   | カスタムアドレス | 転送先 | 備考 |
+   |---|---|---|
+   | `info` | 普段読む受信箱 | 一般の問い合わせ |
+   | `security` | 見落とさない受信箱（通知を有効にする） | `SECURITY.md` に載せるかは決めること 9 |
+   | `conduct` | 保守者だけが読む受信箱 | 行動規範の報告 |
+   | `dev`（任意） | 普段読む受信箱 | PyPI・CWS・AMO・GitHub の連絡先 |
+
+5. [ ] **Catch-all**: 最初は無効（または「Drop」）にする。迷惑メールを受けないためで、タイプミスのアドレスは届かなくなる。必要になったら有効にする。
+6. [ ] **DMARC**: `_dmarc.storydrift.dev` に TXT `v=DMARC1; p=none; rua=mailto:<報告先>` を足して様子を見る（§5.2）。屋号のアドレスから送信しない間は、なりすまし対策として、報告を見て問題がなければ `p=quarantine` 以上に上げる。
+7. [ ] **受信の確認**: 外部のメールアカウントから 4 つのアドレスに 1 通ずつ送り、転送先に届くこと、Email Routing の概要（アクティビティのログ）に「転送済み」と出ることを確かめる。届かないときはログの理由（SPF・DMARC で拒否など）を見る。
+8. [ ] 返信の方法を決める。Email Routing だけでは屋号のアドレスから送れないので、当面は転送先のアドレスから返信するか、送信できるサービス（案 B、または転送先のメールサービスの「別のアドレスから送信」＋ SMTP 中継）を別に用意する（決めること 10）。
+
+### 5.4 旧 `info@pathvector.dev` の転送を維持する
+
+旧アドレスは JANOG の配布物・BOOTH・過去のやり取りに残っているので、新しいアドレスを作った後も**転送を止めない**。
+
+- [ ] `pathvector.dev` のゾーンの Email Routing（ルーティングルール `info`・MX・SPF・DKIM の DNS レコード）は**変更・削除しない**。`storydrift.dev` の作業は別のゾーンなので、`pathvector.dev` の設定には触れずに済む。
+- [ ] 転送先は、新アドレスと同じ受信箱に**直接**向ける（推奨）。`info@pathvector.dev` → `info@storydrift.dev` → 受信箱 のように転送を重ねると、SPF・DMARC の失敗や遅延の原因になる。受信箱では宛先（To）でラベル・フィルタを分け、旧アドレス宛てに来たものが分かるようにする。
+- [ ] 転送先の受信箱（Destination address）は両方のゾーンで共有しているので、片方の作業で**転送先を削除しない**（削除すると `pathvector.dev` 側のルールも止まる）。
+- [ ] `pathvector.dev` のドメインの自動更新を有効にしておく。失効すると、第三者がドメインを取ってこのアドレス宛てのメールを受け取れてしまう。
+- [ ] 維持する期間を決める（目安: 旧アドレスが載った配布物・ページが残っている間。少なくとも 1 年）。止める前に、旧アドレス宛てのメールが来ていないことを受信箱のラベルで確かめる。
+- [ ] 公開している連絡先（サイト・BOOTH・ストア・各アカウント）は、新アドレスが受信できることを確かめてから `info@storydrift.dev` などに差し替える。旧アドレスは載せ直さない。
+- [ ] 旧アドレスへの問い合わせに返信するときは、新アドレスを案内する。
 
 ---
 
@@ -299,7 +366,7 @@ BiblioFlow は今日から **Biblitide** という名前になります。開発
 7. 拡張の表示名（案: Biblitide Clipper）。
 8. BOOTH のショップ URL を変えるか（§4.2。推奨 案 A）。
 9. `SECURITY.md` に `security@` を足すか（GitHub の非公開報告だけにするか）。
-10. メールの方式（§5.2。転送だけなら 案 A）。
+10. メールの方式（§5.2。転送だけなら 案 A、手順は §5.3）と、旧 `info@pathvector.dev` の転送を維持する期間（§5.4）。
 11. X の公式アカウントを屋号（Storydrift）で持つか、製品（Biblitide）で持つか。旧名のアカウントがあれば、改名か案内だけ残すか。
 12. GitHub の組織は `storydrift` に改名済み。リポジトリ名（`biblioflow`）も変えるか（PyPI の Trusted Publisher、`install.sh` の取得元、README・`pyproject.toml` の URL、`api-compat.yml` 等の参照に影響する。旧 URL は GitHub が転送するが、同名のリポジトリを旧組織に作ると転送が切れる）。
 
