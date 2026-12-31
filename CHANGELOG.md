@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Changed
+- Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
+
 ### Added
 - Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
 - JANOG self-guided demo package: Japanese 3–5 minute video storyboard/narration script (`specs/janog-demo-storyboard.md`), one-page printable handout draft with site/BOOTH/Sponsors QR placeholders (`specs/janog-handout.md`), and a one-command Playwright demo recorder against a throwaway fake-paper instance (`scripts/record-janog-demo.sh`, `scripts/demo/record.mjs`, `deploy/compose.demo.yml`).
