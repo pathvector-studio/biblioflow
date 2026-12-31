@@ -39,10 +39,24 @@ Pick whichever is easiest:
 - [ ] **No PDF yet**: Add > "Add to Wishlist from DOI / arXiv ID / title". Upload the PDF later and it attaches to the same paper.
 - [ ] **Coming from Zotero, Mendeley or a `.bib` file**: Add > "Import from a bibliography file" ([Export and import](../README.md#export-and-import)).
 - [ ] **From the publisher's page in your browser**: the browser extension ([Browser extension](../README.md#browser-extension)) saves the paper you are reading, with its PDF when your browser can download it.
-  1. Install it: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load it from the source as the README describes: in the install directory run `node extension/build.mjs` (needs Node.js), then "Load unpacked" in Chrome or "Load Temporary Add-on" in Firefox.
+  1. Install it: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load it from the source: in the install directory run `node extension/build.mjs` (needs Node.js). Then in Chrome open `chrome://extensions`, turn on Developer mode, "Load unpacked" and pick the folder `extension/dist/chrome` (not `extension/`). In Firefox open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on" and pick `extension/dist/firefox/manifest.json` (it is removed when Firefox restarts).
   2. In BiblioFlow, Settings > "API tokens": create a token with `read:papers` and `write:papers`. It is shown once; copy it.
-  3. In the extension's settings, enter your BiblioFlow URL (for example `http://localhost:3000`) and the token, then press "Test connection".
+  3. In the extension's settings, enter your BiblioFlow URL (the address you open in the browser, for example `http://localhost:3000`) and the token, then press "Test connection" and allow the browser to contact that server. When it says "Connected and saved", the settings are kept.
   4. On a paper's page (arXiv, a journal article), press the toolbar button.
+
+## 3b. Find your papers again
+
+- [ ] The search box on the library page matches **title, authors, identifier (DOI / arXiv ID) and citekey** only, not the text inside the PDFs.
+- [ ] To search the **text inside your PDFs** (with page and position), use one of:
+  - the **AI** page in the top bar, once you have chosen an AI provider ([AI chat](../README.md#ai-chat-and-figure-explanations)); its answers link to the page they quote;
+  - the **MCP server** (`uvx biblioflow-mcp`) from Claude Code or another MCP client ([Search, embeddings and MCP](../README.md#search-embeddings-and-mcp));
+  - the **API** with a token that has `read:papers`:
+
+    ```bash
+    curl -sS -H "Authorization: Bearer bf_pat_..." "http://localhost:3000/api/v1/search?q=bgp+convergence"
+    ```
+
+  A new PDF becomes searchable shortly after upload, once the worker has extracted its text (`index_status` is `ready` in `GET /api/v1/papers/{id}`). Scanned PDFs without a text layer have no text to search.
 
 Optional, any time later: AI chat with your papers ([AI chat](../README.md#ai-chat-and-figure-explanations), off until you choose a provider) and the MCP server for Claude Code and other MCP clients (`uvx biblioflow-mcp`, see [Search, embeddings and MCP](../README.md#search-embeddings-and-mcp)).
 

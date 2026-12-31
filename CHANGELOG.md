@@ -9,6 +9,10 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ### Changed
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
+### Fixed
+- Browser extension: a successful "Test connection" now also saves the URL and token ("Connected and saved"). Before, settings were kept only by "Save", so a new user who tested, saw "Connected" and closed the page got "Set your BiblioFlow URL and API token first" in the popup.
+- First-run docs: `docs/quickstart.md` names the folder to load (`extension/dist/chrome`, or `extension/dist/firefox/manifest.json`) and explains that the library's search box matches title, authors and identifiers only, with the ways to search the text inside PDFs (AI page, MCP, `GET /api/v1/search`); the README's feature table says the same.
+
 ### Added
 - JANOG self-guided demo package: Japanese 3–5 minute video storyboard/narration script (`specs/janog-demo-storyboard.md`), one-page printable handout draft with site/BOOTH/Sponsors QR placeholders (`specs/janog-handout.md`), and a one-command Playwright demo recorder against a throwaway fake-paper instance (`scripts/record-janog-demo.sh`, `scripts/demo/record.mjs`, `deploy/compose.demo.yml`).
 - First-run onboarding: a new-user checklist in `docs/quickstart.md` (install, first paper via the app or the extension, where data and backups are, where to ask), linked from the README and the installer. The app now says which address to add to `CORS_ALLOWED_ORIGINS` instead of "no permission" when a change is refused by the origin check, and `create-user` states the 12–128 character password rule in its prompt.
