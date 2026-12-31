@@ -235,6 +235,7 @@ Biblitide は、Docker Compose 1 つで自分の PC やサーバーに置ける�
 | アドレス | 用途 | 置き換える場所 |
 |---|---|---|
 | `info@storydrift.dev` | 一般の問い合わせ、BOOTH・告知の連絡先 | サイト、BOOTH、告知 |
+| `hello@storydrift.dev` | 一般の問い合わせ（`info@` の別名） | 必要になったら |
 | `security@storydrift.dev` | 脆弱性の報告（`SECURITY.md`） | `SECURITY.md`（今は GitHub の非公開報告。メールを足すかは決めること 9） |
 | `conduct@storydrift.dev` | 行動規範の報告 | `CODE_OF_CONDUCT.md`（今は個人のアドレス。差し替えると公開リポジトリから個人のアドレスを外せる） |
 | `dev@storydrift.dev`（任意） | PyPI・CWS・AMO・GitHub の開発者連絡先 | 各アカウント設定 |
@@ -286,6 +287,28 @@ Email Routing は受信したメールを確認済みの受信箱へ**転送す�
 - [ ] 維持する期間を決める（目安: 旧アドレスが載った配布物・ページが残っている間。少なくとも 1 年）。止める前に、旧アドレス宛てのメールが来ていないことを受信箱のラベルで確かめる。
 - [ ] 公開している連絡先（サイト・BOOTH・ストア・各アカウント）は、新アドレスが受信できることを確かめてから `info@storydrift.dev` などに差し替える。旧アドレスは載せ直さない。
 - [ ] 旧アドレスへの問い合わせに返信するときは、新アドレスを案内する。
+
+### 5.5 作業記録（2026-12-31）
+
+方式は案 A（Cloudflare Email Routing、転送のみ）。転送先は保守者の副業用の受信箱（アドレスは公開リポジトリに書かない。`AGENTS.local.md` に記録する）。
+
+**エージェントが確認したこと**（公開 DNS の読み取りだけ）:
+- `storydrift.dev` のネームサーバーは Cloudflare（`*.ns.cloudflare.com`）。§5.3 の前提 1 は満たしている。
+- `storydrift.dev` には MX・TXT（SPF）・`_dmarc` の TXT がまだない。Email Routing は未有効で、既存のメールサービスとの衝突もない（前提 2 も満たしている）。
+- `pathvector.dev` の MX は `route1/2/3.mx.cloudflare.net` のまま（旧アドレスの転送は動いている。今回は触れていない）。
+
+**エージェントが行えなかったこと**: wrangler・Cloudflare API・1Password CLI は `.claude/hooks/guard.py` で毎回ユーザーの承認が要る操作で、委任のセッションでは承認を得られないため実行していない（ガードを迂回して API を直接叩くこともしていない）。Email Routing の有効化・ルールの作成は、次の手順を保守者がダッシュボードで行う。
+
+保守者が押す手順（§5.3 の具体化）:
+1. [ ] Cloudflare ダッシュボード →（アカウント）→ ドメイン一覧で `storydrift.dev` を選ぶ → 左メニューの「Email」→「Email Routing」（表記が「Compute」→「Email Service」の場合もある）→「Get started」/「Onboard Domain」。
+2. [ ] 最初のアドレスの入力を求められたら、カスタムアドレス `info`、転送先に副業用の受信箱を入れる。受信箱が未確認なら確認メールが届くので「Verify email address」を開く（`pathvector.dev` で確認済みの受信箱を使う場合はその一覧から選ぶ）。
+3. [ ] 「Add records and enable」で MX 3 件・SPF の TXT・DKIM の TXT を自動追加する。「Settings」で DNS の状態がすべて緑（Enabled）になっていることを確かめる。
+4. [ ] 「Routing rules」→「Custom addresses」→「Create address」で `hello` と `security` を同じ転送先（動作「Send to an email」）で作る。`conduct`・`dev` は必要になったら同じ手順で足す。
+5. [ ] 「Catch-all address」は無効（または「Drop」）のままにする。
+6. [ ] 「DNS」→「Records」→「Add record」で `TXT` `_dmarc` `v=DMARC1; p=none; rua=mailto:info@storydrift.dev` を追加する（報告は `info@` 経由で同じ受信箱に届く）。
+7. [ ] `pathvector.dev` のゾーンの Email Routing と、両ゾーンで共有している転送先（Destination addresses）は**変更・削除しない**（§5.4）。
+8. [ ] 外部のアカウント（転送先とは別の Gmail など）から `info@`・`hello@`・`security@storydrift.dev` に 1 通ずつ送り、受信箱に届くこと・Email Routing の「Overview」のログに「Forwarded」と出ることを確かめる。`info@pathvector.dev` にも 1 通送り、旧アドレスがまだ届くことを確かめる。
+9. [ ] 終わったら、エージェントに `dig +short MX storydrift.dev` と `_dmarc` の TXT を確かめさせ、この節のチェックを更新する。
 
 ---
 
