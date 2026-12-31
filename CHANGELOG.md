@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- Browser extension: an offline end-to-end regression test (`extension/test/publisher-flow.test.js`) runs every publisher-shaped fixture through the real page reader, the popup's inspect, and Save against a mocked publisher and BiblioFlow API. It checks that the PDF is fetched once from the page's PDF URL with the page's cookies and without the PAT, that the upload carries the identifier, and that a paywall (403) or HTML answer still saves a wishlist entry. New fixtures are picked up automatically. No real site is contacted.
+
 ## [0.5.2] - 2026-12-31
 
 ### Changed
