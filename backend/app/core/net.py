@@ -31,7 +31,7 @@ IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 ALLOWED_PORTS = frozenset({80, 443})
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
-USER_AGENT = "BiblioFlow/0.2 (+https://github.com/pathvector-studio/biblioflow)"
+USER_AGENT = "BiblioFlow/0.2 (+https://github.com/storydrift/biblioflow)"
 
 _BLOCKED_NETWORKS = tuple(
     ipaddress.ip_network(n)

@@ -11,10 +11,10 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 ### `mcp/`（`biblioflow-mcp`）
 - `mcp/pyproject.toml`（#134 で整備済み）:
-  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`、`authors = [{ name = "pathvector-studio" }]`、`keywords`、`classifiers`、`[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、ビルドバックエンドは `hatchling`（`[tool.hatch.build.targets.sdist]` の `only-include` で配布対象を明示、`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
+  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`、`authors = [{ name = "storydrift" }]`、`keywords`、`classifiers`、`[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、ビルドバックエンドは `hatchling`（`[tool.hatch.build.targets.sdist]` の `only-include` で配布対象を明示、`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
   - `mcp/LICENSE`（ルート `LICENSE` と同一）を同梱済み。
   - 実行時依存は `mcp>=1.2,<2` と `httpx>=0.27` の 2 つのみ。
-- `mcp/README.md`: #134 で単体完結の説明に拡充済み。PyPI 公開前のため、導入コマンドは `README.md` 本体と同じ `git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp` 形式を案内し、PyPI 公開後に `uvx biblioflow-mcp` へ切り替える（R6）。
+- `mcp/README.md`: #134 で単体完結の説明に拡充済み。PyPI 公開前のため、導入コマンドは `README.md` 本体と同じ `git+https://github.com/storydrift/biblioflow#subdirectory=mcp` 形式を案内し、PyPI 公開後に `uvx biblioflow-mcp` へ切り替える（R6）。
 - 版の同期: `scripts/version.py` の `COPIES` に `mcp/pyproject.toml` と `mcp/uv.lock` が含まれており、`VERSION` と同期・CI 検査されている。
 - CI・ワークフロー:
   - `.github/workflows/ci.yml` の `mcp` ジョブは `uv sync --frozen`・`ruff check`・`pytest` に加え、`uv build`・`scripts/check-mcp-dist.py`・隔離 venv への wheel インストールとエントリポイントのスモーク確認まで実施済み（#134）。`audit.yml` の `audit-mcp` は `pip-audit` とライセンス検査を行う。
@@ -42,7 +42,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 - [x] R1: **`mcp/pyproject.toml` と同梱ファイルの整備**:
   - `mcp/LICENSE`（ルート `LICENSE` と同一の MIT 本文）を配置し、`pyproject.toml` に `license = "MIT"`・`license-files = ["LICENSE"]` を明記する（sdist と wheel の `.dist-info/licenses/` の両方にライセンスが入るようにする）。
-  - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "pathvector-studio" }]`（個人メールアドレスは入れない）を追記する。
+  - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "storydrift" }]`（個人メールアドレスは入れない）を追記する。
   - `[tool.hatch.build.targets.sdist]` で配布対象を明示（`src/biblioflow_mcp`, `README.md`, `LICENSE`, `pyproject.toml`）し、`uv.lock` や開発用ファイルが不要に混入しないようにする（`tests/` を含めるかは保守者の判断に従う）。
 - [x] R2: **PyPI 向け `mcp/README.md` の充実**:
   - 単体で導入できるよう、概要、`uvx` / `pipx` / Claude Code（`claude mcp add`）での登録例（PyPI 公開前は `README.md` と同じ `git+` 形式を案内し、公開後に R6 で `uvx biblioflow-mcp` へ切替）、必要な環境変数（`BIBLIOFLOW_URL`, `BIBLIOFLOW_TOKEN`, 任意の `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）、提供ツール一覧、プライバシー・プロンプトインジェクション対策（`<paper_context>`）、リポジトリとセキュリティ報告先（`SECURITY.md`）へのリンクを英語で記載する。
@@ -183,7 +183,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 2. ~~新規ワークフロー・新規 Action の承認~~: `.github/workflows/publish-mcp.yml`（タグ push＋Environment `pypi` の承認ゲート）と `pypa/gh-action-pypi-publish`（SHA 固定）は 2026-12-30 に確定。
 3. **PyPI 側の準備と公開**:
    - PyPI アカウント作成・2FA 有効化・パッケージ名 `biblioflow-mcp` の空き確認。
-   - PyPI の Trusted Publishers（Pending Publisher）登録（リポジトリ `pathvector-studio/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
+   - PyPI の Trusted Publishers（Pending Publisher）登録（リポジトリ `storydrift/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
    - GitHub リポジトリ設定での `pypi` Environment 作成と Required reviewers 設定。
    - 初回および各リリース時の公開承認（および公開後の `uvx biblioflow-mcp` 動作確認）。
 4. **Chrome Web Store 側の準備と提出**:

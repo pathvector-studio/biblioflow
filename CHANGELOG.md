@@ -1,26 +1,45 @@
 # Changelog
 
-All notable changes to BiblioFlow are written here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/) as defined for BiblioFlow in [RELEASING.md](RELEASING.md#versioning).
+All notable changes to Biblitide (formerly BiblioFlow) are written here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/) as defined for Biblitide in [RELEASING.md](RELEASING.md#versioning).
 
 Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASING.md). Sections: Breaking (first, for changes that need action from users or API clients), Added, Changed, Deprecated, Removed, Fixed, Security, and **Upgrade notes** for anything an operator has to do (new `.env` keys, manual steps).
 
 ## [Unreleased]
 
 ### Added
+- Cross-version restore drill: `scripts/restore-drill.sh cross [old-ref]` backs up an older release (default: the newest tag with a different schema, v0.4.0 today), wipes the instance, restores with that release's scripts, upgrades with its `deploy.sh` to the current commit, and checks files, migration head, old cookies and the PAT, both users' API view, keyword search and login (passed v0.4.0 → main). It also confirms that restoring an old snapshot straight onto a newer version fails without changing anything (`specs/v1-restore-drill.md` H).
+
+## [0.5.3] - 2026-12-31
+
+BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/biblitide`; old links redirect). This is also the first release of the MCP server on PyPI under its new name, **`biblitide-mcp`** (`uvx biblitide-mcp`). Existing installs need no changes.
+
+### Added
+- Browser extension: an offline end-to-end regression test (`extension/test/publisher-flow.test.js`) runs every publisher-shaped fixture through the real page reader, the popup's inspect, and Save against a mocked publisher and BiblioFlow API. It checks that the PDF is fetched once from the page's PDF URL with the page's cookies and without the PAT, that the upload carries the identifier, and that a paywall (403) or HTML answer still saves a wishlist entry. New fixtures are picked up automatically. No real site is contacted.
+- Library: the search box now also searches the text inside your PDFs. Below the list, "Matches in PDF text" shows up to 20 matching passages grouped by paper, with the query words highlighted. Each page badge opens the PDF at that page and highlights the passage.
 - Release-to-announcement graph, Phase 2 preparation: an offline state-transition core (`scripts/release_graph.py`, `specs/release-graph.md` §6) that enforces the graph's edges, retry limits, R4/R12 approval gates, the 3-call + 1-regeneration LLM budget, Personal X draft-only rule, and deduplicated 5-line stop / 3-line daily notices, with a `replay` command for shadow runs. It makes no network calls and publishes nothing.
 - Restore drill tooling for v1.0 criterion 5-2: `scripts/restore-drill.sh run [ref]` installs a throwaway instance, seeds it, backs it up, wipes the database, Valkey and library, restores with `scripts/restore.sh --check`/`--yes`, and checks every table, every library file, cookies, the PAT, login and search (passed twice on v0.5.1). The read-only `scripts/fingerprint.sh` prints per-table row checksums and library file hashes so a restore can be shown to be exact. The one-sitting production runbook is `specs/v1-restore-drill.md`.
-- Cross-version restore drill: `scripts/restore-drill.sh cross [old-ref]` backs up an older release (default: the newest tag with a different schema, v0.4.0 today), wipes the instance, restores with that release's scripts, upgrades with its `deploy.sh` to the current commit, and checks files, migration head, old cookies and the PAT, both users' API view, keyword search and login (passed v0.4.0 → main). It also confirms that restoring an old snapshot straight onto a newer version fails without changing anything (`specs/v1-restore-drill.md` H).
+- Rename preparation (BiblioFlow → Biblitide, by Storydrift): `specs/rename-channels.md` lists, for each distribution channel, what changes and the manual steps — publishing `biblitide-mcp` on PyPI with a new Trusted Publisher and a notice release for `biblioflow-mcp`, renaming the browser extension (both stores review the new version; the extension IDs stay), the BOOTH shop and item wording, setting up `info@storydrift.dev` and related addresses, and draft announcements. Nothing has been published or changed yet.
+- Rename announcement drafts (`docs/rename-announcement.md`): short posts for X (personal, and the official `@storydrift_dev` in Japanese and English) and a Japanese blog post covering why the name changed (the old name was already in use), what Biblitide and Storydrift mean, how old URLs redirect, and what stays the same. Drafts only; nothing has been posted.
+- Rename preparation, mail / BOOTH / Chrome Web Store steps (`specs/rename-channels.md` §3.5, §4, §5.3–5.4): how to create `info@storydrift.dev` and the other role addresses with Cloudflare Email Routing while keeping the old `info@pathvector.dev` forwarding, why the BOOTH shop URL stays (a published shop's subdomain cannot be changed) and how to update the shop and item wording without touching the price, and the steps to submit the renamed extension to the Chrome Web Store. Nothing has been submitted, published or repriced.
 - Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
 
 ### Changed
+- MCP server PyPI package preparation (`biblitide-mcp`): renamed the package in `mcp/` from `biblioflow-mcp` (`biblioflow_mcp`) to `biblitide-mcp` (`biblitide_mcp`), updated `mcp/pyproject.toml` metadata and `storydrift/biblitide` URLs, `mcp/uv.lock`, `scripts/check-mcp-dist.py`, `scripts/version.py`, `.github/workflows/ci.yml`, `.github/workflows/publish-mcp.yml`, and MCP docs (`README.md`, `mcp/README.md`, `docs/quickstart.md`, `LOCAL_DEV.md`, `scripts/with-env.sh`, `scripts/dev-setup.sh`, `.env.example`), and added `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` while keeping legacy `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` working with a one-line `stderr` deprecation notice. This release is the first one of `biblitide-mcp` on PyPI; the old `biblioflow-mcp` package is not updated by it.
+- Browser extension rename preparation: updated `extension/` manifest (`author: "Storydrift"`), `_locales/{en,ja}/messages.json`, `popup.html`, `options.html`, store listing/disclosure copy (`extension/store/`), and promo tile HTML templates to **Biblitide Clipper** / **Storydrift** (`storydrift/biblitide`), keeping `gecko.id`, permissions, storage keys, and `homepage_url` unchanged; documented re-review requirements and BOOTH listing rename drafts in `specs/rename-channels.md` (nothing submitted, published, or repriced).
+- BiblioFlow is now called **Biblitide**, made by **Storydrift**. The README, docs, security and support pages, issue forms and license notices use the new names, and links point to the `storydrift` GitHub organization (old `pathvector-studio` links redirect). Commands, container names, environment variables, the data directories and the website address are unchanged, so existing installs need no changes; only the MCP server's PyPI package has a new name (`biblitide-mcp`, see above). The later steps are planned in `specs/rename-biblitide.md`.
 - Profiled idle and light-load resource usage on a throwaway 8-container stack and reduced idle CPU by 59% (7.40% -> 3.01% of one core), eliminated idle log churn (~2.47 MB/day -> 0 B during idle windows), and cut `biblioflow-model-init` idle RAM by 30% (21.0 -> 14.7 MiB) by suppressing healthy `/healthz` access logs and no-op watch/auto-export cron ticks (`app/core/logging_filters.py`), lazy-importing `httpx` in `app/embedder/fetch.py`, and switching `biblioflow-frontend` to a `wget` healthcheck with 30s steady-state / 5s `start_interval` healthchecks; documented the measured RAM, CPU, log, and backup numbers in `README.md`, `specs/release-smoke.md`, and `specs/v0.5-public-docs-pages.md`.
-- First-run docs: `docs/quickstart.md` now lists Linux or macOS as the tested hosts (Windows and WSL2 are not tested) and `rsync` for backups, and the README links `mcp/README.md` and the `biblioflow-mcp` PyPI page.
+- First-run docs: `docs/quickstart.md` now lists Linux or macOS as the tested hosts (Windows and WSL2 are not tested) and `rsync` for backups, and the README links `mcp/README.md` and the `biblitide-mcp` PyPI page.
 - JANOG demo audit: the handout, video script and recorder no longer claim "zero external traffic by default" (metadata lookups to arXiv, CrossRef and Semantic Scholar are on by default; there is no telemetry), say the browser extension's store listings are still in review, drop narration timestamps from the video slides, and stop giving the fake papers arXiv-style IDs (an explicit ID is resolved online, so it could pull in a real paper's metadata). The field checklist gains a pre-departure section (rehearsing the live-demo runbook, pre-building for offline use, re-recording the video, checking the current version, no prices on paper).
 
 ### Fixed
+- Update notice (`UPDATE_CHECK=true`): the check now asks for the latest release under the `storydrift` organization and links to its release page. Older versions still see new releases (GitHub redirects the old address), but leave out the link to the release, because it no longer starts with the old organization's address. The model download, the installer's default `git` URL and the help links in the app also use the new address.
 - Installer: when port 3000 was taken, rerunning with `BIBLIOFLOW_PORT=<free port>` (as the error and the quickstart say) did nothing because `.env` already existed. A rerun now moves `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS` to the new port and keeps the secrets, data and any other origins. Ports outside 1–65535 are refused.
 - Browser extension: the server URL in Settings now accepts a bare host such as `papers.example.com` or `localhost:3000` (https is assumed, http for localhost, IP addresses and `.local` names, and the field shows the address used). Before, Save settings was blocked by the browser and Test connection said the server refused the request; an invalid address now gets its own message with examples.
 - Browser extension: if the permission to reach the BiblioFlow server was withdrawn after setup (Firefox's add-on permissions, Chrome's site access), the popup now says so and points to Test connection to grant it again, instead of "Could not reach the server".
+
+### Upgrade notes
+- Server: no new `.env` keys, no new migrations and no manual steps; upgrade with `scripts/deploy.sh v0.5.3` as usual. The container healthchecks now use `start_interval`, which needs Docker Compose 2.20.2 or later (check with `docker compose version`); Docker Engine 25 or later applies it, older engines ignore it.
+- MCP server: change the command in your MCP client settings from `biblioflow-mcp` to `biblitide-mcp` (for example `uvx biblitide-mcp`). Rename `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` to `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` when convenient; the old names still work and print a one-line notice on `stderr`. Your server, data and tokens are not affected.
 
 ## [0.5.2] - 2026-12-31
 
@@ -320,7 +339,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - New `.env` keys with defaults: `EMBEDDING_PROVIDER` (default `none`; set `local` to download the model, which is the consent), `EMBEDDING_LOCAL_PRECISION`, `EMBEDDING_QUERY_TIMEOUT`, `SEARCH_MIN_SIMILARITY`, `MODEL_INIT_MEM_LIMIT`, `EMBEDDER_MEM_LIMIT`. See `.env.example`.
 - Two new services, `biblioflow-embedder` and `biblioflow-model-init`. Migrations run when the API starts.
 - Updating from 0.1.0 keeps semantic search off (keyword search only). To turn it on, set `EMBEDDING_PROVIDER=local` in `.env` and run `docker compose up -d`; existing papers are embedded in the background.
-- How to update: [README, Updating](https://github.com/pathvector-studio/biblioflow#updating).
+- How to update: [README, Updating](https://github.com/storydrift/biblioflow#updating).
 
 ## [0.1.0] - 2026-11-06
 
@@ -338,11 +357,12 @@ First public preview.
 ### Security
 - Untrusted PDFs are parsed in a resource-limited child process; SSRF guard on outgoing requests; Origin check for cookie-authenticated writes; rate limits on login; containers run as non-root.
 
-[Unreleased]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.2...HEAD
-[0.5.2]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/pathvector-studio/biblioflow/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/pathvector-studio/biblioflow/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/pathvector-studio/biblioflow/releases/tag/v0.1.0
+[Unreleased]: https://github.com/storydrift/biblitide/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/storydrift/biblitide/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/storydrift/biblioflow/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/storydrift/biblioflow/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/storydrift/biblioflow/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/storydrift/biblioflow/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/storydrift/biblioflow/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/storydrift/biblioflow/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/storydrift/biblioflow/releases/tag/v0.1.0

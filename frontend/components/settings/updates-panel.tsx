@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 import type { UpdateStatus } from "@/lib/types";
 
-const README_URL = "https://github.com/pathvector-studio/biblioflow#updating";
+const README_URL = "https://github.com/storydrift/biblioflow#updating";
 
 function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (

@@ -15,6 +15,7 @@ export function buildManifest(browser, version) {
     manifest_version: 3,
     name: "__MSG_ext_name__",
     description: "__MSG_ext_description__",
+    author: "Storydrift",
     default_locale: "en",
     homepage_url: "https://biblioflow.pathvector.dev",
     version,

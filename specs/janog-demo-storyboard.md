@@ -115,8 +115,8 @@
 - **画面**: クロージングカード
   - ワンコマンド導入: `curl -sSL https://biblioflow.pathvector.dev/install.sh | bash`
   - 公式サイト: `https://biblioflow.pathvector.dev`
-  - GitHub: `https://github.com/pathvector-studio/biblioflow`（MIT License）
-  - 継続開発の支援: `https://github.com/sponsors/pathvector-studio`
+  - GitHub: `https://github.com/storydrift/biblioflow`（MIT License）
+  - 継続開発の支援: `https://github.com/sponsors/storydrift`
 - **ナレーション（日本語）**:
   > BiblioFlow は MIT ライセンスのオープンソースソフトウェアです。
   > Docker Compose 環境があれば、画面の 1 コマンドで数分以内に手元で試せます。

@@ -320,7 +320,7 @@ def test_pinned_spec_is_well_formed():
 def test_pinned_int8_release():
     assert spec.RELEASE_TAG == "model-bge-m3-int8-5617a9f-1"
     assert spec.RELEASE_URL == (
-        "https://github.com/pathvector-studio/biblioflow/releases/download/model-bge-m3-int8-5617a9f-1"
+        "https://github.com/storydrift/biblioflow/releases/download/model-bge-m3-int8-5617a9f-1"
     )
     by_path = {f.path: f for f in spec.INT8_FILES}
     assert set(by_path) == {"onnx/model_int8.onnx", "onnx/tokenizer.json"}
