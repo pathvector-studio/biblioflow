@@ -22,6 +22,8 @@ backups/
 .upgrade-test/
 # scripts/restore-drill.sh
 .restore-drill*/
+# scripts/first-success-smoke.sh outside CI
+.first-success/
 # scripts/record-janog-demo.sh output
 .demo-output/
 access-token.txt

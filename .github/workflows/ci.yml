@@ -192,7 +192,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh
+      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh scripts/first-success-smoke.sh
       - name: scripts/dev-setup.sh keeps secrets outside the checkout
         env:
           BIBLIOFLOW_CONFIG_DIR: ${{ runner.temp }}/bf-config
@@ -510,3 +510,41 @@ jobs:
         run: scripts/upgrade-test.sh logs
       - if: always()
         run: scripts/upgrade-test.sh down
+
+  # A new user's first success with this commit (v1.0 criterion 5-3): install.sh builds and starts it, the printed
+  # create-user step, a browser-session login, the empty library and the pages its guide links to, the first PDF
+  # uploaded like the Add page does, then found by the library search box (title and PDF text) and served back.
+  # The steps are in scripts/first-success-smoke.sh. On pull requests only when the path can change.
+  first-success:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base of a pull request for the path check
+          persist-credentials: false
+      - name: Decide whether to run
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            changed="$(git diff --name-only "$BASE...$HEAD")"
+            if ! grep -qE '^(backend/|frontend/|deploy/|scripts/|docker-compose\.yml$|install\.sh$|\.env\.example$|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+              echo "No change on the first-run path: first-success smoke skipped."
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Install this commit with install.sh
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/first-success-smoke.sh install
+      - name: First user, first paper, found
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/first-success-smoke.sh run
+      - if: failure()
+        run: scripts/first-success-smoke.sh logs
+      - if: always()
+        run: scripts/first-success-smoke.sh down
