@@ -38,7 +38,14 @@ EMAIL_ALLOWED = re.compile(
 # Third-party files whose own header lists the public e-mail addresses of their authors. The CC BY-SA 3.0 license of
 # the CSL styles requires keeping that attribution unchanged (see THIRD_PARTY_NOTICES.md).
 EMAIL_ALLOWED_FILES = ["backend/app/services/csl/styles/*.csl"]
-PUBLIC_EMAILS = {"kaoru.nagashima.biz@gmail.com"}  # Maintainer-approved public Code of Conduct contact (2026-12-30).
+PUBLIC_EMAILS = {
+    "kaoru.nagashima.biz@gmail.com",  # Maintainer-approved public Code of Conduct contact (2026-12-30).
+    # Planned public role addresses of the Storydrift trade name (rename decided 2026-12-31, specs/rename-channels.md).
+    "info@storydrift.dev",
+    "security@storydrift.dev",
+    "conduct@storydrift.dev",
+    "dev@storydrift.dev",
+}
 PUBLIC_HOSTS = {"biblioflow.pathvector.dev"}
 MDNS_ALLOWED = {"dev-host.local"}
 HOME_PLACEHOLDERS = {"you", "me", "user", "username", "runner", "example", "<you>"}
