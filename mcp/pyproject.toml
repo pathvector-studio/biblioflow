@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "pathvector-studio" }]
+authors = [{ name = "Storydrift" }]
 keywords = [
     "mcp",
     "model-context-protocol",
@@ -33,10 +33,10 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://biblioflow.pathvector.dev"
-Documentation = "https://github.com/pathvector-studio/biblioflow/blob/main/docs/integrations.md"
-Repository = "https://github.com/pathvector-studio/biblioflow"
-Issues = "https://github.com/pathvector-studio/biblioflow/issues"
-Changelog = "https://github.com/pathvector-studio/biblioflow/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/storydrift/biblioflow/blob/main/docs/integrations.md"
+Repository = "https://github.com/storydrift/biblioflow"
+Issues = "https://github.com/storydrift/biblioflow/issues"
+Changelog = "https://github.com/storydrift/biblioflow/blob/main/CHANGELOG.md"
 
 [project.scripts]
 biblioflow-mcp = "biblioflow_mcp.__main__:main"

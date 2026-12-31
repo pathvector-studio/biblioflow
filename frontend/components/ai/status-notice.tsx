@@ -3,7 +3,7 @@
 import { useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 
-export const AI_SETUP_URL = "https://github.com/pathvector-studio/biblioflow#ai-chat-and-figure-explanations";
+export const AI_SETUP_URL = "https://github.com/storydrift/biblioflow#ai-chat-and-figure-explanations";
 
 /** AI が無効のときの案内。admin には有効にする手順（README）、それ以外には管理者待ちと出す */
 export function AiDisabledNotice() {

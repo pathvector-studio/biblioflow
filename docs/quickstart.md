@@ -4,7 +4,7 @@ A checklist from nothing to your first saved paper and your first backup. Every 
 
 ## 1. Before you start
 
-- [ ] **Docker with Compose v2** on Linux or macOS: `docker compose version` prints a version. On macOS, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group). Windows and WSL2 are not currently tested host environments, though you can open the web UI from a Windows browser when BiblioFlow runs on Linux or macOS.
+- [ ] **Docker with Compose v2** on Linux or macOS: `docker compose version` prints a version. On macOS, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group). Windows and WSL2 are not currently tested host environments, though you can open the web UI from a Windows browser when Biblitide runs on Linux or macOS.
 - [ ] **git**, **curl**, and **rsync** (for backups): `git --version`, `curl --version`, `rsync --version`.
 - [ ] **Disk**: a few GB for the images, plus your PDFs. Semantic search (optional, asked during install) needs about 2 GB of RAM and 3 GB of disk more.
 - [ ] **Port 3000** is free on this machine, or pick another one with `BIBLIOFLOW_PORT` (below).
@@ -40,8 +40,8 @@ Pick whichever is easiest:
 - [ ] **Coming from Zotero, Mendeley or a `.bib` file**: Add > "Import from a bibliography file" ([Export and import](../README.md#export-and-import)).
 - [ ] **From the publisher's page in your browser**: the browser extension ([Browser extension](../README.md#browser-extension)) saves the paper you are reading, with its PDF when your browser can download it.
   1. Install it: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load it from the source as the README describes: in the install directory run `node extension/build.mjs` (needs Node.js), then "Load unpacked" in Chrome or "Load Temporary Add-on" in Firefox.
-  2. In BiblioFlow, Settings > "API tokens": create a token with `read:papers` and `write:papers`. It is shown once; copy it.
-  3. In the extension's settings, enter your BiblioFlow URL (for example `http://localhost:3000`) and the token, then press "Test connection".
+  2. In Biblitide, Settings > "API tokens": create a token with `read:papers` and `write:papers`. It is shown once; copy it.
+  3. In the extension's settings, enter your Biblitide URL (for example `http://localhost:3000`) and the token, then press "Test connection".
   4. On a paper's page (arXiv, a journal article), press the toolbar button.
 
 Optional, any time later: AI chat with your papers ([AI chat](../README.md#ai-chat-and-figure-explanations), off until you choose a provider) and the MCP server for Claude Code and other MCP clients (`uvx biblioflow-mcp`, see [Search, embeddings and MCP](../README.md#search-embeddings-and-mcp)).
@@ -72,8 +72,8 @@ To update later, read the release's upgrade notes, take a backup and run the ins
 
 ## 5. Where to ask
 
-- **Questions, "how do I…", ideas**: [GitHub Discussions](https://github.com/pathvector-studio/biblioflow/discussions) (Q&A category).
-- **Something does not work as described**: [open a bug report](https://github.com/pathvector-studio/biblioflow/issues/new/choose). Include the version (`cat VERSION` in the install directory), how you reach the app, and logs. Never paste `.env` values, tokens or cookies.
+- **Questions, "how do I…", ideas**: [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions) (Q&A category).
+- **Something does not work as described**: [open a bug report](https://github.com/storydrift/biblioflow/issues/new/choose). Include the version (`cat VERSION` in the install directory), how you reach the app, and logs. Never paste `.env` values, tokens or cookies.
 - **Security problems**: privately, as in [SECURITY.md](../SECURITY.md), never in a public issue.
 
 Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).

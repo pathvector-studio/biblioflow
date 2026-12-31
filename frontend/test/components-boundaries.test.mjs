@@ -107,14 +107,14 @@ describe("Admin-only UI boundaries (UpdatesPanel and AiDisabledNotice)", () => {
         latest: "0.5.0",
         update_available: true,
         security: true,
-        url: "https://github.com/pathvector-studio/biblioflow/releases/tag/v0.5.0",
+        url: "https://github.com/storydrift/biblioflow/releases/tag/v0.5.0",
         checked_at: "2026-12-16T00:00:00Z",
       },
     });
     const availHtml = renderWithProviders(React.createElement(UpdatesPanel), { me: adminMe, queryClient: qcAvail });
     assert.ok(availHtml.includes("0.5.0"));
     assert.ok(availHtml.includes(en.settings.updatesSecurity));
-    assert.ok(availHtml.includes("https://github.com/pathvector-studio/biblioflow/releases/tag/v0.5.0"));
+    assert.ok(availHtml.includes("https://github.com/storydrift/biblioflow/releases/tag/v0.5.0"));
 
     const qcNotChecked = makeQueryClient({
       '["update-status"]': { enabled: true, current: "0.4.0", latest: null, update_available: false, security: false, url: null, checked_at: null },

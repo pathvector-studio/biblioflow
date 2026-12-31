@@ -615,7 +615,7 @@ async def test_system_update_status_admin_lifecycle_and_bearer_precedence(login,
     monkeypatch.setattr(get_settings(), "update_check", True)
     await get_redis().set(
         update_check.REDIS_KEY,
-        '{"version":"99.0.0","url":"https://github.com/pathvector-studio/biblioflow/releases/tag/v99.0.0",'
+        '{"version":"99.0.0","url":"https://github.com/storydrift/biblioflow/releases/tag/v99.0.0",'
         '"published_at":"2026-11-20T00:00:00Z","security":true,"checked_at":"2026-12-17T04:23:00+00:00"}',
     )
 

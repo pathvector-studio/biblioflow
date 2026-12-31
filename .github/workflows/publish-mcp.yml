@@ -8,7 +8,7 @@
 # Maintainer setup, required BEFORE the next stable tag is pushed (otherwise GitHub auto-creates the
 # `pypi` environment without protection rules):
 # 1. Create the GitHub Environment `pypi` with Required reviewers (deployment tags: `v*.*.*`).
-# 2. Create a Pending Publisher on PyPI for pathvector-studio/biblioflow
+# 2. Create a Pending Publisher on PyPI for storydrift/biblioflow
 #    (workflow: publish-mcp.yml, environment: pypi).
 name: Publish biblioflow-mcp to PyPI
 

@@ -1,6 +1,6 @@
 # Third-party notices
 
-BiblioFlow itself is MIT-licensed (see `LICENSE`). The source repository contains no third-party code, except the
+Biblitide itself is MIT-licensed (see `LICENSE`). The source repository contains no third-party code, except the
 citation style and locale files described under "Citation styles and locales" below.
 The Docker images built from it, and the images `docker-compose.yml` pulls, contain the software below.
 All of it is used unmodified.
@@ -34,10 +34,10 @@ and the `en-US` and `ja-JP` locale files from https://github.com/citation-style-
 [Creative Commons Attribution-ShareAlike 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Each file keeps its own
 header with the authors and contributors of that style and the license notice; the commit and the download URLs are
 recorded in `backend/app/services/csl/README.md`. The ShareAlike condition applies to these files (and to any
-adaptation of them), not to the rest of BiblioFlow, which only reads them as data at run time.
+adaptation of them), not to the rest of Biblitide, which only reads them as data at run time.
 
 The expected outputs in `backend/tests/fixtures/csl/expected.json` were produced once with citeproc-js
-(CPAL-1.0 OR AGPL-1.0), run from a scratch install outside the repository. citeproc-js is not part of BiblioFlow,
+(CPAL-1.0 OR AGPL-1.0), run from a scratch install outside the repository. citeproc-js is not part of Biblitide,
 its images or its dependencies; only the text it produced is committed.
 
 ## Embedding model and runtime

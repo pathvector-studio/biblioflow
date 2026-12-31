@@ -11,8 +11,8 @@ Chrome Web Store および Firefox Add-ons (AMO) 向けの日本語掲載文案�
   - Chrome Web Store: `ワークフローとプランニング`（Workflow & Planning / Productivity グループ）
   - Firefox AMO: `ブックマーク`（Bookmarks。任意の第 2 カテゴリ: `その他` / Other）
 - **ホームページ URL**: `https://biblioflow.pathvector.dev`
-- **サポート URL**: `https://github.com/pathvector-studio/biblioflow/issues`
-- **ソースコード**: `https://github.com/pathvector-studio/biblioflow`（MIT ライセンス）
+- **サポート URL**: `https://github.com/storydrift/biblioflow/issues`
+- **ソースコード**: `https://github.com/storydrift/biblioflow`（MIT ライセンス）
 
 ## 詳細説明（プレーンテキスト — 貼り付け用）
 

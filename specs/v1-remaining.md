@@ -104,7 +104,7 @@
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
-  - PyPI の Pending Publisher の登録（リポジトリ `pathvector-studio/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
+  - PyPI の Pending Publisher の登録（リポジトリ `storydrift/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
   - GitHub の Environment `pypi` の作成と Required reviewers の設定。
   - 公開する版の決定（今の最新タグか、次のリリースか）と、`publish-mcp.yml` の起動・承認。
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。

@@ -14,7 +14,7 @@ Draft disclosure for Chrome Web Store ("Privacy practices") and Firefox Add-ons 
 
 **The developers collect no user data through BiblioFlow Clipper.** The data the extension handles (below) goes only to your own server.
 
-- The developers (`pathvector-studio`) and third parties receive **zero** data from this extension.
+- The developers (Storydrift, `storydrift` on GitHub) and third parties receive **zero** data from this extension.
 - There is no analytics, no crash reporting, no telemetry, no advertising, and no browsing-history collection.
 - In Firefox, this is declared in `manifest.json` via `browser_specific_settings.gecko.data_collection_permissions: { "required": ["none"] }`.
 
@@ -63,5 +63,5 @@ Network requests occur **only when you explicitly interact with the extension**:
 
 ## Contact
 
-- Security reports: <https://github.com/pathvector-studio/biblioflow/blob/main/SECURITY.md>
-- Issues & questions: <https://github.com/pathvector-studio/biblioflow/issues>
+- Security reports: <https://github.com/storydrift/biblioflow/blob/main/SECURITY.md>
+- Issues & questions: <https://github.com/storydrift/biblioflow/issues>

@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. **Do not paste secrets**: no `.env` values, tokens (`bf_pat_…`), cookies, passwords, Cloudflare Access service-token secrets, LLM / embedding API keys, webhook secrets or private paper contents. Security problems go to [SECURITY.md](https://github.com/pathvector-studio/biblioflow/security/policy) instead.
+        Thanks for reporting. **Do not paste secrets**: no `.env` values, tokens (`bf_pat_…`), cookies, passwords, Cloudflare Access service-token secrets, LLM / embedding API keys, webhook secrets or private paper contents. Security problems go to [SECURITY.md](https://github.com/storydrift/biblioflow/security/policy) instead.
 
-        > 日本語での報告も歓迎します。項目は英語のままで構いません。ログを貼る前に、秘密（`.env` の値、`bf_pat_…` トークン、Cookie、パスワード、API キー、webhook の秘密）や個人情報・論文の本文が含まれていないか確認してください。脆弱性は公開の issue ではなく [SECURITY.md](https://github.com/pathvector-studio/biblioflow/security/policy) の手順で報告してください。
+        > 日本語での報告も歓迎します。項目は英語のままで構いません。ログを貼る前に、秘密（`.env` の値、`bf_pat_…` トークン、Cookie、パスワード、API キー、webhook の秘密）や個人情報・論文の本文が含まれていないか確認してください。脆弱性は公開の issue ではなく [SECURITY.md](https://github.com/storydrift/biblioflow/security/policy) の手順で報告してください。
   - type: input
     id: version
     attributes:
@@ -87,7 +87,7 @@ body:
         - Browser: the console and the failing request in the Network tab (status and response body; leave out the request headers)
         - Browser extension: the error shown in the popup; MCP server: its stderr
 
-        BiblioFlow keeps `Authorization`, `Cookie`, Cloudflare Access secrets and database values out of these logs, but **read them before pasting** and replace anything sensitive with `[redacted]`: tokens (`bf_pat_…`), API keys, email addresses, host names / IP addresses you do not want public, file names and paper titles if they are private. Never paste `.env` or `docker compose config` output (it expands the secrets).
+        Biblitide keeps `Authorization`, `Cookie`, Cloudflare Access secrets and database values out of these logs, but **read them before pasting** and replace anything sensitive with `[redacted]`: tokens (`bf_pat_…`), API keys, email addresses, host names / IP addresses you do not want public, file names and paper titles if they are private. Never paste `.env` or `docker compose config` output (it expands the secrets).
       render: text
   - type: input
     id: environment

@@ -594,11 +594,11 @@ async function main() {
           </div>
           <div class="link-card">
             <div class="k">GitHub リポジトリ（MIT）</div>
-            <div class="v">github.com/pathvector-studio/biblioflow</div>
+            <div class="v">github.com/storydrift/biblioflow</div>
           </div>
           <div class="link-card">
             <div class="k">継続開発を支援（GitHub Sponsors）</div>
-            <div class="v">github.com/sponsors/pathvector-studio</div>
+            <div class="v">github.com/sponsors/storydrift</div>
           </div>
         </div>`,
       footer: "ご視聴ありがとうございました — BiblioFlow",
