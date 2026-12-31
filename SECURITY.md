@@ -9,7 +9,7 @@ Security fixes go into the latest minor release only. While Biblitide is 0.x, fi
 | Latest minor release | Yes |
 | Older releases | No |
 
-The browser extension and `biblioflow-mcp` follow the same version as the server.
+The browser extension and `biblitide-mcp` (formerly `biblioflow-mcp`) follow the same version as the server.
 
 ## Reporting a vulnerability
 
@@ -36,7 +36,7 @@ There is no bug bounty.
 
 ## Scope
 
-In scope: this repository: the API, the web UI, the worker and embedder, the gateway configuration, `install.sh` and the scripts, the browser extension and `biblioflow-mcp`.
+In scope: this repository: the API, the web UI, the worker and embedder, the gateway configuration, `install.sh` and the scripts, the browser extension and `biblitide-mcp` (formerly `biblioflow-mcp`).
 
 Out of scope:
 

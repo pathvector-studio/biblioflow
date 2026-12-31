@@ -1,6 +1,6 @@
 [project]
 name = "biblitide-mcp"
-version = "0.5.2"
+version = "0.5.3"
 description = "MCP server (stdio) for a Biblitide (formerly BiblioFlow) library: search, read pages, annotations, notes"
 readme = "README.md"
 requires-python = ">=3.11"
