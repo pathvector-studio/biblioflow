@@ -1,6 +1,6 @@
 # BiblioFlow — JANOG 配布用 1ページ資料（ドラフト）
 
-> **印刷・レイアウト想定**: A4 縦 1枚（モノクロ・カラー両対応）。印刷前に `[QR PLACEHOLDER]` を実 QR 画像に差し替えて使用する。
+> **印刷・レイアウト想定**: A4 縦 1枚（モノクロ・カラー両対応）。印刷前に下記「QR コード生成・貼り付け手順」に従って各 QR 画像を生成し、表内の貼り付け位置に差し替えて使用する。
 
 ---
 
@@ -35,14 +35,24 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 
 | 公式サイト・導入ガイド | BOOTH（解説本・資料） | 開発支援（GitHub Sponsors） |
 | :---: | :---: | :---: |
-| `[QR PLACEHOLDER: Site]`<br>**公式サイト**<br>`https://biblioflow.pathvector.dev` | `[QR PLACEHOLDER: BOOTH]`<br>**BOOTH ページ**<br>`https://[booth-url-placeholder]` | `[QR PLACEHOLDER: Sponsors]`<br>**GitHub Sponsors**<br>`https://github.com/sponsors/pathvector-studio` |
+| `[QR PLACEHOLDER: Site]`<br>**公式サイト**<br>`https://biblioflow.pathvector.dev` | `[QR PLACEHOLDER: BOOTH]`<br>**BOOTH ページ**<br>`https://pathvector.booth.pm/items/9572186` | `[QR PLACEHOLDER: Sponsors]`<br>**GitHub Sponsors**<br>`https://github.com/sponsors/pathvector-studio` |
 
 - **GitHub**: `https://github.com/pathvector-studio/biblioflow`（Issues / Discussions 歓迎）
-- **デモ動画**: 会場でライブデモできない時間帯も、約 4 分のウォークスルー動画で全体像をご覧いただけます
+- **デモ動画**: 会場でライブデモできない時間帯も、約 1 分 20 秒のウォークスルー動画で全体像をご覧いただけます
+
+#### QR コード生成・貼り付け手順（印刷時）
+
+印刷用 HTML / PDF を作成する際は、以下のコマンド例で 3 種類の QR 画像を生成し、上記「リンク・QR コード」表の対応する `[QR PLACEHOLDER: ...]` 位置に貼り付けてください（目安サイズ: 25〜30mm 四方）。
+
+```bash
+qrencode -o qr-site.png     -s 8 "https://biblioflow.pathvector.dev"
+qrencode -o qr-booth.png    -s 8 "https://pathvector.booth.pm/items/9572186"
+qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/pathvector-studio"
+```
 
 ---
 
 <!-- 制作メモ（配布版では削除）:
-- BOOTH URL が確定したら `[booth-url-placeholder]` と QR プレースホルダを差し替える。
+- 印刷前に `QR PLACEHOLDER` 文字列およびこの HTML コメントを削除する。
 - A4 1枚に収まる分量に抑えている。HTML/PDF 化する場合は余白 15mm・本文 10.5pt 目安。
 -->
