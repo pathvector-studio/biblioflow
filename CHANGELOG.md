@@ -8,6 +8,16 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ### Added
 - Release-to-announcement graph, Phase 2 preparation: an offline state-transition core (`scripts/release_graph.py`, `specs/release-graph.md` §6) that enforces the graph's edges, retry limits, R4/R12 approval gates, the 3-call + 1-regeneration LLM budget, Personal X draft-only rule, and deduplicated 5-line stop / 3-line daily notices, with a `replay` command for shadow runs. It makes no network calls and publishes nothing.
+- Restore drill tooling for v1.0 criterion 5-2: `scripts/restore-drill.sh run [ref]` installs a throwaway instance, seeds it, backs it up, wipes the database, Valkey and library, restores with `scripts/restore.sh --check`/`--yes`, and checks every table, every library file, cookies, the PAT, login and search (passed twice on v0.5.1). The read-only `scripts/fingerprint.sh` prints per-table row checksums and library file hashes so a restore can be shown to be exact. The one-sitting production runbook is `specs/v1-restore-drill.md`.
+- Synthetic demo seeding script (`scripts/demo-seed.py`, standard library only, idempotent, zero external network calls or real paper/personal data) with unit/integration tests (`backend/tests/test_demo_seed.py`) and a JANOG demo runbook (`specs/demo-runbook.md`) covering throwaway `BF_INSTANCE` startup, seeding, live walkthrough order, cleanup, and troubleshooting.
+
+### Changed
+- Profiled idle and light-load resource usage on a throwaway 8-container stack and reduced idle CPU by 59% (7.40% -> 3.01% of one core), eliminated idle log churn (~2.47 MB/day -> 0 B during idle windows), and cut `biblioflow-model-init` idle RAM by 30% (21.0 -> 14.7 MiB) by suppressing healthy `/healthz` access logs and no-op watch/auto-export cron ticks (`app/core/logging_filters.py`), lazy-importing `httpx` in `app/embedder/fetch.py`, and switching `biblioflow-frontend` to a `wget` healthcheck with 30s steady-state / 5s `start_interval` healthchecks; documented the measured RAM, CPU, log, and backup numbers in `README.md`, `specs/release-smoke.md`, and `specs/v0.5-public-docs-pages.md`.
+
+### Fixed
+- Installer: when port 3000 was taken, rerunning with `BIBLIOFLOW_PORT=<free port>` (as the error and the quickstart say) did nothing because `.env` already existed. A rerun now moves `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS` to the new port and keeps the secrets, data and any other origins. Ports outside 1–65535 are refused.
+- Browser extension: the server URL in Settings now accepts a bare host such as `papers.example.com` or `localhost:3000` (https is assumed, http for localhost, IP addresses and `.local` names, and the field shows the address used). Before, Save settings was blocked by the browser and Test connection said the server refused the request; an invalid address now gets its own message with examples.
+- Browser extension: if the permission to reach the BiblioFlow server was withdrawn after setup (Firefox's add-on permissions, Chrome's site access), the popup now says so and points to Test connection to grant it again, instead of "Could not reach the server".
 
 ## [0.5.2] - 2026-12-31
 

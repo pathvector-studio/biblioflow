@@ -16,10 +16,12 @@ import os
 import sys
 import time
 from pathlib import Path
-
-import httpx
+from typing import TYPE_CHECKING
 
 from app.embedder import spec
+
+if TYPE_CHECKING:
+    import httpx
 
 logger = logging.getLogger("biblioflow.model-init")
 CHUNK = 1024 * 1024
@@ -53,6 +55,8 @@ def https_only(response: httpx.Response) -> None:
 
 
 def new_client() -> httpx.Client:
+    import httpx
+
     return httpx.Client(
         timeout=httpx.Timeout(30.0, read=120.0), follow_redirects=True, event_hooks={"response": [https_only]}
     )
@@ -172,6 +176,8 @@ def main() -> int:
     if provider != "local":
         logger.info("EMBEDDING_PROVIDER=%s: no local model needed", provider)
         return 0
+    import httpx
+
     try:
         target = ensure_model(spec.env_models_dir(), spec.env_precision())
     except (httpx.HTTPError, VerificationError, OSError, ValueError) as exc:

@@ -3,20 +3,33 @@
 export class ApiError extends Error {
   constructor(code, message, { status = 0, paperId = null } = {}) {
     super(message || code);
-    this.code = code; // bad_token | forbidden | access_login | network | too_large | conflict | rate_limited | server | invalid
+    this.code = code; // bad_token | forbidden | access_login | network | too_large | conflict | rate_limited | server | invalid | bad_url | no_permission
     this.status = status;
     this.paperId = paperId;
   }
 }
 
+// Hosts that are usually served over plain http when the user types them without a scheme: localhost, IPv4
+// literals (a LAN install) and mDNS names. Everything else gets https.
+const PLAIN_HTTP_HOST = /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\]|[a-z0-9-]+\.local)$/i;
+
+// Accepts a full http(s) URL, or a bare host such as `papers.example.com` or `localhost:3000` (the most common
+// first-run input). A bare host must look like one: contain a dot, be localhost / an IP literal, or carry a port.
 export function normalizeBaseUrl(raw) {
+  const s = String(raw ?? "").trim();
   let u;
   try {
-    u = new URL(String(raw).trim());
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+      u = new URL(s);
+    } else {
+      u = new URL(`https://${s}`);
+      if (!/[.:[]/.test(u.host) && u.hostname.toLowerCase() !== "localhost") throw new Error("not a host");
+      if (PLAIN_HTTP_HOST.test(u.hostname)) u = new URL(`http://${s}`);
+    }
   } catch {
-    throw new ApiError("invalid", "invalid URL");
+    throw new ApiError("bad_url", "invalid URL");
   }
-  if (u.protocol !== "https:" && u.protocol !== "http:") throw new ApiError("invalid", "invalid URL");
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new ApiError("bad_url", "invalid URL");
   return u.origin;
 }
 
