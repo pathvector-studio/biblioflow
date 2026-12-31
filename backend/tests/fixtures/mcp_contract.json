@@ -1,0 +1,187 @@
+{
+  "_about": [
+    "What each biblitide-mcp tool sends to the API and which response fields it reads.",
+    "mcp/tests/test_contract.py checks that the tools send exactly these requests and work with exactly these fields.",
+    "backend/tests/test_mcp_contract.py replays the requests with a PAT against the real API and checks the fields.",
+    "Paths are under /api/v1. \"{paper_id}\" is the test paper. In a response sample, null means any type (nullable);",
+    "otherwise the real value must have the sample's JSON type, and a list sample's one item describes every item."
+  ],
+  "headers": {"accept": "application/json"},
+  "calls": [
+    {
+      "tool": "list_papers",
+      "args": {"q": "Contract", "status": "unread", "limit": 5},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/papers/light",
+          "params": {"q": "Contract", "status": "unread", "limit": "5"},
+          "response": [
+            {
+              "id": "{paper_id}",
+              "title": "Contract paper",
+              "authors": [{"given": "Ada", "family": "Lovelace"}],
+              "year": null,
+              "citekey": null,
+              "status": "unread",
+              "has_pdf": true,
+              "tags": ["mcp"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "search_library",
+      "args": {"query": "zebrafinch", "mode": "keyword", "limit": 5, "paper_id": "{paper_id}"},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search",
+          "params": {"q": "zebrafinch", "mode": "keyword", "limit": "5", "paper_id": "{paper_id}"},
+          "response": [
+            {
+              "paper_id": "{paper_id}",
+              "title": "Contract paper",
+              "year": null,
+              "section": null,
+              "matched": ["fulltext"],
+              "page_number": 1,
+              "score": 0.5,
+              "snippet": "the zebrafinch passage"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "search_library",
+      "args": {"query": "zebrafinch", "limit": 5},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/search",
+          "params": {"q": "zebrafinch", "mode": "hybrid", "limit": "5"},
+          "response_headers": {"x-search-degraded": "semantic-unavailable"},
+          "response": [
+            {
+              "paper_id": "{paper_id}",
+              "title": "Contract paper",
+              "year": null,
+              "section": null,
+              "matched": ["fulltext"],
+              "page_number": 1,
+              "score": 0.5,
+              "snippet": "the zebrafinch passage"
+            }
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/search/status",
+          "params": {},
+          "response": {"model_state": "disabled"}
+        }
+      ]
+    },
+    {
+      "tool": "get_paper",
+      "args": {"paper_id": "{paper_id}"},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/papers/{paper_id}",
+          "params": {},
+          "response": {
+            "title": "Contract paper",
+            "authors": [{"given": "Ada", "family": "Lovelace"}],
+            "year": null,
+            "venue": null,
+            "identifier": "BF-contract",
+            "citekey": null,
+            "status": "unread",
+            "file_sha256": null,
+            "has_pdf": true,
+            "page_count": null,
+            "index_status": "ready",
+            "abstract": null,
+            "bibtex": null,
+            "notes_md": null
+          }
+        }
+      ]
+    },
+    {
+      "tool": "read_pages",
+      "args": {"paper_id": "{paper_id}", "start_page": 1, "end_page": 2},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/papers/{paper_id}/chunks",
+          "params": {"page_from": "1", "page_to": "2"},
+          "response": {
+            "file_sha256": null,
+            "page_from": 1,
+            "page_to": 2,
+            "page_count": null,
+            "index_status": "ready",
+            "chunks": [
+              {
+                "text": "the zebrafinch passage",
+                "page_number": 1,
+                "section": null,
+                "bboxes": [{"x1": 50, "y1": 738, "x2": 200, "y2": 758, "width": 612, "height": 792}]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool": "list_annotations",
+      "args": {"paper_id": "{paper_id}"},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/papers/{paper_id}/annotations",
+          "params": {},
+          "response": [
+            {
+              "kind": "highlight",
+              "page_number": 1,
+              "user_display_name": null,
+              "content_text": null,
+              "comment": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "format_bibliography",
+      "args": {"style": "apa", "paper_ids": ["{paper_id}"]},
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/bibliography",
+          "params": {"style": "apa", "format": "text", "locale": "en-US", "ids": "{paper_id}"},
+          "response_headers": {"x-total-count": "1"},
+          "response_text": "Lovelace, A. Contract paper.\n"
+        }
+      ]
+    },
+    {
+      "tool": "add_note",
+      "args": {"paper_id": "{paper_id}", "text": "Read via MCP."},
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/papers/{paper_id}/notes/append",
+          "params": {},
+          "json": {"text": "Read via MCP."},
+          "response": {"notes_length": 13}
+        }
+      ]
+    }
+  ]
+}
