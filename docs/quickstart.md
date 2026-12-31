@@ -100,6 +100,7 @@ Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).
 | `Port 3000 is already in use` | Rerun with `BIBLIOFLOW_PORT=<free port>`, or change both `FRONTEND_PORT` and the port in `CORS_ALLOWED_ORIGINS` in `.env`. |
 | `Another BiblioFlow (compose project 'biblioflow') runs from …` | You already have an instance. Use that one, or give the new one its own names ([A second instance](../README.md#a-second-instance-on-the-same-machine)). |
 | `Some services did not become healthy` | `cd ~/biblioflow && docker compose ps` shows which one; `docker compose logs --tail 100 <service>` shows why. Post both in Discussions if it is not clear. |
+| The sign-in page says *"No account exists yet"* | No user has been created on this install. Run the `create-user` command shown there (also in step 2) in the install directory, then sign in. |
 | `Error: password must be 12-128 characters` | Run `create-user` again with a longer password. |
 | `Error: a user with this email already exists` | The account is there: sign in, or ask an admin to reset it. |
 | Sign-in works, but saving anything says *"This server does not accept changes from http://…"* | The address in your browser is not in `CORS_ALLOWED_ORIGINS`. Add it exactly as shown, then `docker compose up -d`. |

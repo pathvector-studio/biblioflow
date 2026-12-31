@@ -83,6 +83,10 @@ export const en: Dict = {
     submit: "Log in",
     invalid: "Incorrect email or password.",
     rateLimited: "Too many login attempts. Please wait and try again.",
+    firstUserTitle: "No account exists yet",
+    firstUserBody:
+      "Create the first (admin) user in a terminal on the machine where you installed it. In the install directory (~/biblioflow by default) run the command below and type a password (12 to 128 characters) twice. Then sign in here.",
+    firstUserDocs: "Step-by-step guide (quickstart)",
   },
   bibliography: {
     menu: "Bibliography (citation style)",

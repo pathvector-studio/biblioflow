@@ -15,6 +15,7 @@ import { LibraryView } from "@/components/library/library-view";
 import { TrashView } from "@/components/library/trash-view";
 import { DuplicatesView } from "@/components/library/duplicates-view";
 import { SavedSearches, hasFilters } from "@/components/library/saved-searches";
+import LoginPage from "@/app/login/page";
 import { makeQueryClient, renderWithProviders } from "./render-helper.mjs";
 
 const WS_OWNER = { id: "ws-1", name: "Personal", slug: "personal", kind: "personal", role: "owner" };
@@ -440,5 +441,26 @@ describe("TrashView, DuplicatesView, SavedSearches, and WebhooksPanel boundaries
     assert.ok(!mixedHtml.includes(WS_EDITOR.name));
     assert.ok(!mixedHtml.includes(WS_VIEWER.name));
     assert.ok(!mixedHtml.includes(en.settings.webhooksNoOwner));
+  });
+});
+
+describe("LoginPage first-user hint", () => {
+  const status = (needs) => makeQueryClient({ '["auth","setup-status"]': { needs_first_user: needs } });
+
+  it("shows the create-user command only while the instance has no user", () => {
+    const fresh = renderWithProviders(React.createElement(LoginPage), { queryClient: status(true) });
+    assert.ok(fresh.includes(en.login.firstUserTitle));
+    assert.ok(fresh.includes("python -m app.cli create-user --email you@example.com --admin"));
+    assert.ok(fresh.includes("docs/quickstart.md"));
+
+    const existing = renderWithProviders(React.createElement(LoginPage), { queryClient: status(false) });
+    assert.ok(!existing.includes(en.login.firstUserTitle));
+    assert.ok(existing.includes(en.login.submit));
+  });
+
+  it("stays quiet when the status request fails", () => {
+    const qc = makeQueryClient({ '["auth","setup-status"]': { error: new ApiError(500, null) } });
+    const html = renderWithProviders(React.createElement(LoginPage), { queryClient: qc });
+    assert.ok(!html.includes(en.login.firstUserTitle));
   });
 });

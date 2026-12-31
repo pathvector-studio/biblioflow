@@ -37,6 +37,11 @@ class MeResponse(BaseModel):
     scopes: list[str]
 
 
+class SetupStatus(BaseModel):
+    # True only while the instance has no user at all (fresh install, before `app.cli create-user`).
+    needs_first_user: bool
+
+
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str
