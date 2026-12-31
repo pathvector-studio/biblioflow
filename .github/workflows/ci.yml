@@ -122,12 +122,12 @@ jobs:
           uv venv "$RUNNER_TEMP/mcp-smoke"
           uv pip install --python "$RUNNER_TEMP/mcp-smoke/bin/python" dist/*.whl
           set +e
-          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblioflow-mcp" 2>&1)"
+          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblitide-mcp" 2>&1)"
           code=$?
           set -e
           echo "exit=$code stderr=$err"
           test "$code" = 2
-          grep -q 'BIBLIOFLOW_URL' <<<"$err"
+          grep -q 'BIBLITIDE_URL' <<<"$err"
 
   # VERSION is the one place the version is set (scripts/version.py); a release tag must be v$(cat VERSION).
   version:
@@ -233,6 +233,35 @@ jobs:
           grep -qx "APP_UID=$(id -u)" .env
           grep -qx 'CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000' .env
           docker compose config -q
+      - name: Rerun with BIBLIOFLOW_PORT moves the port of an existing .env
+        run: |
+          rerun() { env "$@" BIBLIOFLOW_DIR="$RUNNER_TEMP/bf" BIBLIOFLOW_REPO="$PWD" BIBLIOFLOW_REF=ci-installer BIBLIOFLOW_NO_START=1 bash install.sh </dev/null; }
+          env_file="$RUNNER_TEMP/bf/.env"
+          # Another origin (a LAN address) is kept; the secrets stay the same.
+          tmp="$(mktemp)"; sed 's|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.10:3000|' "$env_file" > "$tmp"; cat "$tmp" > "$env_file"; rm -f "$tmp"
+          secrets() { grep -E '^(POSTGRES_PASSWORD|REDIS_PASSWORD|JWT_SECRET)=' "$env_file" | sha256sum; }
+          before="$(secrets)"
+          rerun BIBLIOFLOW_PORT=3100
+          grep -qx 'FRONTEND_PORT=3100' "$env_file"
+          grep -qx 'CORS_ALLOWED_ORIGINS=http://localhost:3100,http://127.0.0.1:3100,http://192.168.1.10:3000' "$env_file"
+          test "$(secrets)" = "$before"
+          test "$(stat -c %a "$env_file")" = 600
+          # The same port again, or no BIBLIOFLOW_PORT, changes nothing.
+          sum="$(sha256sum < "$env_file")"
+          rerun BIBLIOFLOW_PORT=3100
+          rerun BIBLIOFLOW_PORT=
+          test "$(sha256sum < "$env_file")" = "$sum"
+          # No localhost origin for the old port: the new ones are added.
+          tmp="$(mktemp)"; sed 's|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=https://papers.example.com|' "$env_file" > "$tmp"; cat "$tmp" > "$env_file"; rm -f "$tmp"
+          rerun BIBLIOFLOW_PORT=3200
+          grep -qx 'CORS_ALLOWED_ORIGINS=https://papers.example.com,http://localhost:3200,http://127.0.0.1:3200' "$env_file"
+          # A bad port is refused and leaves .env alone.
+          sum="$(sha256sum < "$env_file")"
+          for bad in 0 65536 abc 3100x; do
+            if rerun BIBLIOFLOW_PORT="$bad"; then echo "BIBLIOFLOW_PORT=$bad accepted"; exit 1; fi
+          done
+          test "$(sha256sum < "$env_file")" = "$sum"
+          (cd "$RUNNER_TEMP/bf" && docker compose config -q)
       - name: Semantic-search question without a terminal
         run: |
           # No tty (CI): the answer is no unless BIBLIOFLOW_SEMANTIC_SEARCH=yes says otherwise.

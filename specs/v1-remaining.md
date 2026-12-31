@@ -57,7 +57,7 @@
 - **次の一手**: かおるが起点の日付・「常用」の定義・論点 A〜D を決め、親セッションが上の形で `STATUS.md` に「基準 5-1 の常用: 開始 YYYY-MM-DD」の項目を足す。
 
 ### 5-2. 実際のバックアップからの復元（本番データで `scripts/restore.sh --yes`）
-- **現状**: `scripts/backup.sh`・`scripts/restore.sh`（`--check` / `--yes`）と、本番復元手順書 `specs/prod-restore-runbook.md`（#167）を用意済み（運用スクリプトの境界テストと `backup.sh` の同秒世代削除防止の最小修正は #204、追加境界テストは #262 でマージ済み）。CI の compose ジョブと `upgrade` ジョブ（#136）が往復と `restore.sh --check` を検査している。一時インスタンス（偽データ）での事前リハーサル（`restore.sh --check` → `--yes`、件数・ファイル sha256・Cookie・PAT・検索の API 確認まで。ブラウザ表示確認は未）は 2026-12-16 に実施・記録済み（#184、`specs/prod-restore-runbook.md` 7 章）。本番データでの `--yes` の実施記録はない。
+- **現状**: `scripts/backup.sh`・`scripts/restore.sh`（`--check` / `--yes`）と、本番復元手順書 `specs/prod-restore-runbook.md`（#167）を用意済み（運用スクリプトの境界テストと `backup.sh` の同秒世代削除防止の最小修正は #204、追加境界テストは #262 でマージ済み）。CI の compose ジョブと `upgrade` ジョブ（#136）が往復と `restore.sh --check` を検査している。一時インスタンス（偽データ）での事前リハーサル（`restore.sh --check` → `--yes`、件数・ファイル sha256・Cookie・PAT・検索の API 確認まで。ブラウザ表示確認は未）は 2026-12-16 に実施・記録済み（#184、`specs/prod-restore-runbook.md` 7 章）。本番データでの `--yes` の実施記録はない。2026-12-30: 2027 年 2 月に 1 回で通すための実施票 `specs/v1-restore-drill.md` と、一時インスタンスで「バックアップ → 全消去 → 復元 → 全テーブル・全ファイルの一致確認」を自動で行う `scripts/restore-drill.sh`（v0.5.1 で 2 回合格）、読み取り専用の `scripts/fingerprint.sh` を用意した。
 - **未充足**: 本番データで 1 回、実際に `restore.sh --yes` で置き換え、復元後に件数・PDF・ログインが元どおりであることの確認と記録。
 - **かおる必須**:
   - 実施の日時を決める（`--yes` は API / worker を止めるので、短い停止がある）。
@@ -104,7 +104,7 @@
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
-  - PyPI の Pending Publisher の登録（リポジトリ `pathvector-studio/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
+  - PyPI の Pending Publisher の登録（リポジトリ `storydrift/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
   - GitHub の Environment `pypi` の作成と Required reviewers の設定。
   - 公開する版の決定（今の最新タグか、次のリリースか）と、`publish-mcp.yml` の起動・承認。
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。

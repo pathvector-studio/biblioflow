@@ -1,6 +1,6 @@
 # JANOG デモ動画 絵コンテ・ナレーション台本
 
-- **想定尺**: 約 1分20秒（`DEMO_PACE=1.0` 実録画・無音ループ版、約77秒）／ナレーション収録時は約 4分15秒（255秒）
+- **想定尺**: 約 1分20秒（`DEMO_PACE=1.0` 実録画・無音ループ版、約77秒）／ナレーション収録時は約 4分15秒（255秒）。下表のタイムスタンプはナレーション版のもので、動画の画面には出さない
 - **想定用途**: JANOG 期間中、保守者が離席・多忙でライブデモできない場面でも、視聴者が動画単体で BiblioFlow の全体像・操作感・導入手順を追えるようにするためのウォークスルー動画
 - **字幕 / 音声**: 画面下部にシーン見出し・要点キャプションを表示（無音再生でも内容が追える設計）。音声収録時は下記の「ナレーション（日本語）」を読み上げる
 - **デモデータ**: すべて架空の論文（ネットワーク運用・ルーティング系ダミー論文）と使い捨てインスタンスを使用。実在の個人情報・社内環境・実論文 PDF は含めない
@@ -40,10 +40,11 @@
 ### Scene 1: ブラウザ拡張でワンクリック保存（`0:30 – 1:15` / 45秒）
 
 - **画面**:
-  1. 架空の論文ページ（`Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics` / 架空 arXiv ID `2501.00401`）を表示
+  1. 架空の論文ページ（`Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics`）を表示。架空の論文には arXiv ID・DOI を付けない（実在の ID と重なると、取り込み時に実在の論文の書誌が入るため）。保存すると `BF-` の内部 ID が振られる
   2. BiblioFlow ブラウザ拡張のポップアップを開く（タイトル・著者・年・識別子・PDF リンクを自動検出）
   3. 保存先ワークスペースを確認し「保存」ボタンをクリック
   4. 保存完了後「BiblioFlow で開く」をクリックし、BiblioFlow の論文詳細画面へ遷移
+- **注意**: 録画のポップアップは拡張の動作を再現した画面（保存は実際の `/papers/upload` を呼ぶ）。Chrome Web Store・Firefox Add-ons は審査中なので、「ストアから入れられる」とは言わない（公開までは導入先の `extension/` から読み込む。`docs/quickstart.md`）
 - **ナレーション（日本語）**:
   > まずは論文を取り込む流れを見てみましょう。
   > ブラウザで論文ページを開いた状態で、BiblioFlow のブラウザ拡張をクリックします。
@@ -100,12 +101,12 @@
   1. `/settings`（ワークスペース・API トークン / PAT 管理画面）を表示
   2. セルフホスト＆プライバシー要点カードを表示：
      - **平ファイル保存**: `data/library/{Year}/{Identifier}_{SlugTitle}.pdf`（Obsidian やスクリプトから直接参照可能）
-     - **外部送信ゼロ（既定）**: テレメトリなし・更新確認オフ・AI / 外部検索もオプトイン
+     - **外部通信は最小限**: 開発者へのテレメトリなし。既定の外部通信は書誌情報の取得（arXiv・CrossRef・Semantic Scholar）だけで、AI・更新通知・Open Library・Unpaywall は既定オフ
      - **堅牢な構成**: 非 root コンテナ・DB/Valkey は内部ネットワーク隔離・公開ポートは Caddy ゲートウェイ 1 つのみ（LAN / Tailscale / Cloudflare Tunnel 対応）
 - **ナレーション（日本語）**:
   > BiblioFlow はプライバシーと運用の透明性を最優先に設計しています。
   > 保存された PDF は独自形式に隠さず、`年/識別子_タイトル.pdf` という素直なファイル名でホストのディスクに置かれるため、Obsidian や手元のスクリプトからも直接扱えます。
-  > デフォルトでは外部への通信やテレメトリは一切行いません。DB とキャッシュは内部ネットワークに隔離され、LAN 内運用はもちろん、Tailscale や Cloudflare Tunnel 経由での安全なアクセスにも対応しています。
+  > 開発者へのテレメトリはありません。既定で外に問い合わせるのは、論文を追加したときの書誌情報（arXiv や CrossRef など）だけで、AI や更新通知は使うと決めたときだけ有効にします。DB とキャッシュは内部ネットワークに隔離され、LAN 内運用はもちろん、Tailscale や Cloudflare Tunnel 経由での安全なアクセスにも対応しています。
 
 ---
 
@@ -114,8 +115,8 @@
 - **画面**: クロージングカード
   - ワンコマンド導入: `curl -sSL https://biblioflow.pathvector.dev/install.sh | bash`
   - 公式サイト: `https://biblioflow.pathvector.dev`
-  - GitHub: `https://github.com/pathvector-studio/biblioflow`（MIT License）
-  - 継続開発の支援: `https://github.com/sponsors/pathvector-studio`
+  - GitHub: `https://github.com/storydrift/biblioflow`（MIT License）
+  - 継続開発の支援: `https://github.com/sponsors/storydrift`
 - **ナレーション（日本語）**:
   > BiblioFlow は MIT ライセンスのオープンソースソフトウェアです。
   > Docker Compose 環境があれば、画面の 1 コマンドで数分以内に手元で試せます。
@@ -130,6 +131,19 @@ scripts/record-janog-demo.sh
 ```
 
 - 出力先（既定）: `.demo-output/`（`.gitignore` 対象）
-  - 動画: `.demo-output/janog-demo.mp4`（コーデック都合で MP4 変換できない場合は `.demo-output/janog-demo.webm`）
+  - 動画: `.demo-output/janog-demo.webm`（常に出る）。ホストの `ffmpeg` に `libx264` があれば `.demo-output/janog-demo.mp4` も作る
   - シーン別静止画: `.demo-output/screenshots/00-problem.png` 〜 `06-closing.png`
 - 既存の稼働中 BiblioFlow（本番・開発）とは独立した `BF_INSTANCE=bf-janog-demo`・一時データディレクトリ・未使用ポート（既定 `127.0.0.1:18390`）で実行し、終了時にコンテナと一時データをすべて削除する。
+
+### 再録画が必要なとき（2026-12-31 時点で必要）
+
+2026-12-31 の監査で `scripts/demo/record.mjs` のスライドを直した（バッジからナレーション版のタイムスタンプを外した、Scene 5 の「外部送信ゼロ（既定）」を事実どおり「外部通信は最小限」に、Scene 1 のキャプションに「拡張の画面は再現・ストアは審査中」を追記）。あわせて、架空の論文に付けていた arXiv 形式の ID（`2501.00401` など）をやめた。取り込み時に明示した ID はネットワーク越しに解決されてそのまま採用されるので、実在の論文の書誌とファイル名が入りうる。それより前に作った動画・静止画は古い文言のままなので、**出発前に作り直す**。会場では録画しない（イメージの取得と `npm install playwright-core` にネットワークが要る）。
+
+1. 自宅・社内などネットワークが安定した場所で、`main` を最新にした作業ツリーから実行する（Docker が動いていること。開発環境・本番とは名前とポートが別なので止めなくてよい）。
+   ```bash
+   scripts/record-janog-demo.sh
+   ```
+   - 失敗して中身を調べたいときは `DEMO_KEEP_ON_FAIL=1`、ポートが埋まっていれば `DEMO_PORT=18391`。
+   - ナレーション版の尺（約 4 分）に合わせるなら `DEMO_PACE=3.0`。ブース用の無音ループは既定の `1.0` のまま。
+2. できたものを確かめる: `.demo-output/screenshots/05-self-hosted-privacy.png` に「外部通信は最小限」、どのバッジにも `0:00` などの時刻が出ていないこと。動画を最後まで一度再生する。
+3. 会場用フォルダにコピーする（手順は `specs/janog-demo-checklist.md` 3.1）。古いファイルは上書きされるので、残したければ先に名前を変える。

@@ -4,8 +4,8 @@ A checklist from nothing to your first saved paper and your first backup. Every 
 
 ## 1. Before you start
 
-- [ ] **Docker with Compose v2**: `docker compose version` prints a version. On macOS and Windows, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group).
-- [ ] **git** and **curl**: `git --version`, `curl --version`.
+- [ ] **Docker with Compose v2** on Linux or macOS: `docker compose version` prints a version. On macOS, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group). Windows and WSL2 are not currently tested host environments, though you can open the web UI from a Windows browser when Biblitide runs on Linux or macOS.
+- [ ] **git**, **curl**, and **rsync** (for backups): `git --version`, `curl --version`, `rsync --version`.
 - [ ] **Disk**: a few GB for the images, plus your PDFs. Semantic search (optional, asked during install) needs about 2 GB of RAM and 3 GB of disk more.
 - [ ] **Port 3000** is free on this machine, or pick another one with `BIBLIOFLOW_PORT` (below).
 
@@ -40,16 +40,16 @@ Pick whichever is easiest:
 - [ ] **Coming from Zotero, Mendeley or a `.bib` file**: Add > "Import from a bibliography file" ([Export and import](../README.md#export-and-import)).
 - [ ] **From the publisher's page in your browser**: the browser extension ([Browser extension](../README.md#browser-extension)) saves the paper you are reading, with its PDF when your browser can download it.
   1. Install it: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load it from the source: in the install directory run `node extension/build.mjs` (needs Node.js). Then in Chrome open `chrome://extensions`, turn on Developer mode, "Load unpacked" and pick the folder `extension/dist/chrome` (not `extension/`). In Firefox open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on" and pick `extension/dist/firefox/manifest.json` (it is removed when Firefox restarts).
-  2. In BiblioFlow, Settings > "API tokens": create a token with `read:papers` and `write:papers`. It is shown once; copy it.
-  3. In the extension's settings, enter your BiblioFlow URL (the address you open in the browser, for example `http://localhost:3000`) and the token, then press "Test connection" and allow the browser to contact that server. When it says "Connected and saved", the settings are kept.
+  2. In Biblitide, Settings > "API tokens": create a token with `read:papers` and `write:papers`. It is shown once; copy it.
+  3. In the extension's settings, enter your Biblitide URL (the address you open in the browser, for example `http://localhost:3000`) and the token, then press "Test connection" and allow the browser to contact that server. When it says "Connected and saved", the settings are kept.
   4. On a paper's page (arXiv, a journal article), press the toolbar button.
 
 ## 3b. Find your papers again
 
-- [ ] The search box on the library page matches **title, authors, identifier (DOI / arXiv ID) and citekey** only, not the text inside the PDFs.
-- [ ] To search the **text inside your PDFs** (with page and position), use one of:
+- [ ] The search box on the library page filters the list by **title, authors, identifier (DOI / arXiv ID) and citekey**, and below the list "Matches in PDF text" shows passages from the **text inside your PDFs**; each page badge opens the PDF at that passage.
+- [ ] The same text search is also available from:
   - the **AI** page in the top bar, once you have chosen an AI provider ([AI chat](../README.md#ai-chat-and-figure-explanations)); its answers link to the page they quote;
-  - the **MCP server** (`uvx biblioflow-mcp`) from Claude Code or another MCP client ([Search, embeddings and MCP](../README.md#search-embeddings-and-mcp));
+  - the **MCP server** (`uvx biblitide-mcp`) from Claude Code or another MCP client ([Search, embeddings and MCP](../README.md#search-embeddings-and-mcp));
   - the **API** with a token that has `read:papers`:
 
     ```bash
@@ -58,7 +58,7 @@ Pick whichever is easiest:
 
   A new PDF becomes searchable shortly after upload, once the worker has extracted its text (`index_status` is `ready` in `GET /api/v1/papers/{id}`). Scanned PDFs without a text layer have no text to search.
 
-Optional, any time later: AI chat with your papers ([AI chat](../README.md#ai-chat-and-figure-explanations), off until you choose a provider) and the MCP server for Claude Code and other MCP clients (`uvx biblioflow-mcp`, see [Search, embeddings and MCP](../README.md#search-embeddings-and-mcp)).
+Optional, any time later: AI chat with your papers ([AI chat](../README.md#ai-chat-and-figure-explanations), off until you choose a provider) and the MCP server for Claude Code and other MCP clients (`uvx biblitide-mcp`, see [Search, embeddings and MCP](../README.md#search-embeddings-and-mcp)).
 
 ## 4. Know where your data is, and back it up
 
@@ -86,8 +86,8 @@ To update later, read the release's upgrade notes, take a backup and run the ins
 
 ## 5. Where to ask
 
-- **Questions, "how do I…", ideas**: [GitHub Discussions](https://github.com/pathvector-studio/biblioflow/discussions) (Q&A category).
-- **Something does not work as described**: [open a bug report](https://github.com/pathvector-studio/biblioflow/issues/new/choose). Include the version (`cat VERSION` in the install directory), how you reach the app, and logs. Never paste `.env` values, tokens or cookies.
+- **Questions, "how do I…", ideas**: [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions) (Q&A category).
+- **Something does not work as described**: [open a bug report](https://github.com/storydrift/biblioflow/issues/new/choose). Include the version (`cat VERSION` in the install directory), how you reach the app, and logs. Never paste `.env` values, tokens or cookies.
 - **Security problems**: privately, as in [SECURITY.md](../SECURITY.md), never in a public issue.
 
 Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).

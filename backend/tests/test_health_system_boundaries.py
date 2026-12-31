@@ -182,7 +182,7 @@ class _Store:
 
 def _stored(**over) -> str:
     info = {
-        "version": "99.0.0", "url": "https://github.com/pathvector-studio/biblioflow/releases/tag/v99.0.0",
+        "version": "99.0.0", "url": "https://github.com/storydrift/biblioflow/releases/tag/v99.0.0",
         "published_at": "2026-11-20T00:00:00Z", "security": True, "checked_at": "2026-12-17T04:23:00+00:00",
     }
     info.update(over)
@@ -224,7 +224,7 @@ async def test_read_status_non_string_optional_fields_are_dropped(field, bad):
 
 
 @pytest.mark.parametrize(
-    "url", ["https://evil.example/phish", "javascript:alert(1)", "https://github.com/pathvector-studio/biblioflow-evil/x"]
+    "url", ["https://evil.example/phish", "javascript:alert(1)", "https://github.com/storydrift/biblioflow-evil/x"]
 )
 async def test_read_status_stored_url_outside_the_project_is_dropped(url):
     """Same rule as when storing: the admin is only ever shown a link into the project's own releases."""
@@ -295,13 +295,13 @@ def test_parse_release_security_heading(body, security):
 @pytest.mark.parametrize(
     "url",
     [
-        "https://github.com/pathvector-studio/biblioflow-evil/releases/tag/v1.2.3",
-        "https://github.com/pathvector-studio/biblioflow",
-        "http://github.com/pathvector-studio/biblioflow/releases/tag/v1.2.3",
-        "https://github.com.evil.example/pathvector-studio/biblioflow/releases/tag/v1.2.3",
-        "https://evil.example/?https://github.com/pathvector-studio/biblioflow/",
-        "javascript:alert(1)//https://github.com/pathvector-studio/biblioflow/",
-        " https://github.com/pathvector-studio/biblioflow/releases/tag/v1.2.3",
+        "https://github.com/storydrift/biblioflow-evil/releases/tag/v1.2.3",
+        "https://github.com/storydrift/biblioflow",
+        "http://github.com/storydrift/biblioflow/releases/tag/v1.2.3",
+        "https://github.com.evil.example/storydrift/biblioflow/releases/tag/v1.2.3",
+        "https://evil.example/?https://github.com/storydrift/biblioflow/",
+        "javascript:alert(1)//https://github.com/storydrift/biblioflow/",
+        " https://github.com/storydrift/biblioflow/releases/tag/v1.2.3",
         7,
         None,
     ],
@@ -356,7 +356,7 @@ class _Sink:
 
 
 def _release(tag="v99.0.0") -> dict:
-    return {"tag_name": tag, "html_url": f"https://github.com/pathvector-studio/biblioflow/releases/tag/{tag}"}
+    return {"tag_name": tag, "html_url": f"https://github.com/storydrift/biblioflow/releases/tag/{tag}"}
 
 
 def _raise(exc):

@@ -40,10 +40,12 @@ async function origin() {
   try {
     o = normalizeBaseUrl($("baseUrl").value);
   } catch {
-    msg(errorText("invalid"), "error");
+    msg(errorText("bad_url"), "error");
     return null;
   }
   const granted = await ext.permissions.request({ origins: [`${o}/*`] });
+  // Show the origin actually used (a bare host gets its scheme here), also when only testing.
+  $("baseUrl").value = o;
   if (!granted) {
     msg(t("opt_permission_denied"), "error");
     return null;

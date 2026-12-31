@@ -7,9 +7,10 @@
 #
 # Environment overrides:
 #   BIBLIOFLOW_DIR       install directory   (default: ~/biblioflow)
-#   BIBLIOFLOW_REPO      git URL             (default: https://github.com/pathvector-studio/biblioflow.git)
+#   BIBLIOFLOW_REPO      git URL             (default: https://github.com/storydrift/biblioflow.git)
 #   BIBLIOFLOW_REF       branch or tag       (default: the latest release tag vX.Y.Z, or main if there is none)
-#   BIBLIOFLOW_PORT      port on 127.0.0.1   (default: 3000; only used when .env is created)
+#   BIBLIOFLOW_PORT      port on 127.0.0.1   (default: 3000). On a rerun with an existing .env it moves
+#                        FRONTEND_PORT and the localhost origins in CORS_ALLOWED_ORIGINS; nothing else changes.
 #   BIBLIOFLOW_NO_START  set to 1 to prepare files only, without starting containers
 #   BIBLIOFLOW_SEMANTIC_SEARCH
 #                        yes / no: answer the semantic-search question (below) without asking. Without a
@@ -19,8 +20,8 @@ set -euo pipefail
 # Wrapped in main so a truncated download never runs half a script.
 main() {
   local dir="${BIBLIOFLOW_DIR:-$HOME/biblioflow}"
-  local repo="${BIBLIOFLOW_REPO:-https://github.com/pathvector-studio/biblioflow.git}"
-  local help_url="https://github.com/pathvector-studio/biblioflow/discussions"
+  local repo="${BIBLIOFLOW_REPO:-https://github.com/storydrift/biblioflow.git}"
+  local help_url="https://github.com/storydrift/biblioflow/discussions"
   local ref="${BIBLIOFLOW_REF:-}"
 
   if [ -t 1 ]; then
@@ -79,7 +80,7 @@ main() {
         if [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null; then
           printf '\n%sSemantic search (optional)%s\n' "$BOLD" "$RST"
           printf '  What:      the bge-m3 model (int8, about 0.6 GB), so a search finds passages by meaning, not only by words\n'
-          printf '  From:      this project'"'"'s GitHub Release (github.com/pathvector-studio/biblioflow), checked against a pinned sha256\n'
+          printf '  From:      this project'"'"'s GitHub Release (github.com/storydrift/biblioflow), checked against a pinned sha256\n'
           printf '  License:   MIT (the model'"'"'s own license)\n'
           printf '  Privacy:   the model runs on this machine; your papers'"'"' text is never sent anywhere\n'
           printf '  Cost:      about 2 GB of RAM and 3 GB of disk; the download runs in the background, search works without it meanwhile\n'
@@ -101,6 +102,37 @@ main() {
   }
 
   port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+  valid_port() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+  }
+
+  # Rerun with BIBLIOFLOW_PORT on an existing .env (for example after "Port 3000 is already in use"):
+  # move FRONTEND_PORT and the localhost / 127.0.0.1 origins in CORS_ALLOWED_ORIGINS to the new port.
+  # Other origins (a LAN address, a tunnel hostname) are kept as they are.
+  move_port() {
+    local new="$1" old entry out="" moved=0
+    local -a origins=()
+    old="$(get_env FRONTEND_PORT)"; old="${old:-3000}"
+    IFS=',' read -r -a origins <<< "$(get_env CORS_ALLOWED_ORIGINS)"
+    for entry in ${origins[@]+"${origins[@]}"}; do
+      case "$entry" in
+        "http://localhost:${old}") entry="http://localhost:${new}"; moved=1 ;;
+        "http://127.0.0.1:${old}") entry="http://127.0.0.1:${new}"; moved=1 ;;
+      esac
+      out="${out:+${out},}${entry}"
+    done
+    if [ "$moved" = 0 ]; then
+      out="${out:+${out},}http://localhost:${new},http://127.0.0.1:${new}"
+    fi
+    set_env FRONTEND_PORT "$new"
+    set_env CORS_ALLOWED_ORIGINS "$out"
+    ok "Port moved from ${old} to ${new} in .env (FRONTEND_PORT and CORS_ALLOWED_ORIGINS)"
+    if [ "$moved" = 0 ]; then
+      warn "CORS_ALLOWED_ORIGINS had no http://localhost:${old} origin; added http://localhost:${new} and http://127.0.0.1:${new}. Check the other origins in .env if you open BiblioFlow from another address."
+    fi
+  }
 
   printf '\n%s☕ BiblioFlow installer%s\n\n' "$BOLD" "$RST"
 
@@ -140,12 +172,22 @@ main() {
   ok "Source ready at $(pwd)"
 
   # 3. .env
-  local created_env=0
+  local created_env=0 port_moved=0
+  if [ -n "${BIBLIOFLOW_PORT:-}" ] && ! valid_port "$BIBLIOFLOW_PORT"; then
+    die "BIBLIOFLOW_PORT must be a number from 1 to 65535."
+  fi
   if [ -f .env ]; then
-    ok ".env already exists, leaving it untouched"
+    local current
+    current="$(get_env FRONTEND_PORT)"; current="${current:-3000}"
+    if [ -n "${BIBLIOFLOW_PORT:-}" ] && [ "$BIBLIOFLOW_PORT" != "$current" ]; then
+      move_port "$BIBLIOFLOW_PORT"
+      port_moved=1
+      ok ".env already exists; kept everything else"
+    else
+      ok ".env already exists, leaving it untouched"
+    fi
   else
     local port="${BIBLIOFLOW_PORT:-3000}"
-    case "$port" in ''|*[!0-9]*) die "BIBLIOFLOW_PORT must be a number." ;; esac
     cp .env.example .env
     chmod 600 .env
     created_env=1
@@ -207,8 +249,10 @@ main() {
         die "Another BiblioFlow (compose project '${project}') runs from ${d}. Stop it there, or give this one its own names in ${dir}/.env: BF_INSTANCE=biblioflow-2, COMPOSE_PROJECT_NAME=biblioflow-2, another FRONTEND_PORT, and the same port in CORS_ALLOWED_ORIGINS."
       fi
     done <<< "$there"
-  elif port_in_use "$port"; then
-    die "Port ${port} is already in use. Set FRONTEND_PORT and CORS_ALLOWED_ORIGINS in ${dir}/.env to another port (or delete .env and rerun with BIBLIOFLOW_PORT=<free port>), then retry."
+  fi
+  # A running stack from this checkout holds its own (old) port; a moved port must be free.
+  if { [ -z "$there" ] || [ "$port_moved" = "1" ]; } && port_in_use "$port"; then
+    die "Port ${port} is already in use. Rerun the installer with another port, for example: curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_DIR=${dir} BIBLIOFLOW_PORT=3100 bash (your .env and data are kept; only the port changes)."
   fi
   info "Building and starting BiblioFlow (the first build takes a few minutes)"
   docker compose up -d --build --wait --wait-timeout 300 \
@@ -219,8 +263,8 @@ main() {
     printf 'Create your first user (asks for a password):\n'
     printf '  cd %s && docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin\n\n' "$dir"
   fi
-  printf 'First steps (add a paper, browser extension, backups): https://github.com/pathvector-studio/biblioflow/blob/main/docs/quickstart.md\n'
-  printf 'Remote access (Cloudflare Tunnel, Tailscale): https://github.com/pathvector-studio/biblioflow#deployment-modes\n'
+  printf 'First steps (add a paper, browser extension, backups): https://github.com/storydrift/biblioflow/blob/main/docs/quickstart.md\n'
+  printf 'Remote access (Cloudflare Tunnel, Tailscale): https://github.com/storydrift/biblioflow#deployment-modes\n'
   printf 'Questions: %s\n' "$help_url"
   if [ "$(get_env EMBEDDING_PROVIDER)" = "local" ]; then
     printf '%sThe search model downloads in the background (about 0.6 GB); semantic search switches on by itself when it is done.%s\n' "$DIM" "$RST"

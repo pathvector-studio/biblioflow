@@ -1,18 +1,19 @@
 [project]
-name = "biblioflow-mcp"
-version = "0.5.1"
-description = "MCP server (stdio) for a BiblioFlow library: search, read pages, annotations, notes"
+name = "biblitide-mcp"
+version = "0.5.3"
+description = "MCP server (stdio) for a Biblitide (formerly BiblioFlow) library: search, read pages, annotations, notes"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "pathvector-studio" }]
+authors = [{ name = "Storydrift" }]
 keywords = [
     "mcp",
     "model-context-protocol",
     "academic-papers",
     "bibliography",
     "research",
+    "biblitide",
     "biblioflow",
 ]
 classifiers = [
@@ -33,13 +34,13 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://biblioflow.pathvector.dev"
-Documentation = "https://github.com/pathvector-studio/biblioflow/blob/main/docs/integrations.md"
-Repository = "https://github.com/pathvector-studio/biblioflow"
-Issues = "https://github.com/pathvector-studio/biblioflow/issues"
-Changelog = "https://github.com/pathvector-studio/biblioflow/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/storydrift/biblitide/blob/main/docs/integrations.md"
+Repository = "https://github.com/storydrift/biblitide"
+Issues = "https://github.com/storydrift/biblitide/issues"
+Changelog = "https://github.com/storydrift/biblitide/blob/main/CHANGELOG.md"
 
 [project.scripts]
-biblioflow-mcp = "biblioflow_mcp.__main__:main"
+biblitide-mcp = "biblitide_mcp.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -54,14 +55,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.sdist]
 only-include = [
-    "src/biblioflow_mcp",
+    "src/biblitide_mcp",
     "README.md",
     "LICENSE",
     "pyproject.toml",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/biblioflow_mcp"]
+packages = ["src/biblitide_mcp"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
