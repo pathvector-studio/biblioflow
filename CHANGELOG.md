@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Added
+- Library: an empty workspace now shows how to add the first paper (upload a PDF, add a DOI or arXiv ID to the Wishlist, import a `.bib` file, or set up the browser extension) with an "Add your first paper" button. Viewers see that papers appear once an owner or editor adds them. Filtered searches with no results still say "No matching papers".
+
 ## [0.5.3] - 2026-12-31
 
 BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/biblitide`; old links redirect). This is also the first release of the MCP server on PyPI under its new name, **`biblitide-mcp`** (`uvx biblitide-mcp`). Existing installs need no changes.
