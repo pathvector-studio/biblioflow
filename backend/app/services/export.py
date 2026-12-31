@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
+from xml.etree import ElementTree as ET
 
 from app.models.paper import IdentifierType, ItemType
 from app.schemas.metadata import Author, PaperMetadata
@@ -16,7 +19,23 @@ FORMATS = {
     "bibtex": ("application/x-bibtex", "bib"),
     "ris": ("application/x-research-info-systems", "ris"),
     "csljson": ("application/vnd.citationstyles.csl+json", "json"),
+    "zotero_rdf": ("application/rdf+xml", "rdf"),
 }
+
+_RDF_NS = {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "z": "http://www.zotero.org/namespaces/export#",
+    "dc": "http://purl.org/dc/elements/1.1/",
+    "dcterms": "http://purl.org/dc/terms/",
+    "bib": "http://purl.org/net/biblio#",
+    "foaf": "http://xmlns.com/foaf/0.1/",
+    "link": "http://purl.org/rss/1.0/modules/link/",
+    "prism": "http://prismstandard.org/namespaces/1.2/basic/",
+}
+for _prefix, _uri in _RDF_NS.items():
+    ET.register_namespace(_prefix, _uri)
+
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
 
 _ENTRY_HEAD = re.compile(r"(@(?!string\b)[A-Za-z]+\s*\{)[^,\s{}]*,", re.IGNORECASE)  # not an @string definition
 _KEY_CLEAN = re.compile(r"[^A-Za-z0-9_:.\-]")
@@ -37,6 +56,11 @@ class ExportRecord:
     bibtex: str | None = None
     item_type: ItemType | str | None = None
     publisher: str | None = None
+    tags: list[str] = field(default_factory=list)
+    collection_paths: list[list[str]] = field(default_factory=list)
+    notes_md: str | None = None
+    has_pdf: bool = False
+    relative_file_path: str | None = None
 
     @property
     def isbn(self) -> str | None:
@@ -47,7 +71,12 @@ def _item_type(r: ExportRecord) -> ItemType:
     return ItemType(r.item_type) if r.item_type is not None else item_type_from_bibtex(r.bibtex)
 
 
-def record_from_paper(p) -> ExportRecord:
+def record_from_paper(
+    p,
+    *,
+    tags: list[str] | None = None,
+    collection_paths: list[list[str]] | None = None,
+) -> ExportRecord:
     return ExportRecord(
         identifier=p.identifier,
         identifier_type=p.identifier_type,
@@ -66,6 +95,11 @@ def record_from_paper(p) -> ExportRecord:
             else item_type_from_bibtex(p.bibtex)
         ),
         publisher=p.publisher,
+        tags=list(tags) if tags else [],
+        collection_paths=[list(path) for path in collection_paths] if collection_paths else [],
+        notes_md=getattr(p, "notes_md", None),
+        has_pdf=bool(getattr(p, "has_pdf", False)),
+        relative_file_path=getattr(p, "relative_file_path", None),
     )
 
 
@@ -217,6 +251,158 @@ def to_csl_json(records: Sequence[ExportRecord]) -> str:
     return json.dumps(to_csl_items(records), ensure_ascii=False, indent=2) + "\n"
 
 
+# ------------------------------------------------------------------ Zotero RDF
+def _q(name: str) -> str:
+    prefix, local = name.split(":")
+    return f"{{{_RDF_NS[prefix]}}}{local}"
+
+
+def _xml_safe(value: str) -> str:
+    return _XML_ILLEGAL.sub("", value)
+
+
+def _sub(parent: ET.Element, tag: str, text: str | None = None, attrib: dict[str, str] | None = None) -> ET.Element:
+    el = ET.SubElement(parent, _q(tag), attrib or {})
+    if text is not None:
+        el.text = _xml_safe(text)
+    return el
+
+
+def to_zotero_rdf(records: Sequence[ExportRecord]) -> str:
+    """Zotero RDF 1.0 XML carrying metadata, tags, nested collections, notes, and PDF attachment paths."""
+    root = ET.Element(_q("rdf:RDF"))
+
+    # Collections are collected across all records and emitted at the end in deterministic order.
+    col_ids: dict[tuple[str, ...], str] = {}
+    col_children: dict[tuple[str, ...], list[tuple[str, ...]]] = {}
+    col_members: dict[tuple[str, ...], list[str]] = {}
+    memos: list[ET.Element] = []
+    attachments: list[ET.Element] = []
+
+    for idx, r in enumerate(records, 1):
+        item_id = f"item_{idx}"
+        itype = _item_type(r)
+        is_arxiv = r.identifier_type == IdentifierType.arxiv
+        if itype == ItemType.book:
+            el_tag, z_type, z_hint = "bib:Book", "book", None
+        elif itype == ItemType.chapter:
+            el_tag, z_type, z_hint = "bib:BookSection", "bookSection", None
+        elif itype == ItemType.phdthesis:
+            el_tag, z_type, z_hint = "bib:Thesis", "thesis", "Doctoral dissertation"
+        elif itype == ItemType.mastersthesis:
+            el_tag, z_type, z_hint = "bib:Thesis", "thesis", "Master's thesis"
+        elif r.venue and not is_arxiv:
+            el_tag, z_type, z_hint = "bib:Article", "journalArticle", None
+        else:
+            el_tag, z_type, z_hint = "bib:Document", "preprint" if is_arxiv else "journalArticle", None
+
+        item_el = _sub(root, el_tag, attrib={_q("rdf:about"): f"#{item_id}"})
+        _sub(item_el, "z:itemType", z_type)
+        if z_hint:
+            _sub(item_el, "z:type", z_hint)
+        _sub(item_el, "dc:title", r.title)
+
+        if r.authors:
+            authors_el = _sub(item_el, "bib:authors")
+            seq_el = _sub(authors_el, "rdf:Seq")
+            for a in r.authors:
+                li = _sub(seq_el, "rdf:li")
+                person = _sub(li, "foaf:Person")
+                _sub(person, "foaf:surname", a.family)
+                if a.given:
+                    _sub(person, "foaf:givenName", a.given)
+
+        if r.year:
+            _sub(item_el, "dc:date", str(r.year))
+
+        if r.venue:
+            if itype in (ItemType.phdthesis, ItemType.mastersthesis):
+                pub = _sub(item_el, "dc:publisher")
+                org = _sub(pub, "foaf:Organization")
+                _sub(org, "foaf:name", r.venue)
+            else:
+                part_of = _sub(item_el, "dcterms:isPartOf")
+                container_tag = "bib:Book" if itype == ItemType.chapter else "bib:Journal"
+                container = _sub(part_of, container_tag)
+                _sub(container, "dc:title", r.venue)
+
+        if itype == ItemType.book and r.publisher:
+            pub = _sub(item_el, "dc:publisher")
+            org = _sub(pub, "foaf:Organization")
+            _sub(org, "foaf:name", r.publisher)
+
+        if r.doi:
+            _sub(item_el, "dc:identifier", f"DOI {r.doi}")
+        aid = _arxiv_id(r)
+        if aid:
+            ident = _sub(item_el, "dc:identifier")
+            uri_el = _sub(ident, "dcterms:URI")
+            _sub(uri_el, "rdf:value", f"https://arxiv.org/abs/{aid}")
+        if r.isbn:
+            _sub(item_el, "dc:identifier", f"ISBN {r.isbn}")
+
+        if r.abstract and r.abstract.strip():
+            _sub(item_el, "dcterms:abstract", r.abstract)
+
+        for tag in r.tags:
+            if tag and tag.strip():
+                _sub(item_el, "dc:subject", tag)
+
+        if r.notes_md and r.notes_md.strip():
+            memo_id = f"memo_{len(memos) + 1}"
+            _sub(item_el, "dcterms:isReferencedBy", attrib={_q("rdf:resource"): f"#{memo_id}"})
+            memo = ET.Element(_q("bib:Memo"), {_q("rdf:about"): f"#{memo_id}"})
+            note_text = _xml_safe(r.notes_md.strip())
+            # Zotero memos are HTML; raw text without "<" passes through html_to_text untouched, while text
+            # containing "<" is wrapped in <pre> with HTML-escaped entities so "<" is not stripped as a tag.
+            memo_body = f"<pre>{html.escape(note_text)}</pre>" if "<" in note_text else note_text
+            _sub(memo, "rdf:value", memo_body)
+            memos.append(memo)
+
+        if r.has_pdf and r.relative_file_path and r.relative_file_path.strip():
+            att_id = f"att_{len(attachments) + 1}"
+            rel_path = _xml_safe(r.relative_file_path.strip())
+            _sub(item_el, "link:link", attrib={_q("rdf:resource"): f"#{att_id}"})
+            att = ET.Element(_q("z:Attachment"), {_q("rdf:about"): f"#{att_id}"})
+            _sub(att, "z:itemType", "attachment")
+            _sub(att, "z:linkMode", "0")
+            _sub(att, "z:path", attrib={_q("rdf:resource"): rel_path})
+            _sub(att, "dc:title", PurePosixPath(rel_path).name or "attachment.pdf")
+            attachments.append(att)
+
+        for path in r.collection_paths:
+            clean_path = tuple(p.strip() for p in path if p and p.strip())
+            if not clean_path:
+                continue
+            for depth in range(1, len(clean_path) + 1):
+                prefix = clean_path[:depth]
+                if prefix not in col_ids:
+                    col_ids[prefix] = f"col_{len(col_ids) + 1}"
+                    col_children[prefix] = []
+                    col_members[prefix] = []
+                    if depth > 1:
+                        parent = clean_path[: depth - 1]
+                        if prefix not in col_children[parent]:
+                            col_children[parent].append(prefix)
+            if item_id not in col_members[clean_path]:
+                col_members[clean_path].append(item_id)
+
+    for memo in memos:
+        root.append(memo)
+    for att in attachments:
+        root.append(att)
+    for path, cid in col_ids.items():
+        col_el = _sub(root, "z:Collection", attrib={_q("rdf:about"): f"#{cid}"})
+        _sub(col_el, "dc:title", path[-1])
+        for child_path in col_children[path]:
+            _sub(col_el, "dcterms:hasPart", attrib={_q("rdf:resource"): f"#{col_ids[child_path]}"})
+        for member_id in col_members[path]:
+            _sub(col_el, "dcterms:hasPart", attrib={_q("rdf:resource"): f"#{member_id}"})
+
+    ET.indent(root, space="  ")
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
 def render(fmt: str, records: Sequence[ExportRecord]) -> str:
     if fmt == "bibtex":
         return to_bibtex(records)
@@ -224,4 +410,6 @@ def render(fmt: str, records: Sequence[ExportRecord]) -> str:
         return to_ris(records)
     if fmt == "csljson":
         return to_csl_json(records)
+    if fmt == "zotero_rdf":
+        return to_zotero_rdf(records)
     raise ValueError(fmt)
