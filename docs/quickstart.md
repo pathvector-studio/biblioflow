@@ -4,8 +4,8 @@ A checklist from nothing to your first saved paper and your first backup. Every 
 
 ## 1. Before you start
 
-- [ ] **Docker with Compose v2**: `docker compose version` prints a version. On macOS and Windows, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group).
-- [ ] **git** and **curl**: `git --version`, `curl --version`.
+- [ ] **Docker with Compose v2** on Linux or macOS: `docker compose version` prints a version. On macOS, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group). Windows and WSL2 are not currently tested host environments, though you can open the web UI from a Windows browser when BiblioFlow runs on Linux or macOS.
+- [ ] **git**, **curl**, and **rsync** (for backups): `git --version`, `curl --version`, `rsync --version`.
 - [ ] **Disk**: a few GB for the images, plus your PDFs. Semantic search (optional, asked during install) needs about 2 GB of RAM and 3 GB of disk more.
 - [ ] **Port 3000** is free on this machine, or pick another one with `BIBLIOFLOW_PORT` (below).
 
