@@ -4,8 +4,8 @@ A checklist from nothing to your first saved paper and your first backup. Every 
 
 ## 1. Before you start
 
-- [ ] **Docker with Compose v2**: `docker compose version` prints a version. On macOS and Windows, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group).
-- [ ] **git** and **curl**: `git --version`, `curl --version`.
+- [ ] **Docker with Compose v2** on Linux or macOS: `docker compose version` prints a version. On macOS, Docker Desktop (or OrbStack) must be running. On Linux, your user must be able to run `docker` without `sudo` (be in the `docker` group). Windows and WSL2 are not currently tested host environments, though you can open the web UI from a Windows browser when BiblioFlow runs on Linux or macOS.
+- [ ] **git**, **curl**, and **rsync** (for backups): `git --version`, `curl --version`, `rsync --version`.
 - [ ] **Disk**: a few GB for the images, plus your PDFs. Semantic search (optional, asked during install) needs about 2 GB of RAM and 3 GB of disk more.
 - [ ] **Port 3000** is free on this machine, or pick another one with `BIBLIOFLOW_PORT` (below).
 
@@ -39,7 +39,7 @@ Pick whichever is easiest:
 - [ ] **No PDF yet**: Add > "Add to Wishlist from DOI / arXiv ID / title". Upload the PDF later and it attaches to the same paper.
 - [ ] **Coming from Zotero, Mendeley or a `.bib` file**: Add > "Import from a bibliography file" ([Export and import](../README.md#export-and-import)).
 - [ ] **From the publisher's page in your browser**: the browser extension ([Browser extension](../README.md#browser-extension)) saves the paper you are reading, with its PDF when your browser can download it.
-  1. Install it: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load it from the source as the README describes: in the install directory run `node extension/build.mjs` (needs Node.js), then "Load unpacked" in Chrome or "Load Temporary Add-on" in Firefox.
+  1. Install it: **BiblioFlow Clipper** is published on the Chrome Web Store. The Firefox Add-ons listing is still in review; for Firefox (or a local build), build and load it from the source as the README describes: in the install directory run `node extension/build.mjs` (needs Node.js), then "Load Temporary Add-on" in Firefox (or "Load unpacked" in Chrome).
   2. In BiblioFlow, Settings > "API tokens": create a token with `read:papers` and `write:papers`. It is shown once; copy it.
   3. In the extension's settings, enter your BiblioFlow URL (for example `http://localhost:3000`) and the token, then press "Test connection".
   4. On a paper's page (arXiv, a journal article), press the toolbar button.
@@ -83,7 +83,7 @@ Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).
 | You see | What to do |
 |---|---|
 | `Docker is not installed` / `Cannot reach the Docker daemon` | Install or start Docker. On Linux: `sudo usermod -aG docker $USER`, then log out and in again. |
-| `Port 3000 is already in use` | Rerun with `BIBLIOFLOW_PORT=<free port>`, or change both `FRONTEND_PORT` and the port in `CORS_ALLOWED_ORIGINS` in `.env`. |
+| `Port 3000 is already in use` | Because `.env` was already created, either remove `~/biblioflow/.env` and rerun with `BIBLIOFLOW_PORT=<free port>`, or change both `FRONTEND_PORT` and the port in `CORS_ALLOWED_ORIGINS` in `~/biblioflow/.env` and rerun the installer. |
 | `Another BiblioFlow (compose project 'biblioflow') runs from …` | You already have an instance. Use that one, or give the new one its own names ([A second instance](../README.md#a-second-instance-on-the-same-machine)). |
 | `Some services did not become healthy` | `cd ~/biblioflow && docker compose ps` shows which one; `docker compose logs --tail 100 <service>` shows why. Post both in Discussions if it is not clear. |
 | `Error: password must be 12-128 characters` | Run `create-user` again with a longer password. |

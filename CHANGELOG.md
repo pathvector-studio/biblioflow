@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Changed
+- First-run onboarding docs (`README.md`, `docs/quickstart.md`): fixed the port-in-use rerun instructions to match `install.sh` (remove `.env` before rerunning with `BIBLIOFLOW_PORT`, or edit `FRONTEND_PORT` and `CORS_ALLOWED_ORIGINS`), aligned `docs/quickstart.md` prerequisites with the tested Linux/macOS host requirement and `rsync` for backups, updated browser extension store status to reflect Chrome Web Store availability (Firefox Add-ons still in review), and added direct links to `mcp/README.md` and PyPI for `biblioflow-mcp`.
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
 ### Added

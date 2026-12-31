@@ -381,7 +381,7 @@ docker compose exec biblioflow-api python -m app.cli reindex --all --embeddings-
 
 Without `--embeddings-only`, `reindex` extracts the text again (`--all`, or `--paper <paper-id>` for one paper).
 
-`mcp/` contains `biblioflow-mcp`, an MCP server (stdio) for Claude Code and other MCP clients. It is a thin client of the HTTP API: it needs a personal access token (Settings > API tokens; `read:papers`, plus `write:papers` for `add_note`) and no LLM key. Tools: `search_library` (with `mode`; results show which lists matched and whether semantic search was unavailable), `list_papers`, `get_paper`, `read_pages`, `list_annotations`, `format_bibliography` (a reference list in a citation style for chosen papers or filters), `add_note`. Text that comes from papers is wrapped in `<paper_context>` tags, which the client is told to treat as data, not instructions.
+[`mcp/`](mcp/README.md) contains `biblioflow-mcp`, an MCP server (stdio) for Claude Code and other MCP clients. It is a thin client of the HTTP API: it needs a personal access token (Settings > API tokens; `read:papers`, plus `write:papers` for `add_note`) and no LLM key. Tools: `search_library` (with `mode`; results show which lists matched and whether semantic search was unavailable), `list_papers`, `get_paper`, `read_pages`, `list_annotations`, `format_bibliography` (a reference list in a citation style for chosen papers or filters), `add_note`. Text that comes from papers is wrapped in `<paper_context>` tags, which the client is told to treat as data, not instructions.
 
 ```bash
 claude mcp add biblioflow \
@@ -390,7 +390,7 @@ claude mcp add biblioflow \
   -- uvx biblioflow-mcp
 ```
 
-`biblioflow-mcp` is on PyPI; to try the unreleased `main` instead, replace `uvx biblioflow-mcp` with `uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
+`biblioflow-mcp` is on [PyPI](https://pypi.org/project/biblioflow-mcp/); to try the unreleased `main` instead, replace `uvx biblioflow-mcp` with `uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
 
 ## AI chat and figure explanations
 
@@ -445,13 +445,13 @@ Per user: 10 chat requests, 20 translations and 5 explanations per minute (and 3
 
 `extension/` holds a small extension (Chrome and Firefox, plain JavaScript, no dependencies) that saves the paper you are reading with one click, the way Zotero Connector does. It reads the page's meta tags (`citation_*`, `dc.*`, arXiv / DOI / ScienceDirect URLs) only when you press the toolbar button, fetches the PDF with your own browser session (so subscriptions and cookies apply), and sends it to your BiblioFlow server with `POST /api/v1/papers/upload`. If the PDF cannot be fetched, it saves the paper to your wishlist and says so. It never imitates a browser to get around a site's bot protection.
 
-The Chrome Web Store and Firefox Add-ons listings are in review; until they are published, build and load it from this repository (needs Node.js; the installer's directory has the source):
+**BiblioFlow Clipper** is available on the Chrome Web Store. The Firefox Add-ons listing is still in review; for Firefox (or to load a local build from this repository; needs Node.js, and the installer's directory has the source):
 
 ```bash
 node extension/build.mjs     # writes extension/dist/{chrome,firefox}/ and two zips
 ```
 
-- **Chrome**: open `chrome://extensions`, turn on Developer mode, "Load unpacked", pick `extension/dist/chrome`.
+- **Chrome**: install **BiblioFlow Clipper** from the Chrome Web Store, or load a local build: open `chrome://extensions`, turn on Developer mode, "Load unpacked", pick `extension/dist/chrome`.
 - **Firefox**: open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on", pick `extension/dist/firefox/manifest.json` (Firefox 140 or later, including ESR 140; Firefox for Android 142 or later. Firefox ESR 128 is not supported).
 - **Settings**: in BiblioFlow, create an API token under Settings with the scopes `read:papers` and `write:papers`. Open the extension's settings, enter your BiblioFlow URL and the token, and press "Test connection" (the browser asks once for permission to contact that one server). The token is kept in the extension's local storage and is never given to web pages.
 - **Cloudflare Access**: if BiblioFlow is behind Access, sign in to Access in the same browser; its cookie is sent automatically. A service token (`CF-Access-Client-Id` / `-Secret`) can be entered instead.
@@ -482,7 +482,7 @@ docker compose run --rm biblioflow-api pytest
 ## FAQ
 
 **The installer stops and says port 3000 is already in use.**
-Pass another port to the installer: `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second BiblioFlow on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
+Because the installer writes `~/biblioflow/.env` before checking the port, `BIBLIOFLOW_PORT` is ignored on a rerun while `.env` exists. Either delete `~/biblioflow/.env` first and rerun with another port (`rm ~/biblioflow/.env`, then `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`), or edit both `FRONTEND_PORT` and `CORS_ALLOWED_ORIGINS` in `~/biblioflow/.env` and rerun the installer, then open `http://localhost:3100`. To run a second BiblioFlow on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
 
 **`docker compose` cannot connect to the Docker daemon (or can I run BiblioFlow on Windows?)**
 Start Docker Desktop or OrbStack (macOS) or the Docker service (Linux), verify `docker compose version`, and run the installer again. Windows and WSL2 are not currently tested host environments (the installer and backup/restore scripts expect a Unix-like shell with `bash`, `git`, `docker compose`, and `rsync`), though you can open the web UI from a Windows browser when the server runs on Linux or macOS.
@@ -512,7 +512,7 @@ Ask questions and share ideas in [GitHub Discussions](https://github.com/pathvec
 
 Translation of selected text and the Zotero-parity features (books and other non-PDF items, duplicate merging, open-access PDFs, trash, saved searches, annotations exported to notes) are in place. What is still open (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
 
-- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on PyPI.
+- **Browser extension in the stores**: **BiblioFlow Clipper** is published on the Chrome Web Store; the Firefox Add-ons listing is still in review (until it appears, load the Firefox build from `extension/`; see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on [PyPI](https://pypi.org/project/biblioflow-mcp/).
 - **Plugins beyond outgoing webhooks**: later stages of the plugin system are still being designed.
 
 ## Security
