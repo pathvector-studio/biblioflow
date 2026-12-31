@@ -48,6 +48,10 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
         cat >/dev/null
       fi
       [ "${BF_FAKE_PG_RESTORE_FAIL:-0}" = 1 ] && exit 1
+      case "$cmd" in
+        *biblioflow_restore_check*) [ "${BF_FAKE_CHECK_RESTORE_FAIL:-0}" = 1 ] && exit 1 ;;
+        *) [ "${BF_FAKE_LIVE_RESTORE_FAIL:-0}" = 1 ] && exit 1 ;;
+      esac
       ;;
     *dropdb*|*createdb*)
       ;;
@@ -439,9 +443,70 @@ def test_restore_yes_stops_before_touching_anything_when_the_pre_restore_backup_
     assert "pg_dump produced an empty file" in res.stderr
     calls = _docker_calls(env)
     assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
-    assert not any("pg_restore" in c for c in calls)
+    assert not any("pg_restore" in c and "biblioflow_restore_check" not in c for c in calls)  # live DB untouched
     assert _tree(repo / "data" / "library") == live_before
     assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]
+
+
+def _damage_snapshot(snap: Path, env: dict[str, str], damage: str) -> str:
+    """Break a snapshot the way a failed copy or a bad disk would; return the expected error."""
+    if damage == "missing-pdf":
+        (snap / "library" / "2026" / "sample.pdf").unlink()
+        return "PDF(s) referenced by the database are missing"
+    if damage == "truncated-dump":
+        dump = snap / "db.dump"
+        dump.write_bytes(dump.read_bytes()[:3])
+        env["BF_FAKE_CHECK_RESTORE_FAIL"] = "1"  # pg_restore rejects the cut-off archive
+        return ""
+    if damage == "row-counts":
+        manifest = snap / "MANIFEST"
+        manifest.write_text(manifest.read_text().replace("papers=1\n", "papers=5\n"))
+        return "row counts differ from MANIFEST"
+    if damage == "epub-pair":
+        d = snap / "library" / "epubs" / "abc"
+        d.mkdir(parents=True)
+        (d / "book.epub").write_bytes(b"PK\x03\x04")
+        return "EPUB file(s) are missing or invalid"
+    raise AssertionError(damage)
+
+
+@pytest.mark.parametrize("damage", ["missing-pdf", "truncated-dump", "row-counts", "epub-pair"])
+def test_restore_yes_refuses_a_snapshot_that_fails_the_check_before_touching_anything(
+    tmp_path: Path, damage: str
+) -> None:
+    # A snapshot that --check rejects must not replace live data: rsync --delete would otherwise remove
+    # live PDFs the snapshot lacks, and the API would come back pointing at files that are gone.
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    (repo / "data" / "library" / "2026" / "newer.pdf").write_bytes(b"%PDF-1.4\nnewer\n")
+    live_before = _tree(repo / "data" / "library")
+    expected_err = _damage_snapshot(snap, env, damage)
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode != 0
+    assert expected_err in res.stderr
+    assert "snapshot failed the restore check; live data was not touched" in res.stderr
+    calls = _docker_calls(env)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    restores = [c for c in calls if "pg_restore" in c]
+    assert restores and all("biblioflow_restore_check" in c for c in restores)  # only the throwaway DB
+    assert "dropdb" in calls[-1] and "biblioflow_restore_check" in calls[-1]
+    assert _tree(repo / "data" / "library") == live_before
+    assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]  # no pre-restore backup either
+
+
+def test_restore_yes_checks_the_snapshot_before_the_pre_restore_backup(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.index(f"snapshot {snap} is restorable") < res.stdout.index("current state saved before restoring")
+    calls = _docker_calls(env)
+    check = next(i for i, c in enumerate(calls) if "pg_restore" in c and "biblioflow_restore_check" in c)
+    dump = next(i for i, c in enumerate(calls) if "pg_dump" in c)
+    live = next(i for i, c in enumerate(calls) if "pg_restore" in c and "--clean" in c)
+    assert check < dump < calls.index("compose stop biblioflow-api biblioflow-worker") < live
 
 
 def test_restore_yes_db_failure_restarts_services_and_keeps_the_library(tmp_path: Path) -> None:
@@ -449,7 +514,7 @@ def test_restore_yes_db_failure_restarts_services_and_keeps_the_library(tmp_path
     snap = _make_snapshot(repo, env)
     (repo / "data" / "library" / "2026" / "newer.pdf").write_bytes(b"%PDF-1.4\nnewer\n")
     live_before = _tree(repo / "data" / "library")
-    env["BF_FAKE_PG_RESTORE_FAIL"] = "1"
+    env["BF_FAKE_LIVE_RESTORE_FAIL"] = "1"  # the snapshot verifies; the live restore itself fails
 
     res = _restore(repo, env, "--yes", str(snap))
     assert res.returncode != 0

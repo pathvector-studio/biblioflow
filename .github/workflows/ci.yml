@@ -354,6 +354,21 @@ jobs:
           scripts/restore.sh --yes "$snap"
           docker compose up -d --wait --wait-timeout 120
           curl -fsS http://127.0.0.1:3000/api/v1/readyz
+      - name: Restore refuses a damaged snapshot without touching the live stack
+        run: |
+          export BACKUP_DIR="$RUNNER_TEMP/backups"
+          snap="$(ls -1d "$BACKUP_DIR"/2*Z* | LC_ALL=C sort | tail -n 1)"
+          bad="$RUNNER_TEMP/damaged-snapshot"
+          cp -a "$snap" "$bad"
+          size="$(wc -c < "$snap/db.dump")"
+          head -c $((size / 2)) "$snap/db.dump" > "$bad/db.dump"   # a copy cut off halfway
+          before="$(ls -1 "$BACKUP_DIR" | wc -l)"
+          if scripts/restore.sh --yes "$bad" > restore.log 2>&1; then cat restore.log; echo "restore accepted a truncated dump"; exit 1; fi
+          cat restore.log
+          grep -q 'snapshot failed the restore check; live data was not touched' restore.log
+          test "$(ls -1 "$BACKUP_DIR" | wc -l)" = "$before"   # no pre-restore backup was taken
+          test "$(docker compose ps --status running --services | grep -cx 'biblioflow-api\|biblioflow-worker')" = 2
+          curl -fsS http://127.0.0.1:3000/api/v1/readyz
       - name: Verify non-root
         run: |
           for s in biblioflow-api biblioflow-worker biblioflow-embedder biblioflow-frontend biblioflow-gateway; do
