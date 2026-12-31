@@ -180,3 +180,30 @@ To integrate stop detection **without** creating duplicate notifications or alte
    - Existing GitHub native notifications (e.g., `pypi` environment review email/UI) remain GitHub's built-in approval UI; the graph's `[STOP]` notice points directly to that run/gate once per `dedup_key` and never loops.
 4. **Zero-noise steady state**:
    - When no `release-state` Issue is open, the periodic check exits cleanly with **0** notices and **0** LLM calls.
+
+---
+
+## 6. Phase 2 Preparation: Offline Transition Core (`scripts/release_graph.py`)
+
+The first Phase 2 building block is a **pure, offline** state-transition core. It has no network access, no `gh` calls, no LLM calls, and no publish path; nothing is wired into a workflow or schedule yet. Later Phase 2 pieces (Issue reader/writer, observer loop) call it; until then it is exercised only by tests and the `replay` CLI.
+
+What it encodes (all from sections 2–5 above, tested in `backend/tests/test_release_graph_script.py`):
+
+| Area | Rule in code |
+|---|---|
+| Edges | `EDGES` mirrors the section 3 "Next Edge(s)" column; any other move is refused. R7–R10 are linearized (one current node); per-branch status stays in Issue `evidence`. |
+| Retries | `RETRY_LIMITS` mirrors the section 3 "Retry Limit" column; one more retry stops with `retry_exhausted`. |
+| R4 gate | Green proceeds; Yellow/Red need `R4=approved`; Red also needs `R4_smoke=done`; `R4=rejected` blocks R5 and allows only `R4 -> R2` (which clears the decision). |
+| R11/R12 budget | Max 3 LLM calls; one regeneration only after the single `R12 -> R11` edge; over the cap stops with `budget_exhausted` instead of calling. LLM calls outside R11 are `scope_violation`. |
+| R12 gate | `R12=hold` stops (`announcement_hold`); no one-tap approval for Official X / Discussions waits (`announcement_approval`). |
+| R13 | `publish_plan()` only returns which channels *would* be published. Personal X is always `draft_only`; approving or publishing it, or publishing an unapproved channel, stops with `scope_violation`. |
+| Notices | Stop notices are 5 lines, daily summaries 3 lines (multi-line input is flattened). A stop is notified once per `dedup_key`; `resume` re-arms the node's keys; a new `attempt` or `stop_code` produces a new key. |
+| Terminal | `completed` / `rolled_back` refuse `advance` and `resume`; a follow-up release opens a new state Issue. |
+
+Replay a recorded shadow run (prints the notices it would emit, sends nothing):
+
+```bash
+python3 scripts/release_graph.py replay events.json
+```
+
+Not in this step (later Phase 2 PRs, each separately approved): reading/writing the `release-state` Issue, scheduling the observer, generating drafts with an LLM, and any real publish.
