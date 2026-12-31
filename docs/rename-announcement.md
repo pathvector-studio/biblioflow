@@ -1,7 +1,7 @@
 # 改名の告知文（下書き）: BiblioFlow → Biblitide（屋号 Storydrift）
 
 > 状態: **下書き（投稿していない）**。文面の最終確認と投稿は保守者が行う。エージェントは投稿・外部への連絡をしない（`specs/agent-workflow.md`、`specs/rename-channels.md` §6）。
-> 前提: 2026-12-31 時点で終わっているのは段階 1（文書の製品名と GitHub の org の URL。`specs/rename-biblitide.md`）だけ。コマンド・ディレクトリ・コンテナ名・環境変数・`biblioflow-mcp`・ブラウザ拡張の名前・サイトのアドレスは旧名のまま。下書きはこの状態に合わせてあり、後の段階が終わってから投稿するなら「投稿前に確かめること」に従って直す。
+> 前提: 2026-12-31 時点で終わっているのは段階 1（文書の製品名と GitHub の org の URL。`specs/rename-biblitide.md`）と、保守者による GitHub のリポジトリ名の変更（`storydrift/biblitide`、段階 7 の前半）だけ。リポジトリ内の URL はまだ `storydrift/biblioflow` のまま（GitHub が転送する）。コマンド・ディレクトリ・コンテナ名・環境変数・`biblioflow-mcp`・ブラウザ拡張の名前・サイトのアドレスは旧名のまま。下書きはこの状態に合わせてあり、後の段階が終わってから投稿するなら「投稿前に確かめること」に従って直す。
 > 価格・販売条件には触れない。`<…>` は仮置きで、投稿の直前に実際の値に差し替える。
 
 ## 0. 投稿前に確かめること
@@ -46,14 +46,14 @@ BiblioFlow は「Biblitide」に名前を変えました。開発元の屋号は
 
 同じ名前が先に使われていたための改名で、中身・MIT ライセンスは同じ。今のインストールは何もしなくても動きます。
 
-GitHub: https://github.com/storydrift/biblioflow（旧 URL は転送）
+GitHub: https://github.com/storydrift/biblitide（旧 URL は転送）
 経緯: <ブログ URL>
 ```
 
 スレッドの 2 投稿目（任意）:
 
 ```text
-今回変わったのは名前と GitHub の組織名だけです。
+今回変わったのは名前と GitHub の組織名・リポジトリ名だけです。
 
 コマンド、~/biblioflow、コンテナ名、環境変数、MCP の biblioflow-mcp、ブラウザ拡張、サイトのアドレスは当面そのまま。旧名から移すときは、旧名も動き続けるようにしてから段階的に進めます。
 ```
@@ -65,14 +65,14 @@ BiblioFlow is now Biblitide, made by Storydrift.
 
 We renamed because another project was already using the name. Same self-hosted paper manager, same MIT license, and existing installs keep working with no changes.
 
-GitHub: https://github.com/storydrift/biblioflow (old links redirect)
+GitHub: https://github.com/storydrift/biblitide (old links redirect)
 Why: <blog URL>
 ```
 
 Second post in the thread (optional):
 
 ```text
-Only the name and the GitHub organization have changed so far.
+Only the name and the GitHub organization and repository names have changed so far.
 
 Commands, ~/biblioflow, container names, environment variables, the biblioflow-mcp package, the browser extension and the website address stay the same for now. Later renames will keep the old names working first.
 ```
@@ -100,9 +100,10 @@ Commands, ~/biblioflow, container names, environment variables, the biblioflow-m
 
 ## 旧 URL はどうなるか
 
-- **GitHub**: 組織名を `pathvector-studio` から `storydrift` に変えました。リポジトリは https://github.com/storydrift/biblioflow です。旧 URL（`github.com/pathvector-studio/biblioflow/...`）は GitHub が新しい URL に転送するので、ブックマーク・リンク・`git clone` 済みのチェックアウト（`git pull` やアップデート）はそのまま使えます。気になる方は `git remote set-url origin https://github.com/storydrift/biblioflow.git` で書き換えられます。
+- **GitHub**: 組織名を `pathvector-studio` から `storydrift` に、リポジトリ名を `biblioflow` から `biblitide` に変えました。リポジトリは https://github.com/storydrift/biblitide です。旧 URL（`github.com/pathvector-studio/biblioflow/...`、`github.com/storydrift/biblioflow/...`）は GitHub が新しい URL に転送するので、ブックマーク・リンク・`git clone` 済みのチェックアウト（`git pull` やアップデート）はそのまま使えます。気になる方は `git remote set-url origin https://github.com/storydrift/biblitide.git` で書き換えられます。
 - **サイト**: https://biblioflow.pathvector.dev は今のまま使えます。インストーラ（`curl -sSL https://biblioflow.pathvector.dev/install.sh | bash`）も同じです。新しいアドレスに移すときは、旧アドレスからの転送を先に用意してからにします。
-- **更新の通知**: v0.5.2 以前で更新の通知（`UPDATE_CHECK=true`）を有効にしている場合、新しい版があることは表示されますが、リリースのページへのリンクが出なくなります。リリースは https://github.com/storydrift/biblioflow/releases にあります。次の版に上げると、リンクも出るようになります。
+- **更新の通知**: v0.5.2 以前で更新の通知（`UPDATE_CHECK=true`）を有効にしている場合、新しい版があることは表示されますが、リリースのページへのリンクが出なくなります。リリースは https://github.com/storydrift/biblitide/releases にあります。<!-- 投稿前に確かめる: 新しい版でリンクが出るようになったら「次の版に上げると、リンクも出るようになります。」を足す。リポジトリ名の変更で、update_check.py の接頭辞（storydrift/biblioflow）とも一致しなくなっている -->
+
 
 ## 変わらないこと
 
@@ -118,9 +119,9 @@ Commands, ~/biblioflow, container names, environment variables, the biblioflow-m
 
 画面の表示名、ブラウザ拡張、MCP のパッケージ名、環境変数などは、段階を分けて新しい名前に移していきます。どの段階でも、**旧名も同じように動く状態を先に作ってから**移します。旧名を受け付けなくするときは、前もってリリースノート（CHANGELOG）でお知らせします。
 
-予定の詳細は GitHub の https://github.com/storydrift/biblioflow/blob/main/specs/rename-biblitide.md にあります。
+予定の詳細は GitHub の https://github.com/storydrift/biblitide/blob/main/specs/rename-biblitide.md にあります。
 
-質問や困ったことがあれば、GitHub Discussions（https://github.com/storydrift/biblioflow/discussions）でどうぞ。新しい名前でも、引き続きよろしくお願いします。
+質問や困ったことがあれば、GitHub Discussions（https://github.com/storydrift/biblitide/discussions）でどうぞ。新しい名前でも、引き続きよろしくお願いします。
 ```
 
 ### 投稿の前に直すところ（ブログ）
