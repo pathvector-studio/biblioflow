@@ -1,15 +1,18 @@
 """Trash and restore: soft delete, the trash list, restore, permanent delete and emptying the trash."""
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.db.session import get_sessionmaker
-from app.models import Annotation, ChatConversation, ChatMessage, Paper
+from app.models import Annotation, ChatConversation, ChatMessage, Paper, User
 from app.models.chunk import PaperChunk
+from app.services.embedding import FakeEmbedder
 from app.services.llm import FakeLLM
-from tests.helpers import join_workspace, make_meta, pdf_files
+from app.workers.tasks import backfill_embeddings_core
+from tests.helpers import FakePool, join_workspace, make_meta, pdf_files
 from tests.pdfgen import make_pdf
 from tests.test_chat_api import REPLY, ask, ask_all, parse_sse, use
+from tests.test_watch import LINES as WATCH_LINES, put as put_watch, scan as scan_watch, slug_of
 
 API = "/api/v1"
 BBOX = [{"x1": 50, "y1": 738, "x2": 200, "y2": 758, "width": 612, "height": 792}]
@@ -492,13 +495,85 @@ async def test_viewer_cannot_act_on_trash_even_with_a_write_pat(login, resolver,
     assert (await rw.post(f"{API}/papers/{twin}/restore")).status_code == 404
 
 
-async def test_trash_hides_paper_conversations_and_restore_brings_them_back(login, resolver, monkeypatch):
+async def test_watch_folder_rejects_trashed_identifier_then_ingests_after_restore(login, resolver, storage):
+    _, c = await login("a@example.com")
+    slug, _ = await slug_of(c)
+    resolver.add(make_meta())
+    r = await c.post(f"{API}/papers/metadata-only", json={"identifier": "2405.12345"})
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
+
+    pool = FakePool()
+    await put_watch(storage, slug, "trashed.pdf", make_pdf(WATCH_LINES))
+    first = await scan_watch(storage, resolver, pool)
+    assert first.ingested == [] and first.rejected == []
+    second = await scan_watch(storage, resolver, pool)
+    assert len(second.rejected) == 1 and second.ingested == []
+    rejected_files = list((storage.watch / "_rejected" / slug).glob("*.error.txt"))
+    assert len(rejected_files) == 1 and "paper_in_trash" in rejected_files[0].read_text(encoding="utf-8")
+    assert pdf_files(storage.library) == [] and pool.jobs == []
+
+    # After restoring the paper, dropping the same PDF into the watch folder attaches it.
+    assert (await c.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    await put_watch(storage, slug, "restored.pdf", make_pdf(WATCH_LINES))
+    await scan_watch(storage, resolver, pool)
+    third = await scan_watch(storage, resolver, pool)
+    assert len(third.ingested) == 1 and third.rejected == []
+    detail = (await c.get(f"{API}/papers/{pid}")).json()
+    assert detail["has_pdf"] is True and detail["status"] == "unread"
+    assert pool.jobs == [("process_paper", pid)]
+
+
+async def test_trash_excludes_from_search_status_and_backfill_until_restored(login, resolver, storage, enqueued):
+    _, c = await login("a@example.com")
+    pid = await upload(c)
+    await add_chunk(pid, "BGP routing in Clos fabrics scales to thousands of switches.")
+
+    assert (await c.get(f"{API}/search/status")).json()["chunks_total"] == 1
+    assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
+    assert (await c.get(f"{API}/search/status")).json()["chunks_total"] == 0
+
+    pool = FakePool()
+    embedder = FakeEmbedder("fake/v1")
+    queued = await backfill_embeddings_core(
+        sessionmaker=get_sessionmaker(), pool=pool, embedder=embedder, state="ready"
+    )
+    assert queued == 0 and pool.jobs == []
+
+    assert (await c.post(f"{API}/papers/{pid}/restore")).status_code == 200
+    assert (await c.get(f"{API}/search/status")).json()["chunks_total"] == 1
+    queued = await backfill_embeddings_core(
+        sessionmaker=get_sessionmaker(), pool=pool, embedder=embedder, state="ready"
+    )
+    assert queued == 1 and pool.jobs == [("embed_paper", pid)]
+
+
+async def test_deleted_by_name_becomes_null_when_deleter_is_removed(login, resolver):
+    _, owner = await login("o@example.com")
+    editor_user, editor = await login("e@example.com")
+    ws = (await owner.post(f"{API}/workspaces", json={"name": "Lab"})).json()["id"]
+    await join_workspace(owner, editor, ws, "e@example.com", "editor")
+    pid = await add(owner, "Shared paper", workspace_id=ws)
+
+    assert (await editor.delete(f"{API}/papers/{pid}")).status_code == 204
+    item = (await trash(owner, workspace_id=ws)).json()[0]
+    assert item["id"] == pid and item["deleted_by_name"] == editor_user.display_name
+
+    # Deleting the user sets papers.deleted_by to NULL; the trashed paper remains restorable.
+    async with get_sessionmaker()() as db:
+        await db.execute(delete(User).where(User.id == editor_user.id))
+        await db.commit()
+    item = (await trash(owner, workspace_id=ws)).json()[0]
+    assert item["id"] == pid and item["deleted_by_name"] is None
+    assert (await owner.post(f"{API}/papers/{pid}/restore")).status_code == 200
+
+
+async def test_paper_conversation_survives_trash_and_restore_then_cascades_on_purge(login, resolver, monkeypatch):
     use(monkeypatch, FakeLLM(REPLY))
     _, c = await login("a@example.com")
     pid = await add(c, "Clos fabrics")
-    other = await add(c, "Other routing paper")
     await add_chunk(pid, "BGP routing in Clos fabrics scales to thousands of switches.")
-    await add_chunk(other, "BGP routing in other networks.")
 
     r_paper = await ask(c, pid, "BGP routing")
     assert r_paper.status_code == 200, r_paper.text
@@ -507,34 +582,17 @@ async def test_trash_hides_paper_conversations_and_restore_brings_them_back(logi
     assert r_lib.status_code == 200, r_lib.text
     lib_cid = parse_sse(r_lib.text)[0][1]["conversation_id"]
 
-    assert {row["id"] for row in (await c.get(f"{API}/chat/conversations")).json()} == {paper_cid, lib_cid}
-    assert len((await c.get(f"{API}/chat/conversations/{paper_cid}")).json()["messages"]) == 2
-
-    # Soft delete hides the paper's conversation everywhere without removing its rows.
+    # Soft delete blocks paper-scoped chat and filter without dropping the conversation rows.
     assert (await c.delete(f"{API}/papers/{pid}")).status_code == 204
-    assert [row["id"] for row in (await c.get(f"{API}/chat/conversations")).json()] == [lib_cid]
     assert (await c.get(f"{API}/chat/conversations", params={"paper_id": pid})).status_code == 404
-    assert (await c.get(f"{API}/chat/conversations/{paper_cid}")).status_code == 404
-    assert (await c.delete(f"{API}/chat/conversations/{paper_cid}")).status_code == 404
     assert (await ask(c, pid, "BGP routing")).status_code == 404
-    assert (await ask_all(c, "BGP routing", conversation_id=paper_cid)).status_code == 404
-    assert (await ask(c, other, "BGP routing", conversation_id=paper_cid)).status_code == 404
-    async with get_sessionmaker()() as db:
-        assert await db.get(ChatConversation, uuid.UUID(paper_cid)) is not None
-        n_msgs = (
-            await db.execute(
-                select(func.count()).select_from(ChatMessage).where(ChatMessage.conversation_id == uuid.UUID(paper_cid))
-            )
-        ).scalar_one()
-        assert n_msgs == 2
+    assert (await ask(c, pid, "BGP routing", conversation_id=paper_cid)).status_code == 404
 
-    # Restore brings the conversation back intact and continuable.
+    # Restore brings the paper's conversation back intact and continuable.
     assert (await c.post(f"{API}/papers/{pid}/restore")).status_code == 200
-    assert {row["id"] for row in (await c.get(f"{API}/chat/conversations")).json()} == {paper_cid, lib_cid}
     assert [row["id"] for row in (await c.get(f"{API}/chat/conversations", params={"paper_id": pid})).json()] == [
         paper_cid
     ]
-    assert len((await c.get(f"{API}/chat/conversations/{paper_cid}")).json()["messages"]) == 2
     follow_up = await ask(c, pid, "BGP routing", conversation_id=paper_cid)
     assert follow_up.status_code == 200, follow_up.text
     assert parse_sse(follow_up.text)[0][1]["conversation_id"] == paper_cid

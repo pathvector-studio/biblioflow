@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -99,13 +99,11 @@ async def chat_status(principal: Principal = Depends(get_principal)) -> ChatStat
 
 
 def _own_conversations(principal: Principal):
-    """Conversations the caller may see right now: theirs, in a workspace they are still a member of, and (for
-    paper conversations) on a paper that is not in the trash."""
-    active_paper = select(Paper.id).where(Paper.id == ChatConversation.paper_id, Paper.deleted_at.is_(None)).exists()
+    """Conversations the caller may see right now: theirs, in a workspace they are still a member of (a paper
+    belongs to its conversation's workspace, so losing the workspace also hides paper conversations)."""
     return select(ChatConversation).where(
         ChatConversation.user_id == principal.user.id,
         ChatConversation.workspace_id.in_(accessible_workspace_ids(principal.user.id)),
-        or_(ChatConversation.paper_id.is_(None), active_paper),
     )
 
 
