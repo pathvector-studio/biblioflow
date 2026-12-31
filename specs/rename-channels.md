@@ -163,6 +163,76 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 10. [ ] 審査を通ったら公開し、ストアのページ（英語・日本語）で名前・説明・画像・提供元を確かめる。既存のインストールで拡張を更新し、名前が変わり設定（サーバー URL・PAT）が残っていることを確かめる。
 - 差し戻されたら、理由に応じて掲載情報か zip を直して出し直す。名前の変更が理由の差し戻し（名称と画像・説明の不一致など）は §3.2 の表を見直す。
 
+### 3.6 提出物（v0.5.3）と掲載文面の最終形（2026-12-31、未提出）
+
+**zip**（`main` の `e8b0a8e` 以降、`VERSION` = `0.5.3`。前回提出の `0.5.0` より上）:
+
+| ストア | ビルドの出力（`extension/dist/`） | 提出用の名前（リポジトリ外の提出用フォルダ） | 大きさ | sha256 |
+|---|---|---|---|---|
+| Chrome Web Store | `biblioflow-clipper-chrome-0.5.3.zip` | `biblitide-clipper-chrome-0.5.3.zip` | 27,024 B（20 ファイル） | `c8a89b7bf564bf816dd1c9de892de2d07a7e8cc8243a3f5d99a0a042152b2341` |
+| Firefox AMO | `biblioflow-clipper-firefox-0.5.3.zip` | `biblitide-clipper-firefox-0.5.3.zip` | 27,131 B（20 ファイル） | `f1e20cf06eef7b3194978eb413fda4ad500f44ce02a19a71ed2b44bf71861354` |
+
+- zip のファイル名はビルドの出力のまま（`biblioflow-clipper-*`。CI・テスト・`check-extension.mjs` が参照しているため変えていない）。ストアの表示名は zip の名前ではなく manifest から決まるので、提出用にコピーするときだけ `biblitide-clipper-*` にする。中身は同じ（ビルドは決定的なので、同じコミットから作り直せば sha256 も一致する）。
+- 確認したこと: `node extension/build.mjs`、`node --test 'extension/test/*.test.js'`（159/159 成功）、`node scripts/check-extension.mjs`（Chrome / Firefox 各 20 ファイル、依存ゼロ・許可したファイルだけ）、`python3 -m zipfile -l`（`manifest.json`・`_locales/{en,ja}`・`icons/` 4・UI 5・`src/*.js` 8。テスト・`store/`・ソースマップなし）。
+- manifest: `name` `__MSG_ext_name__`（en / ja とも `Biblitide Clipper`）、`author` `Storydrift`、`version` `0.5.3`、権限は従来どおり（`activeTab`・`scripting`・`storage`、任意のホスト権限 `https://*/*`・`http://*/*`）、Firefox の `gecko.id` は `{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}` のまま、`homepage_url` は `https://biblioflow.pathvector.dev` のまま（§3.1）。
+- 同梱ファイルに残る「BiblioFlow」はコードのコメントと、画面に出ない内部のエラー文（`src/api.js`）と `homepage_url` だけ。画面に出る文言はすべて Biblitide。
+- まだやっていないこと（提出前に保守者が行う）: `web-ext lint`（依存を足さない方針なので、この作業では実行していない）、Firefox 実機での R11 確認、ストア画像の再生成・再撮影（§3.1。PNG は旧名のまま）、`/privacy` の公開ページを `extension/store/privacy.md` と揃えること。
+
+**掲載文面**（`extension/store/listing-en.md` / `listing-ja.md` と同じ。両ストアの説明欄は Markdown を解釈しないので、下のプレーンテキストをそのまま貼る）:
+
+| 項目 | English | 日本語 |
+|---|---|---|
+| 名前（manifest から自動） | Biblitide Clipper | Biblitide Clipper |
+| 開発者 / 著者 | Storydrift | Storydrift |
+| 短い説明（CWS は manifest から自動。AMO の Summary に貼る） | Save the paper you are reading to your own Biblitide server. | 読んでいる論文を、自分の Biblitide サーバーに保存します。 |
+| カテゴリ | CWS: Workflow & Planning ／ AMO: Bookmarks | CWS: ワークフローとプランニング ／ AMO: ブックマーク |
+| ホームページ | `https://biblioflow.pathvector.dev` | 同左 |
+| サポート | `https://github.com/storydrift/biblitide/issues` | 同左 |
+| ソースコード | `https://github.com/storydrift/biblitide`（MIT） | 同左 |
+| プライバシーポリシー | `https://biblioflow.pathvector.dev/privacy` | 同左 |
+
+詳細説明（English）:
+```text
+Biblitide Clipper (by Storydrift; formerly BiblioFlow Clipper) saves academic papers from your browser directly to your own self-hosted Biblitide server (https://biblioflow.pathvector.dev) with one click.
+
+How it works:
+1. Open an academic paper page (arXiv, publisher pages, institutional repositories, or direct PDF links).
+2. Click the Biblitide Clipper toolbar button.
+3. The extension reads the active tab's bibliographic metadata (citation_*, dc.*, prism.*, DOI, arXiv ID, or PDF link) and previews it in the popup.
+4. Choose a Biblitide workspace and click Save:
+   - If the PDF is accessible in your browser session (including via your university or institutional subscription), the extension fetches the PDF and uploads it to your Biblitide server.
+   - If the PDF is not accessible (e.g., paywalled), the paper's bibliographic metadata is saved to your Biblitide Wishlist so you can attach the PDF later.
+   - If the paper already exists in your wishlist, uploading the PDF automatically attaches it to the existing entry.
+
+Key properties:
+- Self-hosted only: Connects solely to the Biblitide server URL you configure. Requires a running Biblitide instance and a Personal Access Token (read:papers, write:papers).
+- Cloudflare Access compatible: Works automatically with your browser's Cloudflare Access session cookie, or with an optional Cloudflare Access service token in Settings.
+- Minimal, on-demand permissions: No persistent content scripts and no install-time host permissions. Pages are read only when you click the toolbar button, and host access is requested at runtime only for your own Biblitide server origin.
+- No tracking, zero dependencies: Plain ES modules with no third-party libraries, no analytics, and no telemetry. Open source (MIT).
+```
+
+詳細説明（日本語）:
+```text
+Biblitide Clipper（開発: Storydrift、旧 BiblioFlow Clipper）は、ブラウザで開いている論文ページから、自己ホスト型の論文管理サーバー Biblitide (https://biblioflow.pathvector.dev) へ書誌情報と PDF を 1 クリックで保存する拡張機能です。
+
+主な機能:
+1. arXiv・各出版社の論文ページ・機関リポジトリ・PDF 直リンクを開いた状態で、ツールバーの Biblitide Clipper アイコンをクリックします。
+2. 開いているタブの書誌メタデータ（citation_*、dc.*、prism.*、DOI、arXiv ID、PDF リンク）を読み取り、ポップアップに表示します。
+3. 保存先のワークスペースを選んで「保存」を押します。
+   - 大学や所属機関の購読を含め、そのブラウザのセッションで PDF を取得できる場合は PDF ごと Biblitide サーバーへアップロードします。
+   - 未購読などで PDF が取得できない場合は、書誌情報だけを「読みたいリスト（Wishlist）」に保存します。
+   - すでに読みたいリストにある論文の PDF を後から保存した場合は、既存の論文に自動で紐付きます。
+
+特徴とプライバシー:
+- 完全な自己ホスト向け: 通信先は設定画面で指定したあなた自身の Biblitide サーバーのみです。利用には Biblitide サーバーと Personal Access Token（read:papers、write:papers）が必要です。
+- Cloudflare Access 対応: ブラウザで Cloudflare Access にログイン済みならそのまま動作し、必要に応じて設定画面でサービストークンも指定できます。
+- 最小限・クリック時のみの権限: 常駐コンテンツスクリプトやインストール時のホスト権限はありません。ページを読み取るのはツールバーボタンを押したときだけで、ホスト権限も設定した Biblitide サーバー 1 オリジンに対してのみ実行時に要求します。
+- 追跡なし・依存ライブラリなし: 外部ライブラリ・アナリティクス・テレメトリを一切含まないオープンソース（MIT）の拡張機能です。
+```
+
+- 文面を変えるときは `listing-en.md` / `listing-ja.md` を先に直し、ここを揃える（`extension/test/manifest.test.js` がストアの文書と manifest の名前・権限・ホームページの一致を検査する）。
+- 新サイトのドメインに移ったら、ホームページ・プライバシーポリシーの URL と説明文中の URL を差し替えて、掲載情報を更新する（§3.2 の最後の行）。
+
 ---
 
 ## 4. BOOTH: ショップ URL と商品の表記
