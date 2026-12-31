@@ -1,6 +1,6 @@
 # Store image assets (Chrome Web Store / Firefox AMO)
 
-Images to upload with the **BiblioFlow Clipper** listing, how each one is made, and how to check them. Nothing in `extension/store/` goes into the extension zip (`scripts/check-extension.mjs` allowlist).
+Images to upload with the **Biblitide Clipper** listing (by Storydrift), how each one is made, and how to check them. Nothing in `extension/store/` goes into the extension zip (`scripts/check-extension.mjs` allowlist).
 
 ## What to upload
 
@@ -55,5 +55,5 @@ The three screenshots are real captures of the extension saving an open-access a
 1. Start a throwaway instance with a separate `.env` (`BF_INSTANCE`, `COMPOSE_PROJECT_NAME`, `FRONTEND_PORT` distinct from your dev instance; `EMBEDDING_PROVIDER=none`, `LLM_PROVIDER=none`), a fake user such as `demo@example.com`, and a short-lived PAT with `read:papers` and `write:papers`.
 2. `node extension/build.mjs`, copy `extension/dist/chrome` to a scratch directory, and in that copy only add `host_permissions` for the throwaway instance and arXiv (avoids the permission prompt headless; the shipped manifest is unchanged).
 3. Load the copy in headless Chromium (e.g. the image pinned in `render.sh`) at 1280×800. Headless Chromium cannot capture the toolbar popup, so open `popup.html` in a tab and point the "active tab" lookup at the paper tab.
-4. Capture: the popup over the paper page (01), the saved result with "Open in BiblioFlow" (02), the settings page after "Test connection" with the token field empty (03). 01 and 02 overlay the real popup capture on the real page capture, with the page slightly dimmed and a drop shadow — the UI itself is not drawn.
+4. Capture: the popup over the paper page (01), the saved result with "Open in Biblitide" (02), the settings page after "Test connection" with the token field empty (03). 01 and 02 overlay the real popup capture on the real page capture, with the page slightly dimmed and a drop shadow — the UI itself is not drawn.
 5. Run `node extension/store/assets/verify.mjs`, look at every image for personal information, and delete the throwaway instance and its PAT.

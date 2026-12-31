@@ -16,7 +16,7 @@
 | Firefox Add-ons (AMO) | **BiblioFlow Clipper**（`gecko.id` `{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}`） | 審査中 |
 | BOOTH | `https://pathvector.booth.pm/items/9572186` | 公開中（JANOG の配布物から QR でリンク） |
 | サイト | `https://biblioflow.pathvector.dev`（`install.sh` の配信、プライバシーポリシー `/privacy`） | 公開中。拡張の `homepage_url` とストアのプライバシーポリシー URL がここを指す |
-| GitHub | 組織は**改名済み**: `storydrift/biblioflow`（旧 `pathvector-studio/biblioflow` からは GitHub が転送する。2026-12-31 の push で確認） | リポジトリ名は `biblioflow` のまま。PyPI の既存の Trusted Publisher は旧 owner 名で登録されている（§2.3） |
+| GitHub | 組織・リポジトリとも**改名済み**: `storydrift/biblitide`（旧 `pathvector-studio/biblioflow` / `storydrift/biblioflow` からは GitHub が転送する） | PyPI の既存の Trusted Publisher は旧 owner / repo 名で登録されている（§2.3） |
 | 連絡先 | 屋号のドメインのメールはまだない | `CODE_OF_CONDUCT.md`・`SECURITY.md`・ストアの開発者連絡先は、新しいアドレスができたら差し替える |
 
 ---
@@ -105,17 +105,31 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 
 ## 3. ブラウザ拡張: 名前の変更と再審査
 
-### 3.1 変えるもの（リポジトリ側、改名 spec で行う）
-- `extension/_locales/{en,ja}/messages.json`: `ext_name` を **Biblitide Clipper**（案。決めること 7）、`ext_description`・`action_title` などの「BiblioFlow」を「Biblitide」に。
-- `extension/manifest.mjs`: `homepage_url` を新サイトに。**Firefox の `gecko.id` は変えない**（変えると AMO 上で別の拡張になり、既存の利用者に更新が届かない）。
-- `extension/store/`（`listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`・`cws-privacy-form.md`）とスクリーンショット・小プロモタイル（画面に旧名が写っているものは撮り直す）。
-- プライバシーポリシーを新 URL で公開し、旧 URL からリダイレクトする。
+### 3.1 変えるもの（リポジトリ側、準備 PR で更新済み／未提出）
+- `extension/_locales/{en,ja}/messages.json`: `ext_name` を **Biblitide Clipper**、`ext_description`・`action_title`・ポップアップ／設定画面の文言の「BiblioFlow」を「Biblitide」に更新済み。
+- `extension/popup.html`・`extension/options.html`: タイトル・見出しを **Biblitide** に更新済み。
+- `extension/manifest.mjs`: `author: "Storydrift"` を追加済み。`homepage_url` は新サイト URL が決まって公開されるまで `https://biblioflow.pathvector.dev` のまま据え置き（新サイト公開時に差し替える）。**Firefox の `gecko.id`（`{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}`）は変えない**（変えると AMO 上で別の拡張になり、既存の利用者に更新が届かない）。
+- `extension/store/`（`listing-en.md`・`listing-ja.md`・`privacy.md`・`reviewer-notes.md`・`cws-privacy-form.md`・`assets/README.md`・`assets/src/promo-*.html`）を **Biblitide Clipper / Storydrift**・`https://github.com/storydrift/biblitide` へ更新済み。
+- ストア画像（`extension/store/assets/promo-*.png` と `extension/store/screenshots/*.png`）は旧名 `BiblioFlow` のまま残しているため、提出前に `extension/store/assets/render.sh` での再生成とスクリーンショットの再撮影が必要。
+- プライバシーポリシーは提出前に現行 URL（`https://biblioflow.pathvector.dev/privacy`）を新しい `extension/store/privacy.md` と同じ文面に更新し、新ドメイン移行後は新 URL で公開＋旧 URL からリダイレクトする。
 
-### 3.2 再審査の要否
+### 3.2 再審査の要否と、再審査・再確認が要る変更点
 | ストア | 名前を変えた版を出すと | 補足 |
 |---|---|---|
 | Chrome Web Store | **再審査あり**（新しい版のアップロードは、名前の変更の有無にかかわらず毎回審査を通る。名前・説明・権限が変わると審査が長くなることがある） | 拡張の ID（URL）は変わらない。開発者の表示名（屋号 Storydrift）はデベロッパーダッシュボードのアカウント設定で変える（版の審査とは別）。ストアの表示名は manifest の `name` から決まるので、ダッシュボードだけでは変えられない |
 | Firefox AMO | **再審査あり**（新しい版は自動審査を通り、人の審査の対象にもなりうる） | 表示名は版の manifest から更新される。一覧の URL のスラッグ（`/addon/<slug>/`）は Developer Hub の「Edit Product Page」で変えられる（旧スラッグからのリダイレクトの有無は要確認）。著者名は AMO のプロフィールの表示名を Storydrift にする |
+
+今回の準備で変更した項目と、ストア提出時に再審査・再確認の対象になる点:
+
+| 区分 | 変更点 | 再審査・再確認への影響 |
+|---|---|---|
+| **manifest / ロケール** | `name`（`BiblioFlow Clipper` → `Biblitide Clipper`）、`description`、`action.default_title`、`author: "Storydrift"` 追加 | CWS / AMO とも新しい版（zip）のアップロードと**再審査が必須**。`version` は前回の提出版より上げる必要がある |
+| **変更しない manifest 項目** | `permissions`（`activeTab` / `scripting` / `storage`）、`optional_host_permissions`、`gecko.id`、`data_collection_permissions`、`chrome.storage` のキー、`homepage_url`（据え置き） | 権限の追加・変更はないため、権限増加による追加の審査遅延や既存ユーザーへの再許可プロンプトは発生しない |
+| **ストア掲載文面** | `listing-en.md` / `listing-ja.md`（拡張名・開発者 Storydrift・説明文・Support/Source URL を `storydrift/biblitide` へ） | CWS は掲載文面の変更だけでも審査対象。manifest の `name` と掲載文面・スクリーンショットの名称が一致している必要がある |
+| **プライバシー開示と公開ページ** | `privacy.md` / `cws-privacy-form.md` / `reviewer-notes.md` の製品名・開発者名・GitHub URL 更新 | CWS「Privacy practices」のチェック項目（Website content / Authentication information）は変わらないが、**提出前に `https://biblioflow.pathvector.dev/privacy` の本文を `privacy.md` と一致させること**（不一致だと差し戻し対象） |
+| **ストア画像（未再生成）** | プロモタイル HTML（`promo-small.html` / `promo-marquee.html`）のみ更新済み。PNG（プロモタイル 2 枚・スクリーンショット 3 枚）は旧名表示のまま | **提出前に必須**: `extension/store/assets/render.sh` でタイル PNG を再生成し、スクリーンショット 3 枚を新 UI（`Biblitide` / `Open in Biblitide`）で再撮影して `node extension/store/assets/verify.mjs` を通す（画像内の名称と拡張名の不一致は CWS 差し戻し要因） |
+| **開発者アカウント設定** | CWS の開発者表示名・AMO のプロフィール表示名を `Storydrift` に変更 | 版の審査とは別手続き。連絡先メールを `storydrift.dev` へ変える場合は確認メールの受信が必須 |
+| **将来のサイト新ドメイン移行時** | `manifest.mjs` の `homepage_url` とストアのプライバシーポリシー URL を新ドメインへ変更 | 新ドメインでの公開と旧 URL からのリダイレクト設置を先に終えた上で、再度 CWS / AMO へ版・掲載の更新を提出する必要がある |
 
 ### 3.3 今の審査中の版をどうするか（決めること 2）
 - 案 A（推奨）: **審査中の版はそのまま通し、改名した版を次の更新として出す**。旧名で一度公開されるが、審査をやり直す回数は 1 回で済み、審査待ちを捨てずに済む。告知は改名版が公開されてから。
@@ -143,11 +157,42 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 - 案 B: ショップ URL を `storydrift.booth.pm` に変える。変更できるか・旧 URL からリダイレクトされるかは BOOTH の現行の仕様を変更前に確認する（**要確認**。リダイレクトがないなら、配布物の QR は商品 ID の URL `https://booth.pm/ja/items/9572186` のようなショップ名に依存しない形を使う）。
 - 商品の URL（商品 ID `9572186`）は商品名を変えても変わらない前提（**要確認**）。
 
-### 4.3 商品の表記案
-- 商品名: `Biblitide（旧 BiblioFlow）— 自己ホスト型の論文管理`（旧名は移行期間だけ併記し、検索で見つかるようにする）
-- 説明の冒頭に 1 行: `BiblioFlow は Biblitide に名前を変えました（中身・ライセンス・価格は同じです）。`
-  - 「価格は同じ」の一文は、価格を変えない前提でだけ使う。
-- 販売者表記: Storydrift。
+### 4.3 商品の表記変更案（公開・価格変更はしない）
+
+**変えないもの**: 価格・販売形式・バリエーション構成・商品 ID（`9572186`）・ライセンス（MIT）。
+
+#### ショップ表記（案）
+- **ショップ名**: `Storydrift`
+- **ショッププロフィール冒頭（案）**:
+  ```text
+  Storydrift（旧 pathvector）の公式ショップです。自己ホスト型の論文管理・AI 読解支援ツール「Biblitide（旧 BiblioFlow）」などを配布しています。
+  ```
+
+#### 商品名（案）
+- `Biblitide（旧 BiblioFlow）— 自己ホスト型の論文管理`
+  - 旧名「BiblioFlow」は移行期間だけ併記し、既存の配布物や検索から見つけられるようにする。
+
+#### 商品説明（案・貼り付け用ベース）
+```text
+※ BiblioFlow は「Biblitide」（開発・配布: Storydrift）に名前を変えました。中身・ライセンス・販売条件に変更はありません。
+
+Biblitide は、Docker Compose 1 つで自分の PC やサーバーに置ける、自己ホスト型の論文管理・AI 読解支援ツールです。
+
+・Web ブラウザだけで PDF の閲覧・ハイライト・注釈・Markdown ノートが完結
+・PDF はホスト側に可読なファイル名（{Year}/{Identifier}_{SlugTitle}.pdf）で保存され、Obsidian 等からも直接参照可能
+・全文検索＋ローカル埋め込みモデルによるセマンティック検索、図表・数式のマルチモーダル AI 解説、MCP サーバー・ブラウザ拡張（Biblitide Clipper）に対応
+
+関連リンク:
+・ソースコード / ドキュメント（MIT ライセンス）: https://github.com/storydrift/biblitide
+・公式サイト: https://biblioflow.pathvector.dev（新ドメイン移行時に更新予定）
+・お問い合わせ: <新メールアドレス準備後に記載>
+```
+- 現行の商品ページにある配布物の内容説明・ダウンロード手順・注意事項はそのまま残し、製品名（`BiblioFlow` → `Biblitide`）・屋号（`Storydrift`）・GitHub リンク（`https://github.com/storydrift/biblitide`）を差し替える。
+- 価格や課金条件に関する記述は変更しない（価格変更はこの作業の範囲外）。
+
+#### 商品画像・サムネイルの変更点（保守者作業）
+- サムネイル・紹介画像に旧名 `BiblioFlow` や旧ショップ名 `pathvector`、旧 GitHub URL が入っている場合は `Biblitide` / `Storydrift` / `storydrift/biblitide` に差し替える。
+- ブラウザ拡張の画面が写っている画像がある場合は、新名（`Biblitide Clipper`）のキャプチャに合わせる。
 
 ### 4.4 保守者の手順
 - [ ] 決めること 8 を決める。案 B なら、先に BOOTH の仕様（変更可否・リダイレクト）を確認する。
