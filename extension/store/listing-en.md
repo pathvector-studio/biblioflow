@@ -11,8 +11,8 @@ Draft copy for the Chrome Web Store and Firefox Add-ons (AMO).
   - Chrome Web Store: `Workflow & Planning` (under Productivity)
   - Firefox AMO: `Bookmarks` (optional secondary: `Other`)
 - **Homepage URL**: `https://biblioflow.pathvector.dev`
-- **Support URL**: `https://github.com/pathvector-studio/biblioflow/issues`
-- **Source code**: `https://github.com/pathvector-studio/biblioflow` (MIT License)
+- **Support URL**: `https://github.com/storydrift/biblioflow/issues`
+- **Source code**: `https://github.com/storydrift/biblioflow` (MIT License)
 
 ## Detailed Description (Plain Text — Paste Ready)
 

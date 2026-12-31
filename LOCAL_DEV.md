@@ -29,7 +29,7 @@
 ## 初回
 
 ```bash
-git clone git@github.com:pathvector-studio/biblioflow.git && cd biblioflow
+git clone git@github.com:storydrift/biblioflow.git && cd biblioflow
 scripts/dev-setup.sh                 # 秘密を生成し、symlink と git フックを設定する（何度実行してもよい）
 # ポートや LAN 公開を変えるとき（初回だけ有効。あとは ~/.config/biblioflow/dev.env を直接直す）:
 #   scripts/dev-setup.sh --port 3080 --bind 0.0.0.0 --origin http://192.168.1.10:3080

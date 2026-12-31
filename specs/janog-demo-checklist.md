@@ -15,7 +15,7 @@
 - [ ] **動画を作り直す**: 2026-12-31 に動画のスライドの文言と、架空の論文に付けていた arXiv 形式の ID を直した（`specs/janog-demo-storyboard.md` の「再録画が必要なとき」）。それより前に作った `janog-demo.webm` は使わない（実在の論文の書誌が混じっている可能性がある）。
 - [ ] **版数**: `install.sh` は最新のリリースタグ（2026-12-31 時点で `v0.5.2`）を入れる。「最新版は？」と聞かれたら、下のコマンドで出たタグを答える。1.0 はまだ（基準 5・6 が未達。`specs/v1-remaining.md`）。タグかリリースが増えていたら、ハンドアウトのクイックスタートの版数を直してから印刷する。
   ```bash
-  gh api repos/pathvector-studio/biblioflow/tags --jq '.[0].name'
+  gh api repos/storydrift/biblioflow/tags --jq '.[0].name'
   ```
 - [ ] **ブラウザ拡張のストア**: Chrome Web Store・Firefox Add-ons は審査中（README の「Browser extension」）。「ストアから入れられる」とは言わない。公開されていたら、ハンドアウト 1 の括弧書きと `record.mjs` の Scene 1 のキャプションを直す。`biblioflow-mcp` は PyPI に公開済み。
 - [ ] **外部通信の言い方**: 「外部送信ゼロ」とは言わない。正しくは「開発者へのテレメトリなし。既定の外部通信は論文追加時の書誌情報の取得（arXiv・CrossRef・Semantic Scholar）だけで、AI・外部の埋め込み・Unpaywall・Open Library・更新通知・webhook は既定オフ」（README の「Privacy」）。デモの一時インスタンスでも PDF を入れるたびにタイトル検索の問い合わせが出る（オフラインなら失敗して `BF-` の内部 ID になるだけで、取り込みは止まらない）。会場の Wi-Fi なしで動くことは出発前のリハーサルで一度確かめる。
@@ -40,8 +40,8 @@
 |---|---|---|---|
 | 公式サイト | `https://biblioflow.pathvector.dev` | 200 OK（実在） | そのまま使用可 |
 | 1 コマンド導入 | `https://biblioflow.pathvector.dev/install.sh` | 200 OK（実在） | そのまま使用可 |
-| GitHub リポジトリ | `https://github.com/pathvector-studio/biblioflow` | 200 OK（実在） | そのまま使用可 |
-| GitHub Sponsors | `https://github.com/sponsors/pathvector-studio` | 200 OK（実在） | そのまま使用可 |
+| GitHub リポジトリ | `https://github.com/storydrift/biblioflow` | 200 OK（実在） | そのまま使用可 |
+| GitHub Sponsors | `https://github.com/sponsors/storydrift` | 200 OK（実在） | そのまま使用可 |
 | `biblioflow-mcp` (PyPI) | `uvx biblioflow-mcp` | 200 OK（PyPI 実在） | ライブデモ §4-5 で使用可 |
 | **BOOTH** | `https://pathvector.booth.pm/items/9572186` | **確定済み（実 URL 反映済み）** | 印刷時に QR 画像を生成して貼り付け |
 
@@ -53,7 +53,7 @@
   ```bash
   qrencode -o qr-site.png     -s 8 "https://biblioflow.pathvector.dev"
   qrencode -o qr-booth.png    -s 8 "https://pathvector.booth.pm/items/9572186"
-  qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/pathvector-studio"
+  qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/storydrift"
   ```
 - [ ] 印刷用 PDF / HTML に `PLACEHOLDER` の文字列および末尾の HTML コメント（制作メモ）や印刷用手順ブロックが残っていないことを目視確認する。
 

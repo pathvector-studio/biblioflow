@@ -7,7 +7,7 @@
 #
 # Environment overrides:
 #   BIBLIOFLOW_DIR       install directory   (default: ~/biblioflow)
-#   BIBLIOFLOW_REPO      git URL             (default: https://github.com/pathvector-studio/biblioflow.git)
+#   BIBLIOFLOW_REPO      git URL             (default: https://github.com/storydrift/biblioflow.git)
 #   BIBLIOFLOW_REF       branch or tag       (default: the latest release tag vX.Y.Z, or main if there is none)
 #   BIBLIOFLOW_PORT      port on 127.0.0.1   (default: 3000). On a rerun with an existing .env it moves
 #                        FRONTEND_PORT and the localhost origins in CORS_ALLOWED_ORIGINS; nothing else changes.
@@ -20,8 +20,8 @@ set -euo pipefail
 # Wrapped in main so a truncated download never runs half a script.
 main() {
   local dir="${BIBLIOFLOW_DIR:-$HOME/biblioflow}"
-  local repo="${BIBLIOFLOW_REPO:-https://github.com/pathvector-studio/biblioflow.git}"
-  local help_url="https://github.com/pathvector-studio/biblioflow/discussions"
+  local repo="${BIBLIOFLOW_REPO:-https://github.com/storydrift/biblioflow.git}"
+  local help_url="https://github.com/storydrift/biblioflow/discussions"
   local ref="${BIBLIOFLOW_REF:-}"
 
   if [ -t 1 ]; then
@@ -80,7 +80,7 @@ main() {
         if [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null; then
           printf '\n%sSemantic search (optional)%s\n' "$BOLD" "$RST"
           printf '  What:      the bge-m3 model (int8, about 0.6 GB), so a search finds passages by meaning, not only by words\n'
-          printf '  From:      this project'"'"'s GitHub Release (github.com/pathvector-studio/biblioflow), checked against a pinned sha256\n'
+          printf '  From:      this project'"'"'s GitHub Release (github.com/storydrift/biblioflow), checked against a pinned sha256\n'
           printf '  License:   MIT (the model'"'"'s own license)\n'
           printf '  Privacy:   the model runs on this machine; your papers'"'"' text is never sent anywhere\n'
           printf '  Cost:      about 2 GB of RAM and 3 GB of disk; the download runs in the background, search works without it meanwhile\n'
@@ -263,8 +263,8 @@ main() {
     printf 'Create your first user (asks for a password):\n'
     printf '  cd %s && docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin\n\n' "$dir"
   fi
-  printf 'First steps (add a paper, browser extension, backups): https://github.com/pathvector-studio/biblioflow/blob/main/docs/quickstart.md\n'
-  printf 'Remote access (Cloudflare Tunnel, Tailscale): https://github.com/pathvector-studio/biblioflow#deployment-modes\n'
+  printf 'First steps (add a paper, browser extension, backups): https://github.com/storydrift/biblioflow/blob/main/docs/quickstart.md\n'
+  printf 'Remote access (Cloudflare Tunnel, Tailscale): https://github.com/storydrift/biblioflow#deployment-modes\n'
   printf 'Questions: %s\n' "$help_url"
   if [ "$(get_env EMBEDDING_PROVIDER)" = "local" ]; then
     printf '%sThe search model downloads in the background (about 0.6 GB); semantic search switches on by itself when it is done.%s\n' "$DIM" "$RST"

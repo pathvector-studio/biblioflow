@@ -7,7 +7,7 @@ This document provides technical context and verification steps for store review
 ## 1. Source Code & Build Transparency
 
 - **No bundler, no transpiler, no minifier, no third-party dependencies**: Every `.js`, `.html`, and `.css` file in the extension package is plain, human-readable ES modules copied directly from the public MIT-licensed repository:
-  <https://github.com/pathvector-studio/biblioflow/tree/main/extension>
+  <https://github.com/storydrift/biblioflow/tree/main/extension>
 - `extension/package.json` has zero dependencies (enforced in CI by `scripts/check-extension.mjs`).
 - Because no build transformation or minification is performed, the uploaded archive is identical to the source code and requires no separate source-code archive.
 - To reproduce the exact archives locally from the repository root (Node.js 22+, zero npm installs):
@@ -60,7 +60,7 @@ Requirements: Docker with Compose v2, about 2 GB of free disk space. Nothing is 
    ```bash
    curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_SEMANTIC_SEARCH=no bash
    ```
-   (Equivalent from a clone: `git clone https://github.com/pathvector-studio/biblioflow && cd biblioflow && BIBLIOFLOW_SEMANTIC_SEARCH=no ./install.sh`. Use `BIBLIOFLOW_PORT=3001` if port 3000 is taken, and use that port below.)
+   (Equivalent from a clone: `git clone https://github.com/storydrift/biblioflow && cd biblioflow && BIBLIOFLOW_SEMANTIC_SEARCH=no ./install.sh`. Use `BIBLIOFLOW_PORT=3001` if port 3000 is taken, and use that port below.)
 2. **Create a user** (the command asks for a password):
    ```bash
    cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-user --email reviewer@example.com --admin
@@ -83,5 +83,5 @@ The screenshots were taken on a throwaway local instance with fake data, as desc
 
 ## 8. Contact
 
-- Issues & questions: <https://github.com/pathvector-studio/biblioflow/issues>
-- Security reports: <https://github.com/pathvector-studio/biblioflow/blob/main/SECURITY.md>
+- Issues & questions: <https://github.com/storydrift/biblioflow/issues>
+- Security reports: <https://github.com/storydrift/biblioflow/blob/main/SECURITY.md>

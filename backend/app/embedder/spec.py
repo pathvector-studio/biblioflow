@@ -23,7 +23,7 @@ INT8_FILE = "model_int8.onnx"
 # are the same as `onnxruntime.quantization.quantize_dynamic(..., QInt8)` produced locally, so the model id below
 # did not change and no vector had to be recomputed.
 RELEASE_TAG = "model-bge-m3-int8-5617a9f-1"
-RELEASE_URL = f"https://github.com/pathvector-studio/biblioflow/releases/download/{RELEASE_TAG}"
+RELEASE_URL = f"https://github.com/storydrift/biblioflow/releases/download/{RELEASE_TAG}"
 READY_FILE = "READY"
 
 

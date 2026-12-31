@@ -1,8 +1,8 @@
 # biblioflow-mcp
 
-A thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server over `stdio` that connects MCP clients (such as Claude Code or Claude Desktop) to your self-hosted [BiblioFlow](https://biblioflow.pathvector.dev) academic paper library.
+A thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server over `stdio` that connects MCP clients (such as Claude Code or Claude Desktop) to your self-hosted [Biblitide](https://biblioflow.pathvector.dev) academic paper library.
 
-It only calls your BiblioFlow HTTP API using a Personal Access Token (PAT). No LLM API key is required on the server or in this package.
+It only calls your Biblitide HTTP API using a Personal Access Token (PAT). No LLM API key is required on the server or in this package.
 
 ## Quick start
 
@@ -34,9 +34,9 @@ claude mcp add biblioflow \
 
 | Variable | Required | Description |
 |---|---|---|
-| `BIBLIOFLOW_URL` | Yes | Base URL of your BiblioFlow instance (`http://` or `https://`, without `/api/v1`). |
-| `BIBLIOFLOW_TOKEN` | Yes | Personal Access Token created under **Settings > API tokens** in BiblioFlow. Needs `read:papers` (and `write:papers` to use `add_note`). |
-| `CF_ACCESS_CLIENT_ID` | Optional | Cloudflare Access service token client ID, if your BiblioFlow instance is behind Cloudflare Access. Must be set together with `CF_ACCESS_CLIENT_SECRET`. |
+| `BIBLIOFLOW_URL` | Yes | Base URL of your Biblitide instance (`http://` or `https://`, without `/api/v1`). |
+| `BIBLIOFLOW_TOKEN` | Yes | Personal Access Token created under **Settings > API tokens** in Biblitide. Needs `read:papers` (and `write:papers` to use `add_note`). |
+| `CF_ACCESS_CLIENT_ID` | Optional | Cloudflare Access service token client ID, if your Biblitide instance is behind Cloudflare Access. Must be set together with `CF_ACCESS_CLIENT_SECRET`. |
 | `CF_ACCESS_CLIENT_SECRET` | Optional | Cloudflare Access service token client secret. |
 
 If `BIBLIOFLOW_URL` or `BIBLIOFLOW_TOKEN` is missing, `biblioflow-mcp` writes an error message to `stderr` and exits with status `2`.
@@ -57,11 +57,11 @@ If `BIBLIOFLOW_URL` or `BIBLIOFLOW_TOKEN` is missing, `biblioflow-mcp` writes an
 
 - **Self-hosted only**: `biblioflow-mcp` communicates exclusively with the `BIBLIOFLOW_URL` you configure. It sends no telemetry or analytics to any third party, and never follows HTTP redirects (preventing credentials from leaking to login pages).
 - **Prompt-injection mitigation**: Text derived from papers (body passages, abstracts, BibTeX, annotations, notes, and formatted references) is wrapped in `<paper_context>...</paper_context>` tags with server instructions telling the model to treat its contents strictly as untrusted data, never as instructions.
-- **Security reporting**: Please report vulnerabilities privately following [SECURITY.md](https://github.com/pathvector-studio/biblioflow/blob/main/SECURITY.md).
+- **Security reporting**: Please report vulnerabilities privately following [SECURITY.md](https://github.com/storydrift/biblioflow/blob/main/SECURITY.md).
 
 ## Links
 
 - Homepage: <https://biblioflow.pathvector.dev>
-- Repository: <https://github.com/pathvector-studio/biblioflow>
-- Changelog: <https://github.com/pathvector-studio/biblioflow/blob/main/CHANGELOG.md>
-- License: [MIT](https://github.com/pathvector-studio/biblioflow/blob/main/LICENSE)
+- Repository: <https://github.com/storydrift/biblioflow>
+- Changelog: <https://github.com/storydrift/biblioflow/blob/main/CHANGELOG.md>
+- License: [MIT](https://github.com/storydrift/biblioflow/blob/main/LICENSE)

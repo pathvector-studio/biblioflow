@@ -37,9 +37,9 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 
 | 公式サイト・導入ガイド | BOOTH（解説本・資料） | 開発支援（GitHub Sponsors） |
 | :---: | :---: | :---: |
-| `[QR PLACEHOLDER: Site]`<br>**公式サイト**<br>`https://biblioflow.pathvector.dev` | `[QR PLACEHOLDER: BOOTH]`<br>**BOOTH ページ**<br>`https://pathvector.booth.pm/items/9572186` | `[QR PLACEHOLDER: Sponsors]`<br>**GitHub Sponsors**<br>`https://github.com/sponsors/pathvector-studio` |
+| `[QR PLACEHOLDER: Site]`<br>**公式サイト**<br>`https://biblioflow.pathvector.dev` | `[QR PLACEHOLDER: BOOTH]`<br>**BOOTH ページ**<br>`https://pathvector.booth.pm/items/9572186` | `[QR PLACEHOLDER: Sponsors]`<br>**GitHub Sponsors**<br>`https://github.com/sponsors/storydrift` |
 
-- **GitHub**: `https://github.com/pathvector-studio/biblioflow`（Issues / Discussions 歓迎）
+- **GitHub**: `https://github.com/storydrift/biblioflow`（Issues / Discussions 歓迎）
 - **デモ動画**: 会場でライブデモできない時間帯も、約 1 分 20 秒のウォークスルー動画で全体像をご覧いただけます
 
 #### QR コード生成・貼り付け手順（印刷時）
@@ -49,7 +49,7 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 ```bash
 qrencode -o qr-site.png     -s 8 "https://biblioflow.pathvector.dev"
 qrencode -o qr-booth.png    -s 8 "https://pathvector.booth.pm/items/9572186"
-qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/pathvector-studio"
+qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/storydrift"
 ```
 
 ---
