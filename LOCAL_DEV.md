@@ -19,7 +19,7 @@
 ~/.config/biblioflow/            (700)
   dev.env            (600)  .env の実体。DB・Valkey・JWT の秘密、ポート、公開範囲、許可するオリジン
   AGENTS.local.md           このマシンのメモ（コーディングエージェント向け。秘密は書かない）
-  mcp.env.tpl        (600)  biblioflow-mcp の設定の正本（1Password の参照だけ）
+  mcp.env.tpl        (600)  biblitide-mcp の設定の正本（1Password の参照だけ）
   mcp.env            (600)  mcp.env.tpl から op inject で書き出した実値（MCP が読む）
   cloudflare.env     (600)  CLOUDFLARE_API_TOKEN（Cloudflare のスクリプトを動かすときだけ渡す）
 ```
@@ -29,7 +29,7 @@
 ## 初回
 
 ```bash
-git clone git@github.com:pathvector-studio/biblioflow.git && cd biblioflow
+git clone git@github.com:storydrift/biblioflow.git && cd biblioflow
 scripts/dev-setup.sh                 # 秘密を生成し、symlink と git フックを設定する（何度実行してもよい）
 # ポートや LAN 公開を変えるとき（初回だけ有効。あとは ~/.config/biblioflow/dev.env を直接直す）:
 #   scripts/dev-setup.sh --port 3080 --bind 0.0.0.0 --origin http://192.168.1.10:3080
@@ -97,7 +97,7 @@ CLOUDFLARE_API_TOKEN=op://<vault>/biblioflow-cloudflare-api/credential
 # 書き出す（承認は 1 回。PAT を作り直したらもう一度）
 op inject -f -i ~/.config/biblioflow/mcp.env.tpl -o ~/.config/biblioflow/mcp.env && chmod 600 ~/.config/biblioflow/mcp.env
 # MCP を登録する（設定ファイルに残るのはパスだけ。-s user で全プロジェクトから使える）
-claude mcp add -s user biblioflow -- "$PWD/scripts/with-env.sh" ~/.config/biblioflow/mcp.env -- uv run --quiet --directory "$PWD/mcp" biblioflow-mcp
+claude mcp add -s user biblioflow -- "$PWD/scripts/with-env.sh" ~/.config/biblioflow/mcp.env -- uv run --quiet --directory "$PWD/mcp" biblitide-mcp
 # Cloudflare のスクリプト（op run で都度読む）
 scripts/with-env.sh ~/.config/biblioflow/cloudflare.env -- scripts/cloudflare-access.sh papers.example.com you@example.com
 ```

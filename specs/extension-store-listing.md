@@ -69,8 +69,8 @@ Every claim in the store copy and privacy answers below is verified against the 
   - Chrome Web Store: `Workflow & Planning` (under Productivity)
   - Firefox AMO: `Bookmarks` (optional secondary: `Other`)
 - **Homepage URL**: `https://biblioflow.pathvector.dev`
-- **Support URL**: `https://github.com/pathvector-studio/biblioflow/issues`
-- **Source Code URL**: `https://github.com/pathvector-studio/biblioflow`
+- **Support URL**: `https://github.com/storydrift/biblioflow/issues`
+- **Source Code URL**: `https://github.com/storydrift/biblioflow`
 - **License**: `MIT`
 - **Privacy Policy URL**: `https://biblioflow.pathvector.dev/privacy` (published 2026-12-30)
 
@@ -120,7 +120,7 @@ Save bibliographic metadata and PDFs of academic papers from the active browser 
 
 Paste-ready answers (including the data-usage description text) are in `extension/store/cws-privacy-form.md`.
 
-- **Decision (2026-12-30)**: Option A. The extension sends **zero** data to the developer (`pathvector-studio`) or third parties, but it reads the active tab and transmits metadata/PDFs and a token off the device to the user's own self-hosted BiblioFlow server. Leaving every box unchecked (former Option B) risks a *"disclosures do not match extension behavior"* rejection, so the two categories actually handled are declared.
+- **Decision (2026-12-30)**: Option A. The extension sends **zero** data to the developer (`storydrift`) or third parties, but it reads the active tab and transmits metadata/PDFs and a token off the device to the user's own self-hosted BiblioFlow server. Leaving every box unchecked (former Option B) risks a *"disclosures do not match extension behavior"* rejection, so the two categories actually handled are declared.
 - Checklist:
   - [ ] Personally identifiable information
   - [ ] Health information

@@ -1,6 +1,6 @@
 # Code of Conduct
 
-BiblioFlow adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) as its code of conduct. It applies to everyone taking part in the project's spaces: issues, pull requests, Discussions, and any other place where you represent the project.
+Biblitide adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) as its code of conduct. It applies to everyone taking part in the project's spaces: issues, pull requests, Discussions, and any other place where you represent the project.
 
 In short: be respectful and welcoming, criticise ideas and not people, and do not harass anyone. The full text, including what is not acceptable and how the maintainers respond, is on the Contributor Covenant page linked above.
 
@@ -17,4 +17,4 @@ Other ways to report, which exist today:
 
 ## Enforcement
 
-The maintainer decides how to respond, following the enforcement guidelines of the Contributor Covenant 2.1 (correction, warning, temporary ban, permanent ban). BiblioFlow is maintained by one person; reports are handled on a best-effort basis.
+The maintainer decides how to respond, following the enforcement guidelines of the Contributor Covenant 2.1 (correction, warning, temporary ban, permanent ban). Biblitide is maintained by one person; reports are handled on a best-effort basis.

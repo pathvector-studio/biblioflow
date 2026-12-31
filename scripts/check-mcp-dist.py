@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Verify built biblioflow-mcp sdist and wheel (specs/dist-clients.md R1, R3).
+"""Verify built biblitide-mcp sdist and wheel (specs/dist-clients.md R1, R3).
 
 Checks:
 - Exactly one wheel and one sdist matching VERSION (PEP 440 normalized).
-- Wheel contains biblioflow_mcp sources, entry_points.txt, and .dist-info/licenses/LICENSE matching root LICENSE.
+- Wheel contains biblitide_mcp sources, entry_points.txt, and .dist-info/licenses/LICENSE matching root LICENSE.
 - Wheel METADATA satisfies PyPI / PEP 639 requirements (no deprecated License:: classifier with License-Expression,
   required Project-URLs, Markdown README body).
-- Sdist contains LICENSE, README.md, pyproject.toml, PKG-INFO, src/biblioflow_mcp and excludes uv.lock / tests/.
+- Sdist contains LICENSE, README.md, pyproject.toml, PKG-INFO, src/biblitide_mcp and excludes uv.lock / tests/.
 """
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ def main(argv: list[str]) -> int:
     wheels = sorted(dist_dir.glob("*.whl"))
     sdists = sorted(dist_dir.glob("*.tar.gz"))
 
-    expected_whl = f"biblioflow_mcp-{expected}-py3-none-any.whl"
-    expected_sdist = f"biblioflow_mcp-{expected}.tar.gz"
+    expected_whl = f"biblitide_mcp-{expected}-py3-none-any.whl"
+    expected_sdist = f"biblitide_mcp-{expected}.tar.gz"
 
     if [p.name for p in wheels] != [expected_whl]:
         errors.append(f"expected wheel [{expected_whl}], found {[p.name for p in wheels]}")
@@ -48,16 +48,16 @@ def main(argv: list[str]) -> int:
         with zipfile.ZipFile(wheels[0]) as zf:
             names = set(zf.namelist())
             for req in (
-                "biblioflow_mcp/__init__.py",
-                "biblioflow_mcp/__main__.py",
-                "biblioflow_mcp/client.py",
-                "biblioflow_mcp/server.py",
-                "biblioflow_mcp/wrap.py",
+                "biblitide_mcp/__init__.py",
+                "biblitide_mcp/__main__.py",
+                "biblitide_mcp/client.py",
+                "biblitide_mcp/server.py",
+                "biblitide_mcp/wrap.py",
             ):
                 if req not in names:
                     errors.append(f"wheel missing {req}")
 
-            dist_info = f"biblioflow_mcp-{expected}.dist-info"
+            dist_info = f"biblitide_mcp-{expected}.dist-info"
             lic_path = f"{dist_info}/licenses/LICENSE"
             if lic_path not in names:
                 errors.append(f"wheel missing {lic_path}")
@@ -69,15 +69,15 @@ def main(argv: list[str]) -> int:
                 errors.append(f"wheel missing {ep_path}")
             else:
                 ep = zf.read(ep_path).decode("utf-8")
-                if "biblioflow-mcp = biblioflow_mcp.__main__:main" not in ep:
-                    errors.append("wheel entry_points.txt missing biblioflow-mcp console script")
+                if "biblitide-mcp = biblitide_mcp.__main__:main" not in ep:
+                    errors.append("wheel entry_points.txt missing biblitide-mcp console script")
 
             meta_path = f"{dist_info}/METADATA"
             if meta_path not in names:
                 errors.append(f"wheel missing {meta_path}")
             else:
                 msg = email.message_from_bytes(zf.read(meta_path))
-                if msg.get("Name") != "biblioflow-mcp":
+                if msg.get("Name") != "biblitide-mcp":
                     errors.append(f"METADATA Name={msg.get('Name')!r}")
                 if msg.get("Version") != expected:
                     errors.append(f"METADATA Version={msg.get('Version')!r}, expected {expected!r}")
@@ -100,7 +100,7 @@ def main(argv: list[str]) -> int:
                         errors.append(f"METADATA missing Project-URL: {key}")
 
     if sdists:
-        prefix = f"biblioflow_mcp-{expected}/"
+        prefix = f"biblitide_mcp-{expected}/"
         with tarfile.open(sdists[0], "r:gz") as tf:
             names = set(tf.getnames())
             for req in (
@@ -108,7 +108,7 @@ def main(argv: list[str]) -> int:
                 f"{prefix}README.md",
                 f"{prefix}pyproject.toml",
                 f"{prefix}PKG-INFO",
-                f"{prefix}src/biblioflow_mcp/__main__.py",
+                f"{prefix}src/biblitide_mcp/__main__.py",
             ):
                 if req not in names:
                     errors.append(f"sdist missing {req}")
@@ -121,7 +121,7 @@ def main(argv: list[str]) -> int:
         for e in errors:
             print(f"::error::{e}", file=sys.stderr)
         return 1
-    print(f"biblioflow-mcp {expected}: sdist and wheel metadata/contents verified")
+    print(f"biblitide-mcp {expected}: sdist and wheel metadata/contents verified")
     return 0
 
 

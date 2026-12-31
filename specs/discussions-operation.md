@@ -2,13 +2,13 @@
 
 > **Status: draft / ready for maintainer use.** Nothing in this document has been posted to GitHub, and no repository settings or categories have been modified. The maintainer reviews, optionally adjusts categories, and posts/pins the drafts below when ready.
 
-This document defines how `pathvector-studio/biblioflow` operates GitHub Discussions for external users. It aligns with [`SUPPORT.md`](../SUPPORT.md), [`SECURITY.md`](../SECURITY.md), [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md), and the launch runbook in [`specs/v0.5-launch-runbook.md`](v0.5-launch-runbook.md).
+This document defines how `storydrift/biblioflow` operates GitHub Discussions for external users. It aligns with [`SUPPORT.md`](../SUPPORT.md), [`SECURITY.md`](../SECURITY.md), [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md), and the launch runbook in [`specs/v0.5-launch-runbook.md`](v0.5-launch-runbook.md).
 
 ---
 
 ## 1. Recommended Categories
 
-GitHub Discussions is already enabled on `pathvector-studio/biblioflow` with GitHub's six default categories (`Announcements`, `General`, `Ideas`, `Polls`, `Q&A`, `Show and tell`).
+GitHub Discussions is already enabled on `storydrift/biblioflow` with GitHub's six default categories (`Announcements`, `General`, `Ideas`, `Polls`, `Q&A`, `Show and tell`).
 
 ### Categories to keep and use
 
@@ -29,7 +29,7 @@ GitHub Discussions is already enabled on `pathvector-studio/biblioflow` with Git
 ### Maintainer verification command (run on GitHub setup day, not by automation)
 
 ```bash
-gh api graphql -f query='query{repository(owner:"pathvector-studio",name:"biblioflow"){discussionCategories(first:20){nodes{name isAnswerable}}}}'
+gh api graphql -f query='query{repository(owner:"storydrift",name:"biblioflow"){discussionCategories(first:20){nodes{name isAnswerable}}}}'
 ```
 
 Confirm that `Announcements`, `Q&A` (`isAnswerable: true`), `Ideas`, and `Show and tell` are present.
@@ -56,19 +56,19 @@ BiblioFlow is free and MIT-licensed, built and maintained by one person. Help he
 
 Somewhere else:
 
-- **Reproducible bugs** and concrete, scoped feature requests go to [Issues](https://github.com/pathvector-studio/biblioflow/issues/new/choose).
-- **Security vulnerabilities** must never be posted here. Report them privately as described in [SECURITY.md](https://github.com/pathvector-studio/biblioflow/blob/main/SECURITY.md).
+- **Reproducible bugs** and concrete, scoped feature requests go to [Issues](https://github.com/storydrift/biblioflow/issues/new/choose).
+- **Security vulnerabilities** must never be posted here. Report them privately as described in [SECURITY.md](https://github.com/storydrift/biblioflow/blob/main/SECURITY.md).
 
 ## Before you post
 
-- Check the [README](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#quick-start) and [FAQ](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#faq).
+- Check the [README](https://github.com/storydrift/biblioflow/blob/main/README.md#quick-start) and [FAQ](https://github.com/storydrift/biblioflow/blob/main/README.md#faq).
 - Search existing discussions first; if someone asked the same thing, add to that thread.
 - **Do not post secrets or personal data**: no `.env` values, passwords, tokens (`bf_pat_...`), cookies, private e-mail addresses, internal hostnames/IPs, or paper titles you want to keep private.
-- Be respectful and welcoming. The [Code of Conduct](https://github.com/pathvector-studio/biblioflow/blob/main/CODE_OF_CONDUCT.md) applies here.
+- Be respectful and welcoming. The [Code of Conduct](https://github.com/storydrift/biblioflow/blob/main/CODE_OF_CONDUCT.md) applies here.
 
 ## Supporting the project
 
-If BiblioFlow is useful to you or your lab, you can support its maintenance through [GitHub Sponsors](https://github.com/sponsors/pathvector-studio). Sponsorship is a contribution to the project, not a support contract: it does not include priority support, response-time guarantees, or feature-request priority. Paid setup or onboarding support is not currently offered. See [SUPPORT.md](https://github.com/pathvector-studio/biblioflow/blob/main/SUPPORT.md).
+If BiblioFlow is useful to you or your lab, you can support its maintenance through [GitHub Sponsors](https://github.com/sponsors/storydrift). Sponsorship is a contribution to the project, not a support contract: it does not include priority support, response-time guarantees, or feature-request priority. Paid setup or onboarding support is not currently offered. See [SUPPORT.md](https://github.com/storydrift/biblioflow/blob/main/SUPPORT.md).
 
 ---
 
@@ -80,9 +80,9 @@ BiblioFlow の Discussions へようこそ。BiblioFlow は MIT ライセンス�
 - **Ideas**: 困りごとや機能の案（実装の有無や時期の約束はありません）。
 - **Show and tell**: 研究室での運用やスクリプト連携などの紹介。
 - **Announcements**: メンテナからのお知らせ（返信は誰でも可能です）。
-- **再現できるバグ**は [Issues](https://github.com/pathvector-studio/biblioflow/issues/new/choose) へ、**セキュリティ上の問題**はここに書かず [SECURITY.md](https://github.com/pathvector-studio/biblioflow/blob/main/SECURITY.md) の非公開の方法で報告してください。
-- 投稿前に [README](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#quick-start) と [FAQ](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#faq) を確認し、`.env` の値・トークン・パスワード・メールアドレス・内部アドレス・伏せたい論文題名などの秘密や個人情報は必ず消してから投稿してください。
-- 継続開発への支援は [GitHub Sponsors](https://github.com/sponsors/pathvector-studio) から受け付けていますが、優先サポートや要望の優先は含みません。有償の導入支援は現在受け付けていません（詳しくは [SUPPORT.md](https://github.com/pathvector-studio/biblioflow/blob/main/SUPPORT.md)）。
+- **再現できるバグ**は [Issues](https://github.com/storydrift/biblioflow/issues/new/choose) へ、**セキュリティ上の問題**はここに書かず [SECURITY.md](https://github.com/storydrift/biblioflow/blob/main/SECURITY.md) の非公開の方法で報告してください。
+- 投稿前に [README](https://github.com/storydrift/biblioflow/blob/main/README.md#quick-start) と [FAQ](https://github.com/storydrift/biblioflow/blob/main/README.md#faq) を確認し、`.env` の値・トークン・パスワード・メールアドレス・内部アドレス・伏せたい論文題名などの秘密や個人情報は必ず消してから投稿してください。
+- 継続開発への支援は [GitHub Sponsors](https://github.com/sponsors/storydrift) から受け付けていますが、優先サポートや要望の優先は含みません。有償の導入支援は現在受け付けていません（詳しくは [SUPPORT.md](https://github.com/storydrift/biblioflow/blob/main/SUPPORT.md)）。
 ```
 
 ---
@@ -98,11 +98,11 @@ Stuck during installation or first-run setup? Check the quick list below first, 
 
 ## Quick checks before posting
 
-1. **Port 3000 is already in use:** install on another port with `BIBLIOFLOW_PORT=3100` (see [Setup](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#setup)), or set `BF_INSTANCE`, `COMPOSE_PROJECT_NAME`, and `FRONTEND_PORT` for a second instance.
+1. **Port 3000 is already in use:** install on another port with `BIBLIOFLOW_PORT=3100` (see [Setup](https://github.com/storydrift/biblioflow/blob/main/README.md#setup)), or set `BF_INSTANCE`, `COMPOSE_PROJECT_NAME`, and `FRONTEND_PORT` for a second instance.
 2. **Docker daemon not reachable:** make sure Docker Engine, Docker Desktop, or OrbStack is running and `docker compose version` succeeds. Note that Windows / WSL2 is not currently a tested host environment.
 3. **`create-user` fails or does not ask for a password:** self-registration is off by default (`ALLOW_REGISTRATION=false`). Run `docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin` from your install folder in an interactive terminal (TTY).
 4. **Cannot open from another device on your LAN, or writes return 403:** set `BIND_ADDRESS=0.0.0.0` and add every browser URL you use to `CORS_ALLOWED_ORIGINS` in `.env`, then run `docker compose up -d --build`. For access outside your LAN, use Tailscale or Cloudflare Tunnel instead of exposing HTTP directly.
-5. **Search is keyword-only, or AI chat returns `503 llm_disabled`:** both semantic search (`EMBEDDING_PROVIDER=none`) and AI chat (`LLM_PROVIDER=none`) are off by default until you opt in. See the [FAQ](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#faq) for how to enable them.
+5. **Search is keyword-only, or AI chat returns `503 llm_disabled`:** both semantic search (`EMBEDDING_PROVIDER=none`) and AI chat (`LLM_PROVIDER=none`) are off by default until you opt in. See the [FAQ](https://github.com/storydrift/biblioflow/blob/main/README.md#faq) for how to enable them.
 
 ## What to include in your question
 
@@ -119,14 +119,14 @@ Copy and fill in what applies:
 
 When a reply solves your problem, please **mark it as the answer**. If you solve it yourself, posting what worked helps the next person.
 
-- Confirmed bug? Open a [Bug report](https://github.com/pathvector-studio/biblioflow/issues/new/choose) instead.
-- Security issue? Report it privately via [SECURITY.md](https://github.com/pathvector-studio/biblioflow/blob/main/SECURITY.md).
+- Confirmed bug? Open a [Bug report](https://github.com/storydrift/biblioflow/issues/new/choose) instead.
+- Security issue? Report it privately via [SECURITY.md](https://github.com/storydrift/biblioflow/blob/main/SECURITY.md).
 
 ---
 
 ### 日本語での要約
 
-インストールや初回起動で詰まったら、まず以下を確認してください（詳しくは [README の FAQ](https://github.com/pathvector-studio/biblioflow/blob/main/README.md#faq)）。
+インストールや初回起動で詰まったら、まず以下を確認してください（詳しくは [README の FAQ](https://github.com/storydrift/biblioflow/blob/main/README.md#faq)）。
 
 - **3000 番ポート使用中**: `BIBLIOFLOW_PORT=3100` を指定してインストールする（2 台目は `BF_INSTANCE`・`COMPOSE_PROJECT_NAME`・`FRONTEND_PORT` を分ける）。
 - **Docker に接続できない**: Docker Desktop / OrbStack / Docker サービスが起動していて `docker compose version` が通るか確認する（Windows / WSL2 は現時点で未検証）。

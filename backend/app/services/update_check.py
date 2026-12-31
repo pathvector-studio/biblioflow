@@ -19,8 +19,8 @@ from app.core.net import safe_client, safe_get_json
 
 logger = logging.getLogger(__name__)
 
-RELEASE_API_URL = "https://api.github.com/repos/pathvector-studio/biblioflow/releases/latest"
-RELEASE_URL_PREFIX = "https://github.com/pathvector-studio/biblioflow/"
+RELEASE_API_URL = "https://api.github.com/repos/storydrift/biblioflow/releases/latest"
+RELEASE_URL_PREFIX = "https://github.com/storydrift/biblioflow/"
 ALLOWED_HOSTS = {"api.github.com"}
 MAX_BYTES = 512 * 1024
 TIMEOUT = 10.0

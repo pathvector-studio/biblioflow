@@ -24,7 +24,7 @@ COPIES = [
     ("backend/uv.lock", rf'name = "biblioflow-backend"\nversion = "({V})"'),
     ("backend/app/__init__.py", rf'__version__ = "({V})"'),
     ("mcp/pyproject.toml", rf'(?m)^version = "({V})"$'),
-    ("mcp/uv.lock", rf'name = "biblioflow-mcp"\nversion = "({V})"'),
+    ("mcp/uv.lock", rf'name = "biblitide-mcp"\nversion = "({V})"'),
     ("frontend/package.json", rf'^\{{\n  "name": "[^"]+",\n(?:  "private": true,\n)?  "version": "({V})"'),
     ("frontend/package-lock.json", rf'^\{{\n  "name": "[^"]+",\n  "version": "({V})"'),
     ("frontend/package-lock.json", rf'"packages": \{{\n    "": \{{\n      "name": "[^"]+",\n      "version": "({V})"'),
