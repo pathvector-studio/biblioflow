@@ -6,7 +6,7 @@ A self-hosted paper manager and AI research assistant for researchers and labs. 
 
 Website: https://biblioflow.pathvector.dev
 
-> **Status: early preview (v0.5.1).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
+> **Status: early preview (v0.5.2).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
 
 ![A paper open in BiblioFlow: the PDF on the left with a highlighted passage, and the AI tab on the right with an answer whose citation badge jumped to that passage](docs/images/paper-ai.png)
 
@@ -50,7 +50,7 @@ The installer ([`install.sh`](install.sh)) clones this repository to `~/bibliofl
 curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
 ```
 
-Options are environment variables: `BIBLIOFLOW_DIR` (directory), `BIBLIOFLOW_PORT` (default 3000), `BIBLIOFLOW_REF` (branch or tag; default: the latest release, `main` to try unreleased changes), `BIBLIOFLOW_NO_START=1` (prepare only), `BIBLIOFLOW_SEMANTIC_SEARCH=yes|no` (answers the question below without asking). On Linux the containers run with your user and group IDs so they can write to `data/`. It stops if the port is taken or another BiblioFlow on the machine uses the same compose project name; to run a second one, see [A second instance on the same machine](#a-second-instance-on-the-same-machine).
+Options are environment variables: `BIBLIOFLOW_DIR` (directory), `BIBLIOFLOW_PORT` (default 3000), `BIBLIOFLOW_REF` (branch or tag; default: the latest release, `main` to try unreleased changes), `BIBLIOFLOW_NO_START=1` (prepare only), `BIBLIOFLOW_SEMANTIC_SEARCH=yes|no` (answers the question below without asking). On Linux the containers run with your user and group IDs so they can write to `data/`. It stops if the port is taken (rerun it with another `BIBLIOFLOW_PORT`: on an existing `.env` it changes only `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS`) or another BiblioFlow on the machine uses the same compose project name; to run a second one, see [A second instance on the same machine](#a-second-instance-on-the-same-machine).
 
 The installer asks one question: whether to download the model for semantic search (bge-m3, int8, about 0.6 GB, from this repository's GitHub Release, MIT; it runs on your machine and your papers' text is never sent anywhere). The default is no. Answering yes writes `EMBEDDING_PROVIDER=local` to `.env`, which is the consent. The question is read from the terminal even under `curl | bash`; with no terminal the answer is no unless `BIBLIOFLOW_SEMANTIC_SEARCH=yes` is set. You can change it any time (see [Embedding providers](#embedding-providers)).
 
@@ -72,6 +72,14 @@ docker compose ps        # every service should become healthy
 ```
 
 Only one port is published to the host: the `biblioflow-gateway` (Caddy) on `BIND_ADDRESS:FRONTEND_PORT` (default http://127.0.0.1:3000). The database, Redis, the API and the frontend are not published. The gateway sends `/api/*` straight to the API and everything else to the frontend.
+
+### Resource usage
+
+Measured on a throwaway 8-container default stack (`EMBEDDING_PROVIDER=none`, `LLM_PROVIDER=none`, arm64 Docker 29.8.2; per-container breakdown in `specs/release-smoke.md`):
+
+- **RAM (semantic search off):** about **292 MiB** across all 8 containers right after boot (about **311 MiB** under light API/upload load; about 215 MiB on a long-running idle instance). Plan **1 GiB minimum / 2 GiB recommended** to leave room for PostgreSQL and the resource-limited PDF/CSL child processes (capped at 1 GiB). With optional local semantic search (`EMBEDDING_PROVIDER=local`, `int8`), add about **1 GiB** for the loaded embedder (**4 GiB total** recommended).
+- **CPU at idle:** about **3.0%** of one CPU core across all 8 containers combined.
+- **Disk, logs and backups:** about **2.1 GB** for the default container images on arm64 (plan **4–5 GB** free plus your PDFs and backups; add ~0.6 GB for the optional `int8` embedding model). Container logs are rotated at 10 MB × 5 files per service, and healthy idle probes / no-op watch ticks produce **0 B** of idle log churn (gateway access logs are ~810 B per request). Daily `scripts/backup.sh` snapshots hard-link unchanged PDFs (`rsync --link-dest`), so unchanged snapshots only add another compressed `pg_dump` (`db.dump`, ~61 KB on a small library).
 
 ### Updating
 
@@ -445,13 +453,13 @@ Per user: 10 chat requests, 20 translations and 5 explanations per minute (and 3
 
 `extension/` holds a small extension (Chrome and Firefox, plain JavaScript, no dependencies) that saves the paper you are reading with one click, the way Zotero Connector does. It reads the page's meta tags (`citation_*`, `dc.*`, arXiv / DOI / ScienceDirect URLs) only when you press the toolbar button, fetches the PDF with your own browser session (so subscriptions and cookies apply), and sends it to your BiblioFlow server with `POST /api/v1/papers/upload`. If the PDF cannot be fetched, it saves the paper to your wishlist and says so. It never imitates a browser to get around a site's bot protection.
 
-**BiblioFlow Clipper** is available on the Chrome Web Store. The Firefox Add-ons listing is still in review; for Firefox (or to load a local build from this repository; needs Node.js, and the installer's directory has the source):
+The Chrome Web Store and Firefox Add-ons listings are in review; until they are published, build and load it from this repository (needs Node.js; the installer's directory has the source):
 
 ```bash
 node extension/build.mjs     # writes extension/dist/{chrome,firefox}/ and two zips
 ```
 
-- **Chrome**: install **BiblioFlow Clipper** from the Chrome Web Store, or load a local build: open `chrome://extensions`, turn on Developer mode, "Load unpacked", pick `extension/dist/chrome`.
+- **Chrome**: open `chrome://extensions`, turn on Developer mode, "Load unpacked", pick `extension/dist/chrome`.
 - **Firefox**: open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on", pick `extension/dist/firefox/manifest.json` (Firefox 140 or later, including ESR 140; Firefox for Android 142 or later. Firefox ESR 128 is not supported).
 - **Settings**: in BiblioFlow, create an API token under Settings with the scopes `read:papers` and `write:papers`. Open the extension's settings, enter your BiblioFlow URL and the token, and press "Test connection" (the browser asks once for permission to contact that one server). The token is kept in the extension's local storage and is never given to web pages.
 - **Cloudflare Access**: if BiblioFlow is behind Access, sign in to Access in the same browser; its cookie is sent automatically. A service token (`CF-Access-Client-Id` / `-Secret`) can be entered instead.
@@ -482,7 +490,7 @@ docker compose run --rm biblioflow-api pytest
 ## FAQ
 
 **The installer stops and says port 3000 is already in use.**
-Because the installer writes `~/biblioflow/.env` before checking the port, `BIBLIOFLOW_PORT` is ignored on a rerun while `.env` exists. Either delete `~/biblioflow/.env` first and rerun with another port (`rm ~/biblioflow/.env`, then `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`), or edit both `FRONTEND_PORT` and `CORS_ALLOWED_ORIGINS` in `~/biblioflow/.env` and rerun the installer, then open `http://localhost:3100`. To run a second BiblioFlow on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
+Pass another port to the installer: `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second BiblioFlow on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
 
 **`docker compose` cannot connect to the Docker daemon (or can I run BiblioFlow on Windows?)**
 Start Docker Desktop or OrbStack (macOS) or the Docker service (Linux), verify `docker compose version`, and run the installer again. Windows and WSL2 are not currently tested host environments (the installer and backup/restore scripts expect a Unix-like shell with `bash`, `git`, `docker compose`, and `rsync`), though you can open the web UI from a Windows browser when the server runs on Linux or macOS.
@@ -512,7 +520,7 @@ Ask questions and share ideas in [GitHub Discussions](https://github.com/pathvec
 
 Translation of selected text and the Zotero-parity features (books and other non-PDF items, duplicate merging, open-access PDFs, trash, saved searches, annotations exported to notes) are in place. What is still open (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
 
-- **Browser extension in the stores**: **BiblioFlow Clipper** is published on the Chrome Web Store; the Firefox Add-ons listing is still in review (until it appears, load the Firefox build from `extension/`; see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on [PyPI](https://pypi.org/project/biblioflow-mcp/).
+- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on [PyPI](https://pypi.org/project/biblioflow-mcp/).
 - **Plugins beyond outgoing webhooks**: later stages of the plugin system are still being designed.
 
 ## Security

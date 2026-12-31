@@ -20,6 +20,8 @@ __pycache__
 backups/
 # scripts/upgrade-test.sh outside CI
 .upgrade-test/
+# scripts/restore-drill.sh
+.restore-drill*/
 # scripts/record-janog-demo.sh output
 .demo-output/
 access-token.txt
