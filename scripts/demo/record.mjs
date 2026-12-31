@@ -142,9 +142,8 @@ function clipperPageHtml(mockServerUrl) {
 <meta name="citation_author" content="Sato, Kenji" />
 <meta name="citation_author" content="Takahashi, Miki" />
 <meta name="citation_publication_date" content="2025/01/15" />
-<meta name="citation_arxiv_id" content="2501.00401" />
 <meta name="citation_pdf_url" content="${mockServerUrl}/paper.pdf" />
-<title>[2501.00401] Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics</title>
+<title>Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -239,7 +238,7 @@ function clipperPageHtml(mockServerUrl) {
     <span class="tag">SYNTHETIC DEMO PAPER — cs.NI</span>
     <h1>Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics</h1>
     <div class="authors">Kenji Sato, Miki Takahashi</div>
-    <div class="meta">Submitted 15 Jan 2025 · Identifier: arXiv:2501.00401 (Synthetic) · PDF Available</div>
+    <div class="meta">Submitted 15 Jan 2025 · Synthetic paper (no DOI / arXiv ID) · PDF Available</div>
     <div class="abstract">
       <strong>Abstract:</strong> Large multi-tenant Clos fabrics rely on BGP EVPN control planes to distribute MAC/IP reachability across thousands of leaf switches. This synthetic demonstration paper evaluates hierarchical route reflection topologies, convergence latency under link flaps, and memory overhead on commodity switch control planes. All numbers and author names are fictional for the BiblioFlow JANOG demonstration.
     </div>
@@ -256,7 +255,7 @@ function clipperPageHtml(mockServerUrl) {
       <dt>著者</dt>
       <dd>Sato, Kenji; Takahashi, Miki</dd>
       <dt>年 / 識別子</dt>
-      <dd>2025 · 2501.00401</dd>
+      <dd>2025 · なし（保存時に BF- で自動採番）</dd>
       <dt>PDF</dt>
       <dd>検出済み（paper.pdf を自動添付）</dd>
       <dt>保存先ワークスペース</dt>
@@ -360,9 +359,10 @@ async function startMockPublisher() {
     if (req.url === "/api/clipper-save" && req.method === "POST") {
       try {
         const form = new FormData();
-        form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "2501.00401_scalable-bgp-evpn-route-reflection.pdf");
+        // No `identifier`: an explicit arXiv ID is resolved online and trusted, so a made-up one would
+        // import the real paper that owns it. The fake paper gets an internal BF- identifier instead.
+        form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "scalable-bgp-evpn-route-reflection.pdf");
         form.append("workspace_id", WORKSPACE_ID);
-        form.append("identifier", "2501.00401");
         const up = await fetch(`${BASE_URL}/api/v1/papers/upload`, {
           method: "POST",
           headers: { Authorization: `Bearer ${PAT}` },
@@ -446,7 +446,7 @@ async function main() {
 
   // --- Scene 0: Problem ---
   await showSlide(page, {
-      badge: "JANOG デモ動画 (0:00 – 0:30)",
+      badge: "JANOG デモ動画",
       title: "BiblioFlow — 手元で完結する論文・技術資料マネージャー",
       subtitle: "Docker Compose ひとつで起動。ブラウザだけで閲覧・検索・チーム共有まで完結する OSS。",
       bodyHtml: `
@@ -472,7 +472,7 @@ async function main() {
 
   // --- Scene 1: One-click save from browser extension ---
   await page.goto("http://127.0.0.1:18999/paper", { waitUntil: "networkidle" });
-  await injectCaption(page, "Scene 1 · ブラウザ拡張", "論文ページからタイトル・著者・識別子・PDF を自動検出し、ワンクリックで保存します。");
+  await injectCaption(page, "Scene 1 · ブラウザ拡張", "論文ページからタイトル・著者・識別子・PDF を自動検出し、ワンクリックで保存します（拡張の画面は再現。ストアは審査中）。");
   await pause(3000);
   await page.click("#ext-save-btn");
   await page.waitForSelector("#ext-result", { state: "visible", timeout: 15000 });
@@ -540,7 +540,7 @@ async function main() {
     .join("\n");
 
   await showSlide(page, {
-      badge: "Scene 4 · バックアップと復元検証 (2:40 – 3:20)",
+      badge: "Scene 4 · バックアップと復元検証",
       title: "復元できることまで検証する運用スクリプト標準付属",
       subtitle: "PostgreSQL ダンプ＋ハードリンク世代バックアップ。restore.sh --check で本番を触らず整合性を検証。",
       bodyHtml: `<div class="terminal">${formattedLog}</div>`,
@@ -556,8 +556,8 @@ async function main() {
   await pause(4000);
 
   await showSlide(page, {
-      badge: "Scene 5 · セルフホスト＆プライバシー (3:20 – 3:50)",
-      title: "データはすべて手元に。既定で外部送信ゼロ。",
+      badge: "Scene 5 · セルフホスト＆プライバシー",
+      title: "データはすべて手元に。開発者へのテレメトリなし。",
       subtitle: "小規模研究室・ネットワーク運用チームでも安心して長く使える Security by Design。",
       bodyHtml: `
         <div class="grid3">
@@ -566,8 +566,8 @@ async function main() {
             <p><code>data/library/{Year}/{Identifier}_{SlugTitle}.pdf</code> として保存。Obsidian やスクリプトから直接参照可能。</p>
           </div>
           <div class="card">
-            <h2>外部送信ゼロ（既定）</h2>
-            <p>テレメトリなし。更新通知・外部 AI・Open Library・Unpaywall はすべてオプトイン（既定オフ）。</p>
+            <h2>外部通信は最小限</h2>
+            <p>既定の外部通信は書誌情報の取得（arXiv・CrossRef・Semantic Scholar）だけ。AI・更新通知・Open Library・Unpaywall は既定オフ。</p>
           </div>
           <div class="card">
             <h2>最小公開・隔離設計</h2>
@@ -582,7 +582,7 @@ async function main() {
 
   // --- Scene 6: Closing ---
   await showSlide(page, {
-      badge: "Scene 6 · 導入とサポート (3:50 – 4:15)",
+      badge: "Scene 6 · 導入とサポート",
       title: "Docker Compose があれば、1 コマンドですぐ試せます",
       subtitle: "MIT License のオープンソース。ご意見・Issue・GitHub Sponsors をお待ちしています。",
       bodyHtml: `
