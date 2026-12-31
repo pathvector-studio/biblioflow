@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Changed
+- JANOG demo audit: the handout, video script and recorder no longer claim "zero external traffic by default" (metadata lookups to arXiv, CrossRef and Semantic Scholar are on by default; there is no telemetry), say the browser extension's store listings are still in review, drop narration timestamps from the video slides, and stop giving the fake papers arXiv-style IDs (an explicit ID is resolved online, so it could pull in a real paper's metadata). The field checklist gains a pre-departure section (the live-demo runbook is still in PR #341, pre-building for offline use, re-recording the video, current version `v0.5.1`, no prices on paper).
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
 ### Added
