@@ -896,6 +896,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--email", default="demo@example.com", help="Demo user email for session login")
     ap.add_argument(
         "--password-env",
+        dest="env_var_name",
         default="BF_DEMO_PASSWORD",
         help="Environment variable holding the demo user password (default: BF_DEMO_PASSWORD)",
     )
@@ -944,10 +945,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: environment variable {args.pat_env} is empty or unset", file=sys.stderr)
             return 2
     else:
-        password = os.environ.get(args.password_env, "")
+        env_var_name = args.env_var_name
+        password = os.environ.get(env_var_name, "")
         if not password:
             print(
-                f"Error: environment variable {args.password_env} is empty or unset "
+                f"Error: environment variable {env_var_name} is empty or unset "
                 "(set it or pass --pat-env)",
                 file=sys.stderr,
             )
