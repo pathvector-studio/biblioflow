@@ -24,6 +24,16 @@ async def test_health(client):
     assert r.headers["x-content-type-options"] == "nosniff"
 
 
+async def test_setup_status_flips_after_first_user(make_client, create_user):
+    # Unauthenticated: the login page asks it before anyone can sign in.
+    anon = make_client(origin=None)
+    r = await anon.get(f"{API}/auth/setup-status")
+    assert r.status_code == 200 and r.json() == {"needs_first_user": True}
+    await create_user("first@example.com")
+    r = await anon.get(f"{API}/auth/setup-status")
+    assert r.status_code == 200 and r.json() == {"needs_first_user": False}
+
+
 async def test_login_success_and_cookie_attributes(client, create_user):
     await create_user("Alice@Example.com")
     r = await client.post(f"{API}/auth/login", json={"email": "alice@example.com", "password": PW})

@@ -211,7 +211,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
   - Name, Short description, Detailed description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
   - Category (`Workflow & Planning` under Productivity), Language (`English`, plus `Japanese` if localized).
   - Store icon: `extension/store/assets/store-icon-128.png` (`128×128`, 96×96 artwork + 16 px transparent padding per CWS guideline).
-  - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblioflow.png`, `03-settings.png` (`1280×800`).
+  - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblitide.png`, `03-settings.png` (`1280×800`).
   - Small promo tile: `extension/store/assets/promo-small-440x280.png` (`440×280`).
   - Marquee promo tile (optional): `extension/store/assets/promo-marquee-1400x560.png` (`1400×560`).
   - Run `node extension/store/assets/verify.mjs` first (all images must pass).

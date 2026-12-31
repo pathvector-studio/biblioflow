@@ -76,7 +76,7 @@ Requirements: Docker with Compose v2, about 2 GB of free disk space. Nothing is 
 | File | What it shows | Reproduce with |
 |---|---|---|
 | `01-popup-on-paper.png` | Popup on an arXiv open-access paper with the detected metadata, PDF status, and workspace selector | Section 6, step 5 (before clicking **Save**) |
-| `02-saved-open-in-biblioflow.png` | Result after **Save**: `"Saved as a new paper."` and the **Open in Biblitide** link (re-capture before store submission; current PNG still shows the previous name) | Section 6, step 5 |
+| `02-saved-open-in-biblitide.png` | Result after **Save**: `"Saved as a new paper."` and the **Open in Biblitide** link (re-capture before store submission with `screenshots/capture/CAPTURE.md`; current PNG still shows the previous name) | Section 6, step 5 |
 | `03-settings.png` | Settings page after **Test connection** (the token field is a password field and is empty after saving; re-capture before store submission) | Section 6, step 4 |
 
 The screenshots were taken on a throwaway local instance with fake data, as described in Section 6.

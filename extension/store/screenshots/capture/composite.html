@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Composites a real page capture and a real popup capture into one 1280x800 store
+     screenshot (01 / 02): the page slightly dimmed, the popup top-right with a drop shadow.
+     Nothing of the UI is drawn here. Rendered by composite.sh with
+       composite.html?page=<file>&popup=<file>
+     where both files are in the raw capture directory mounted at /raw. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: #fff; }
+  #page { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; object-fit: cover; object-position: top left; }
+  #dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.18); }
+  #popup {
+    position: absolute; right: 26px; top: 12px; max-width: 420px; max-height: 760px;
+    border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+</style>
+</head>
+<body>
+  <img id="page" alt="">
+  <div id="dim"></div>
+  <img id="popup" alt="">
+  <script>
+    // Only plain file names from the raw capture directory are accepted.
+    const name = (k) => {
+      const v = new URLSearchParams(location.search).get(k) || "";
+      if (!/^[A-Za-z0-9._-]+\.png$/.test(v)) throw new Error(`bad ${k}`);
+      return `file:///raw/${v}`;
+    };
+    document.getElementById("page").src = name("page");
+    document.getElementById("popup").src = name("popup");
+  </script>
+</body>
+</html>
