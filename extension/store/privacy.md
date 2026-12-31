@@ -41,7 +41,7 @@ This data stays strictly in your local browser profile and is never synced to ex
 
 Network requests occur **only when you explicitly interact with the extension**:
 
-1. **When you click "Test connection" in Settings**: The extension requests host permission for your entered origin (if not already granted) and sends `GET <your-biblitide-url>/api/v1/workspaces` using your configured token to verify connectivity. Clicking "Save settings" only requests host permission and saves your settings in the extension's local storage area without making a network request.
+1. **When you click "Test connection" in Settings**: The extension requests host permission for your entered origin (if not already granted) and sends `GET <your-biblitide-url>/api/v1/workspaces` using your configured token to verify connectivity. If the test succeeds, the settings are saved in the extension's local storage area, as with "Save settings". Clicking "Save settings" only requests host permission and saves your settings in the extension's local storage area without making a network request.
 2. **When you click the toolbar button**:
    - The extension reads bibliographic metadata from the active tab.
    - If a Biblitide server and token are configured, the extension sends `GET <your-biblitide-url>/api/v1/workspaces` to populate the workspace selector in the popup.

@@ -66,7 +66,7 @@ Requirements: Docker with Compose v2, about 2 GB of free disk space. Nothing is 
    cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-user --email reviewer@example.com --admin
    ```
 3. **Create an API token**: open `http://localhost:3000`, sign in, go to **Settings → API tokens (Personal Access Tokens)**, and create a token with the scopes `read:papers` and `write:papers`. Copy the token (it starts with `bf_pat_` and is shown once).
-4. **Configure the extension**: open the extension's Settings, enter `http://localhost:3000` and the token, click **Test connection**, and allow the host permission prompt for `http://localhost:3000/*`. Expected: `"Connected. 1 workspace(s) visible."`.
+4. **Configure the extension**: open the extension's Settings, enter `http://localhost:3000` and the token, click **Test connection**, and allow the host permission prompt for `http://localhost:3000/*`. Expected: `"Connected and saved. 1 workspace(s) visible."` (a successful test also saves the settings).
 5. **Save an open-access paper with its PDF**: open <https://arxiv.org/abs/1706.03762>, click the toolbar button, check the detected Title/Authors/Year/Identifier/PDF, keep the default workspace, and click **Save**. Expected: `"Saved as a new paper."` and an **Open in Biblitide** link that opens the paper with its PDF.
 6. **Save metadata only (wishlist)**: on a page whose PDF is not accessible to the browser (for example a paywalled publisher page, or any page where the popup shows `"No PDF link found"`), click **Save**. Expected: `"Saved to your wishlist."` (the PDF can be attached later).
 7. **Clean up**: `cd ~/biblioflow && docker compose down -v`, then delete `~/biblioflow`.

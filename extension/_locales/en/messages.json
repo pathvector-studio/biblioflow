@@ -57,5 +57,5 @@
   "opt_saved": { "message": "Saved." },
   "opt_token_needed": { "message": "Enter the API token for this server (a stored token is only used for the URL it was saved with)." },
   "opt_testing": { "message": "Testing..." },
-  "opt_connected": { "message": "Connected. $1 workspace(s) visible.", "placeholders": { "1": { "content": "$1" } } }
+  "opt_connected": { "message": "Connected and saved. $1 workspace(s) visible.", "placeholders": { "1": { "content": "$1" } } }
 }

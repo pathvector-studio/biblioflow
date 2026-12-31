@@ -79,8 +79,18 @@ async function onTest() {
     return;
   }
   const r = await send({ type: "testConnection", ...v, baseUrl: o });
-  if (r && r.ok) msg(t("opt_connected", [String(r.workspaces)]), "ok");
-  else msg(errorText(r && r.error), "error");
+  if (!r || !r.ok) {
+    msg(errorText(r && r.error), "error");
+    return;
+  }
+  // A working connection is kept: new users press "Test connection", see it succeed and close the page.
+  await saveSettings({ ...v, baseUrl: o });
+  $("baseUrl").value = o;
+  $("pat").value = "";
+  $("cfClientSecret").value = "";
+  $("pat").placeholder = t("opt_secret_set");
+  if (v.cfClientSecret) $("cfClientSecret").placeholder = t("opt_secret_set");
+  msg(t("opt_connected", [String(r.workspaces)]), "ok");
 }
 
 $("form").addEventListener("submit", onSave);

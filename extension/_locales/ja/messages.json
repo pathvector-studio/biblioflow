@@ -57,5 +57,5 @@
   "opt_saved": { "message": "保存しました。" },
   "opt_token_needed": { "message": "このサーバーの API トークンを入力してください（保存済みのトークンは、保存したときの URL にだけ使います）。" },
   "opt_testing": { "message": "確認しています..." },
-  "opt_connected": { "message": "接続できました。見えるワークスペースは $1 件です。", "placeholders": { "1": { "content": "$1" } } }
+  "opt_connected": { "message": "接続できたので保存しました。見えるワークスペースは $1 件です。", "placeholders": { "1": { "content": "$1" } } }
 }
