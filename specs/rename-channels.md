@@ -16,6 +16,7 @@
 | Firefox Add-ons (AMO) | **BiblioFlow Clipper**（`gecko.id` `{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}`） | 審査中 |
 | BOOTH | `https://pathvector.booth.pm/items/9572186` | 公開中（JANOG の配布物から QR でリンク） |
 | サイト | `https://biblioflow.pathvector.dev`（`install.sh` の配信、プライバシーポリシー `/privacy`） | 公開中。拡張の `homepage_url` とストアのプライバシーポリシー URL がここを指す |
+| GitHub | 組織は**改名済み**: `storydrift/biblioflow`（旧 `pathvector-studio/biblioflow` からは GitHub が転送する。2026-12-31 の push で確認） | リポジトリ名は `biblioflow` のまま。PyPI の既存の Trusted Publisher は旧 owner 名で登録されている（§2.3） |
 | 連絡先 | 屋号のドメインのメールはまだない | `CODE_OF_CONDUCT.md`・`SECURITY.md`・ストアの開発者連絡先は、新しいアドレスができたら差し替える |
 
 ---
@@ -44,8 +45,8 @@ PyPI のプロジェクト名は変更できない。新しいプロジェクト
 - [ ] <https://pypi.org/project/biblitide-mcp/> が 404（未取得）であることを確認する。取られていたら名前を決め直す（タイポスクワット対策として、取得後すぐ公開まで進める）。
 - [ ] PyPI の **Your account → Publishing → Add a new pending publisher** に登録する。API トークンは発行しない。
   - PyPI Project Name: `biblitide-mcp`
-  - Owner: GitHub の組織名（**組織を改名・移管するなら、移した後の名前**。OIDC のクレームは現在の owner / repository 名で発行されるので、旧名のまま登録すると交換に失敗する）
-  - Repository name: リポジトリ名（改名するなら改名後）
+  - Owner: `storydrift`（改名後の組織名。OIDC のクレームは現在の owner / repository 名で発行されるので、旧名 `pathvector-studio` で登録すると交換に失敗する）
+  - Repository name: `biblioflow`（リポジトリも改名するなら改名後の名前。決めること 12）
   - Workflow name: `publish-mcp.yml`（ファイル名を変えるなら変えた後の名前）
   - Environment name: `pypi`
 - [ ] GitHub の Environment `pypi`（Required reviewers・タグ `v*.*.*` のみ）はそのまま使える。名前を変える場合は、**タグを push する前に**新しい Environment を同じ保護ルールで作る（存在しない Environment は保護なしで自動作成されるため。`specs/mcp-pypi-publishing.md` Step C）。
@@ -58,7 +59,8 @@ PyPI のプロジェクト名は変更できない。新しいプロジェクト
 - [ ] 旧名で最後の版（例: 新パッケージと同じ版番号）を公開する。中身は次のどちらか（決めること 6）:
   - 案 A（推奨）: `dependencies = ["biblitide-mcp>=X.Y.Z"]` だけを持つ薄いパッケージ。`biblioflow-mcp` コマンドは起動時に stderr に移行の案内を 1 行出してから `biblitide_mcp` の `main` を呼ぶ。`uvx biblioflow-mcp` の利用者がそのまま動き続ける。
   - 案 B: 起動すると案内だけを出して終了コード 2 で止まる。確実に気づくが、設定を直すまで MCP が使えなくなる。
-- [ ] この最後の版は、旧名の Trusted Publisher が残っている間に出す（旧 `publish-mcp.yml` 相当の経路が要る。改名後のリポジトリから出すなら、旧プロジェクト側の Trusted Publisher も新しい owner / repo / workflow に合わせて登録し直す）。
+- [ ] **先に旧プロジェクトの Trusted Publisher を直す**: `biblioflow-mcp` の Publisher は Owner `pathvector-studio` で登録されているが、組織はすでに `storydrift` に改名済みなので、そのままでは旧名の版も公開できないおそれが高い（PyPI は owner 名で照合する）。`biblioflow-mcp` の **Manage → Publishing** で Owner `storydrift`（repo・workflow・Environment は実際の値）の Publisher を足し、旧い登録を消す。新旧どちらの版を出す前にも必要。
+- [ ] 最後の版を出す経路を決める（改名後の `publish-mcp.yml` は `biblitide-mcp` を作るので、旧名の版は別のワークフローか、同じワークフローの入力で切り替える。実装は改名 spec）。
 - [ ] 公開後、旧プロジェクトの Trusted Publisher を削除し、PyPI の **Settings → Archive project** で Archive する（新しい版を受け付けなくなり、ページに Archive の表示が出る）。Archive はあとから戻せる。
 - [ ] `README.md` の PyPI リンク・`mcp/README.md`・`docs/` の `uvx biblioflow-mcp` を新名に直す（改名 spec）。
 
@@ -255,7 +257,7 @@ BiblioFlow は今日から **Biblitide** という名前になります。開発
 9. `SECURITY.md` に `security@` を足すか（GitHub の非公開報告だけにするか）。
 10. メールの方式（§5.2。転送だけなら 案 A）。
 11. X の公式アカウントを屋号（Storydrift）で持つか、製品（Biblitide）で持つか。旧名のアカウントがあれば、改名か案内だけ残すか。
-12. GitHub の組織・リポジトリを改名するか（PyPI の Trusted Publisher、`install.sh` の取得元、`check-private-info.py`・`api-compat.yml` 等の参照に影響する。改名 spec と合わせて決める）。
+12. GitHub の組織は `storydrift` に改名済み。リポジトリ名（`biblioflow`）も変えるか（PyPI の Trusted Publisher、`install.sh` の取得元、README・`pyproject.toml` の URL、`api-compat.yml` 等の参照に影響する。旧 URL は GitHub が転送するが、同名のリポジトリを旧組織に作ると転送が切れる）。
 
 ## 8. 範囲外
 - リポジトリ内のコード・設定・ドキュメントの改名（別 spec）。
