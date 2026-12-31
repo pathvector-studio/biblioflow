@@ -41,6 +41,15 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
       [ "${BF_FAKE_DUMP_PARTIAL_FAIL:-0}" = 1 ] && { printf 'PGDMP-partial\n'; exit 1; }
       [ "${BF_FAKE_DUMP_EMPTY:-0}" = 1 ] || printf 'PGDMP-fake-dump\n'
       ;;
+    *pg_restore*-t\ alembic_version*)
+      cat >/dev/null
+      [ "${BF_FAKE_SNAP_ALEMBIC_FAIL:-0}" = 1 ] && exit 1
+      printf 'COPY public.alembic_version (version_num) FROM stdin;\n'
+      if [ -n "${BF_FAKE_SNAP_ALEMBIC_REV:-}" ]; then
+        printf '%b\n' "$BF_FAKE_SNAP_ALEMBIC_REV"
+      fi
+      printf '\\.\n'
+      ;;
     *pg_restore*)
       if [ -n "${BF_FAKE_RESTORE_OUT:-}" ]; then
         cat > "$BF_FAKE_RESTORE_OUT"
@@ -916,3 +925,106 @@ def test_restore_yes_keeps_backup_keep_policy_for_other_old_snapshots(tmp_path: 
         STAMP,
         f"{STAMP}-01",
     ]
+
+
+# --- restore.sh --yes: alembic_version mismatch detection ----------------------------------------
+
+
+def _copy_real_migrations(repo: Path) -> str:
+    """Copy the repository's real backend/alembic/versions into the sandbox and return its head rev."""
+    src = ROOT / "backend" / "alembic" / "versions"
+    dst = repo / "backend" / "alembic" / "versions"
+    shutil.copytree(src, dst)
+    versions = sorted(p.name for p in dst.glob("*.py") if not p.name.startswith("__"))
+    assert versions
+    return versions[-1].split("_", 1)[0]
+
+
+@pytest.mark.parametrize("snap_rev", ["0009", "0099"])
+def test_restore_yes_refuses_snapshot_with_different_alembic_revision(tmp_path: Path, snap_rev: str) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    expected_rev = _copy_real_migrations(repo)
+    assert snap_rev != expected_rev
+    snap = _make_snapshot(repo, env)
+    (repo / "data" / "library" / "2026" / "newer.pdf").write_bytes(b"%PDF-1.4\nnewer\n")
+    live_before = _tree(repo / "data" / "library")
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = snap_rev
+
+    # --check still accepts older/other-release snapshots (used by upgrade-test.sh and restore-drill.sh).
+    chk = _restore(repo, env, "--check", str(snap))
+    assert chk.returncode == 0, chk.stderr
+
+    Path(env["BF_FAKE_LOG"]).unlink()
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 1
+    assert f"snapshot schema revision ({snap_rev}) does not match this checkout's migration head ({expected_rev})" in res.stderr
+    assert "live data was not touched" in res.stderr
+    assert "scripts/deploy.sh" in res.stderr
+    assert "git checkout --detach" in res.stderr
+
+    calls = _docker_calls(env)
+    assert not any("pg_dump" in c for c in calls)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    assert not any("pg_restore" in c and "--clean" in c for c in calls)
+    assert _tree(repo / "data" / "library") == live_before
+    assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]
+
+
+def test_restore_yes_succeeds_when_snapshot_alembic_revision_matches_checkout(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    expected_rev = _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = expected_rev
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert f"snapshot schema revision matches checkout ({expected_rev})" in res.stdout
+    calls = _docker_calls(env)
+    check = next(i for i, c in enumerate(calls) if "pg_restore" in c and "biblioflow_restore_check" in c)
+    rev_check = next(i for i, c in enumerate(calls) if "pg_restore" in c and "-t alembic_version" in c)
+    dump = next(i for i, c in enumerate(calls) if "pg_dump" in c)
+    live = next(i for i, c in enumerate(calls) if "pg_restore" in c and "--clean" in c)
+    assert check < rev_check < dump < calls.index("compose stop biblioflow-api biblioflow-worker") < live
+    assert (backup_dir / f"{STAMP}-01").is_dir()
+
+
+@pytest.mark.parametrize("mode", ["empty", "error"])
+def test_restore_yes_refuses_when_snapshot_alembic_version_cannot_be_read(tmp_path: Path, mode: str) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    if mode == "empty":
+        env["BF_FAKE_SNAP_ALEMBIC_REV"] = ""
+    else:
+        env["BF_FAKE_SNAP_ALEMBIC_FAIL"] = "1"
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 1
+    assert "could not read alembic_version" in res.stderr
+    assert "live data was not touched" in res.stderr
+    calls = _docker_calls(env)
+    assert not any("pg_dump" in c for c in calls)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]
+
+
+def test_restore_yes_resolves_merge_migration_head(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    versions = repo / "backend" / "alembic" / "versions"
+    versions.mkdir(parents=True)
+    (versions / "__init__.py").write_text("")
+    (versions / "0001_base.py").write_text("revision = '0001'\ndown_revision = None\n")
+    (versions / "0002a_left.py").write_text('revision: str = "0002a"\ndown_revision = "0001"\n')
+    (versions / "0002b_right.py").write_text("revision = '0002b'\ndown_revision = '0001'\n")
+    (versions / "0003_merge.py").write_text('revision = "0003"\ndown_revision = ("0002a", "0002b")\n')
+
+    snap = _make_snapshot(repo, env)
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = "0002a"
+    bad = _restore(repo, env, "--yes", str(snap))
+    assert bad.returncode == 1
+    assert "snapshot schema revision (0002a) does not match this checkout's migration head (0003)" in bad.stderr
+
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = "0003"
+    good = _restore(repo, env, "--yes", str(snap))
+    assert good.returncode == 0, good.stderr
+    assert "snapshot schema revision matches checkout (0003)" in good.stdout
