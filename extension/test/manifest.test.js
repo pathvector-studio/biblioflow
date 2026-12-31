@@ -15,6 +15,7 @@ for (const browser of ["chrome", "firefox"]) {
   test(`manifest (${browser})`, () => {
     const m = buildManifest(browser, readVersion());
     assert.equal(m.manifest_version, 3);
+    assert.equal(m.author, "Storydrift");
     assert.deepEqual([...m.permissions].sort(), ALLOWED);
     assert.equal(m.host_permissions, undefined, "no install-time host permissions");
     assert.ok(m.optional_host_permissions.length > 0);
