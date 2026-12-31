@@ -6,6 +6,9 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ## [Unreleased]
 
+### Changed
+- Metadata plugins: when an `https` plugin's certificate is not trusted (self-signed or a private CA), the worker now logs `the TLS certificate was not trusted` for that plugin instead of only a generic transient failure. `docs/integrations.md` explains that only public CAs are trusted and to use `http` on the internal plugin network.
+
 ## [0.5.2] - 2026-12-31
 
 ### Changed

@@ -280,6 +280,12 @@ The plugin answers two requests. The JSON Schema of both bodies is
   connects, and the query never becomes part of a URL. Loopback and link-local IP addresses (including
   `169.254.169.254`) are refused at startup, proxy environment variables are ignored, and redirects are not
   followed.
+- An `https` plugin URL needs a certificate from a **public CA** that matches the host name. A self-signed
+  certificate or a lab's private CA is refused, and `SSL_CERT_FILE` / `SSL_CERT_DIR` are ignored (proxy and other
+  environment variables are off for plugin calls). The worker then logs `the TLS certificate was not trusted` for
+  that plugin, and each paper is retried and finally left as it is. On the plugin network, which has no internet
+  access and only the worker on it, use an `http` URL to the plugin container; if the plugin talks to a lab server
+  with a private CA, give that CA to the plugin, not to BiblioFlow.
 - **Pin the image by digest** (`image: …@sha256:…`), not by a tag that can move, and update it deliberately, the way
   BiblioFlow pins its own images.
 - The plugin's own API keys go in its own env file (`plugins/<name>.env`, kept out of git), never in BiblioFlow's

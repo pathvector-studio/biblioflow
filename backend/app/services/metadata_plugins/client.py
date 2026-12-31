@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import ssl
 import time
 import uuid
 from collections.abc import Callable
@@ -214,6 +215,18 @@ async def _exchange(
         await response.aclose()
 
 
+def _certificate_rejected(exc: BaseException) -> bool:
+    """Whether the failure (httpx wraps the ssl error) is a certificate the worker does not trust."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        if isinstance(current, ssl.SSLCertVerificationError):
+            return True
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return False
+
+
 async def call_plugin(
     plugin: MetadataPlugin,
     query: PluginQuery,
@@ -240,8 +253,14 @@ async def call_plugin(
                 outcome = "mismatch"
     except (httpx.TimeoutException, TimeoutError):
         outcome, status = "transient", None  # the deadline may hit after the status line
-    except (httpx.HTTPError, OSError):
+    except (httpx.HTTPError, OSError) as exc:
         outcome = "transient"
+        if _certificate_rejected(exc):
+            # Still transient (2.3), but say why: retrying will not help until the certificate is fixed.
+            logger.warning(
+                "metadata plugin %s: the TLS certificate was not trusted (public CAs only; docs/integrations.md)",
+                plugin.name,
+            )
     except Exception as exc:  # noqa: BLE001 - a plugin must never break the job; the type alone (no URL, no query)
         logger.warning("metadata plugin %s: unexpected %s", plugin.name, type(exc).__name__)
         outcome = "transient"
