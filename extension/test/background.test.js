@@ -18,6 +18,8 @@ function reset() {
       { name: "citation_title", content: "A Test Paper" },
       { name: "citation_doi", content: "10.1145/3651890" },
     ],
+    hostGranted: true, // permissions.contains for the server origin
+    permissionChecks: [],
     inPagePdf: null, // what fetchPdfInPage returns in the page
     api: () => ({ status: 201, body: { id: "p1", has_pdf: false, title: "A Test Paper" } }),
     apiCalls: [],
@@ -29,6 +31,13 @@ let listener;
 globalThis.chrome = {
   runtime: { id: EXT_ID, onMessage: { addListener: (fn) => (listener = fn) } },
   tabs: { query: async () => [state.tab] },
+  permissions: {
+    contains: async (p) => {
+      state.permissionChecks.push(p);
+      if (state.hostGranted instanceof Error) throw state.hostGranted;
+      return state.hostGranted;
+    },
+  },
   scripting: {
     executeScript: async ({ func }) => {
       if (func.name === "collectPage") {
@@ -141,6 +150,36 @@ test("save: not configured and nothing found make no API call", async () => {
   state.tab = { id: 7, url: "https://publisher.example/", title: "" };
   assert.deepEqual(await send({ type: "save" }), { ok: false, error: "nothing_found" });
   assert.equal(state.apiCalls.length, 0);
+});
+
+test("a withdrawn host permission is reported as no_permission, not as an unreachable server", async () => {
+  reset();
+  state.hostGranted = false;
+  assert.deepEqual(await send({ type: "save", workspaceId: "ws-1" }), { ok: false, error: "no_permission", status: 0 });
+  assert.deepEqual(state.permissionChecks, [{ origins: ["https://papers.example.com/*"] }]);
+
+  reset();
+  state.hostGranted = false;
+  const r = await send({ type: "inspect" });
+  assert.equal(r.ok, true);
+  assert.equal(r.configured, true);
+  assert.equal(r.workspaceError, "no_permission");
+  assert.deepEqual(r.workspaces, []);
+  assert.equal(state.apiCalls.length, 0, "no request is sent without the permission");
+});
+
+test("inspect: with the permission (or when it cannot be checked) the workspaces are listed", async () => {
+  for (const granted of [true, new Error("permissions API unavailable")]) {
+    reset();
+    state.hostGranted = granted;
+    state.settings.lastWorkspaceId = "ws-1";
+    state.api = () => ({ status: 200, body: [{ id: "ws-1", name: "Personal", kind: "personal", role: "owner", extra: "x" }] });
+    const r = await send({ type: "inspect" });
+    assert.equal(r.workspaceError, undefined);
+    assert.deepEqual(r.workspaces, [{ id: "ws-1", name: "Personal", kind: "personal", role: "owner" }]);
+    assert.equal(r.lastWorkspaceId, "ws-1");
+    assert.equal(state.apiCalls.length, 1);
+  }
 });
 
 test("messages from other senders are ignored", async () => {
