@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Cross-version restore drill: `scripts/restore-drill.sh cross [old-ref]` backs up an older release (default: the newest tag with a different schema, v0.4.0 today), wipes the instance, restores with that release's scripts, upgrades with its `deploy.sh` to the current commit, and checks files, migration head, old cookies and the PAT, both users' API view, keyword search and login (passed v0.4.0 → main). It also confirms that restoring an old snapshot straight onto a newer version fails without changing anything (`specs/v1-restore-drill.md` H).
 - Library: an empty workspace now shows how to add the first paper (upload a PDF, add a DOI or arXiv ID to the Wishlist, import a `.bib` file, or set up the browser extension) with an "Add your first paper" button. Viewers see that papers appear once an owner or editor adds them. Filtered searches with no results still say "No matching papers".
 
 ## [0.5.3] - 2026-12-31

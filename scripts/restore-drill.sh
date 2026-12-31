@@ -10,6 +10,15 @@
 #   scripts/restore-drill.sh install [ref] | seed | backup | wipe | restore | verify | report
 #   scripts/restore-drill.sh down          # remove the drill containers and volumes (the work directory stays)
 #
+#   scripts/restore-drill.sh cross [old-ref]
+#       Cross-version: install an older release (default: the newest vX.Y.Z whose migrations differ from HEAD), seed,
+#       back up with its backup.sh, then lose the disk and end on this checkout's HEAD commit (committed state only):
+#       probe the shortcut (restore the old snapshot straight onto HEAD; it must fail safely or work, never leave the
+#       instance broken; DRILL_PROBE=0 skips it), then the documented way (empty instance at the old release ->
+#       its restore.sh --yes -> its deploy.sh to HEAD) and check files, migration head, old cookies and PAT, the API
+#       view of both users, keyword search, password login, and that old and new snapshots pass restore.sh --check.
+#       Steps: cross-init [old-ref] | seed | backup | cross-probe | cross-restore | cross-upgrade | cross-verify | report
+#
 # Environment: DRILL_INSTANCE (default biblioflow-drill; container, network and compose project name), DRILL_PORT
 # (default 3097), DRILL_WORK (default .restore-drill in this checkout; mode 700, holds the throwaway password, cookies
 # and PAT, never printed). The drill refuses to run against the default project (biblioflow), anything named *prod*,
@@ -334,20 +343,35 @@ PY
   ok "restored $(basename "$snap")"
 }
 
-do_verify() {
-  local current
-  # 1. Database and files, before any API call.
+verify_store() {  # database and files, before any API call
   fingerprint db > "$work/db-after.txt"
   fingerprint lib > "$work/lib-after.txt"
   diff -u "$work/db-before.txt" "$work/db-after.txt" || die "database differs from before the backup (diff above)"
   ok "all $(wc -l < "$work/db-after.txt" | tr -d ' ') tables: same row counts and row checksums"
   diff -u "$work/lib-before.txt" "$work/lib-after.txt" || die "library files differ (diff above)"
   ok "all $(wc -l < "$work/lib-after.txt" | tr -d ' ') library files: same paths and sha256"
-  # 2. Migration head.
+}
+
+verify_head() {  # verify_head [revision]: alembic at the head (and at that revision, if given)
+  local current
   current="$(dc exec -T biblioflow-api alembic current 2>/dev/null | tr -d '\r')"
   grep -q '(head)' <<<"$current" || die "database not at the migration head: $current"
+  [ -z "${1:-}" ] || grep -q "^$1 (head)" <<<"$current" || die "database at $current, expected $1 (head)"
   printf 'alembic=%s\n' "$(echo $current)" >> "$timings"
   ok "alembic $(echo $current)"
+}
+
+do_verify() {
+  verify_store
+  verify_head
+  verify_live
+  # 6. The pre-restore backup (of the wiped state) exists and is checkable, i.e. rollback would be possible.
+  ls -1 "$work/backups" | grep -E '^2.*Z' > "$work/snapshots.txt"
+  [ "$(wc -l < "$work/snapshots.txt" | tr -d ' ')" -ge 2 ] || die "restore.sh --yes did not take a pre-restore backup"
+  ok "pre-restore backup present ($(tail -n 1 "$work/snapshots.txt"))"
+}
+
+verify_live() {
   # 3. Sessions and PAT from before the backup.
   [ "$(me "$work/cookies-a.txt")" = 200 ] || die "owner cookie from before the backup does not work"
   [ "$(me "$work/cookies-b.txt")" = 200 ] || die "member cookie from before the backup does not work"
@@ -365,10 +389,136 @@ do_verify() {
   login "$email_b" "$work/pw-b" "$work/cookies-b2.txt"
   [ "$(me "$work/cookies-b2.txt")" = 200 ] || die "member password login after restore failed"
   ok "password login, logout (cookie then 401) and member login work"
-  # 6. The pre-restore backup (of the wiped state) exists and is checkable, i.e. rollback would be possible.
-  ls -1 "$work/backups" | grep -E '^2.*Z' > "$work/snapshots.txt"
-  [ "$(wc -l < "$work/snapshots.txt" | tr -d ' ')" -ge 2 ] || die "restore.sh --yes did not take a pre-restore backup"
-  ok "pre-restore backup present ($(tail -n 1 "$work/snapshots.txt"))"
+}
+
+# --- cross-version: a backup taken by an older release, the disk lost, the instance ending on this commit ---------
+# Documented way (RELEASING.md "Rolling back", runbook 5 E): restore with the release that took the backup, then
+# upgrade with deploy.sh. The probe first tries the shortcut (restore the old snapshot straight onto this commit) to
+# record what an operator would run into; it must leave the instance working, whatever the outcome.
+migrations() { git -C "$src" ls-tree --name-only "$1" backend/alembic/versions/ | sed 's|.*/||' | LC_ALL=C sort; }
+head_rev() { migrations "$1" | tail -n 1 | cut -d_ -f1; }
+default_from() {  # newest release vX.Y.Z whose migrations differ from HEAD's
+  local head t
+  head="$(migrations HEAD)"
+  for t in $(git -C "$src" tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -rV); do
+    if [ "$(migrations "$t")" != "$head" ]; then echo "$t"; return 0; fi
+  done
+  die "no release tag has a different schema from HEAD; pass the old ref: $0 cross <ref>"
+}
+snapshot_rev() {  # alembic revision inside a snapshot's db.dump (read through the running db container)
+  dc exec -T biblioflow-db pg_restore -a -t alembic_version -f - < "$1/db.dump" | tr -d '\r' \
+    | awk '/^COPY .*alembic_version/ {f=1; next} /^\\\.$/ {f=0} f'
+}
+users_live() { psql_live 'select count(*) from users' 2>/dev/null || echo '?'; }
+ready_within() {  # ready_within <seconds>: 0 if readyz answers 200 in time (does not die)
+  local i
+  for i in $(seq 1 "$1"); do
+    curl -fsS -o /dev/null "$base/readyz" 2>/dev/null && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# Wipe the instance as in do_wipe, then start it empty at <ref> (git checkout in the instance, rebuild).
+wipe_to() {
+  # do_seed sets umask 077 for the secrets in $work; files git writes into the instance must stay world-readable
+  # (the images COPY them and run as a non-root user).
+  umask 022
+  in_dir docker compose down -v
+  find "$dir/data/library" -mindepth 1 -delete
+  git -C "$dir" checkout --quiet -- data/library/.gitkeep   # tracked: deploy.sh refuses a checkout with a deleted file
+  git -C "$dir" checkout --quiet --detach "$1"
+  in_dir docker compose up -d --build --wait
+  wait_ready
+  [ "$(psql_live 'select count(*) from papers')" = 0 ] || die "papers survived the wipe"
+  [ "$(users_live)" = 0 ] || die "users survived the wipe"
+  [ -z "$(find "$dir/data/library" -type f ! -name .gitkeep)" ] || die "library files survived the wipe"
+  [ "$(me "$work/cookies-a.txt")" = 401 ] || die "the old cookie should not work on an empty database"
+  ok "instance wiped (database volume, Valkey, library) and started empty at $1 ($(git -C "$dir" rev-parse --short HEAD))"
+}
+
+deploy_to() {  # deploy_to <commit> <label>: the installed release's own deploy.sh, as an operator would run it
+  umask 022   # see wipe_to
+  git -C "$dir" fetch --quiet "$src" "$1"
+  timed "deploy_${2}_s" in_dir env BACKUP_DIR="$work/backups/deploy-$2" scripts/deploy.sh "$1"
+  [ "$(git -C "$dir" rev-parse HEAD)" = "$1" ] || die "deploy.sh did not check out $1"
+  wait_ready
+  ok "deployed $(git -C "$dir" rev-parse --short HEAD) with the installed deploy.sh"
+}
+
+do_cross_probe() {
+  local snap target rc=0 last
+  snap="$(cat "$work/snapshot.txt")"; target="$(cat "$work/target.txt")"
+  wipe_to "$(cat "$work/ref.txt")"
+  deploy_to "$target" probe
+  verify_head "$(head_rev "$target")"
+  in_dir env BACKUP_DIR="$work/backups/probe" scripts/restore.sh --yes "$snap" > "$work/probe.log" 2>&1 || rc=$?
+  last="$(grep -E '✗|ERROR|error' "$work/probe.log" | tail -n 1 | cut -c1-200)"
+  if [ "$rc" -ne 0 ]; then
+    ready_within 120 || die "direct restore failed (exit $rc) AND left the API down: $last (log: $work/probe.log)"
+    verify_head "$(head_rev "$target")"
+    [ "$(users_live)" = 0 ] || die "direct restore failed (exit $rc) but changed the live database"
+    record direct_restore "refused-or-failed-safely(exit=$rc)"
+    ok "direct restore of the old snapshot onto $(git -C "$dir" rev-parse --short HEAD) fails without damage (exit $rc): $last"
+  else
+    if ! ready_within 120; then
+      record direct_restore "BROKEN(api-down)"
+      die "direct restore exited 0 but the API does not start (log: $work/probe.log; '$0 down' to clean up)"
+    fi
+    capture "$work/after-probe.json"
+    if diff -q "$work/before.json" "$work/after-probe.json" >/dev/null; then
+      record direct_restore "works"
+      ok "direct restore of the old snapshot onto this commit works (same API view)"
+    else
+      record direct_restore "BROKEN(api-view-differs)"
+      die "direct restore exited 0 but the API view differs (diff $work/before.json $work/after-probe.json)"
+    fi
+  fi
+}
+
+do_cross_restore() {  # the documented way, step 1: the release that took the backup restores it
+  local from; from="$(cat "$work/ref.txt")"
+  wipe_to "$from"
+  do_restore
+  verify_store
+  ok "old snapshot restored with $from's own restore.sh, identical to before the backup"
+}
+
+do_cross_upgrade() { deploy_to "$(cat "$work/target.txt")" upgrade; }
+
+do_cross_verify() {
+  local target snap check_log
+  target="$(cat "$work/target.txt")"; snap="$(cat "$work/snapshot.txt")"
+  fingerprint lib > "$work/lib-after.txt"
+  diff -u "$work/lib-before.txt" "$work/lib-after.txt" || die "library files differ after the upgrade (diff above)"
+  ok "all $(wc -l < "$work/lib-after.txt" | tr -d ' ') library files: same paths and sha256 after the upgrade"
+  verify_head "$(head_rev "$target")"
+  verify_live
+  # The upgraded instance can still check the old snapshot, and its own new backup is restorable.
+  check_log="$work/check-old.log"
+  in_dir env BACKUP_DIR="$work/backups" scripts/restore.sh --check "$snap" > "$check_log" 2>&1 \
+    || die "the upgraded restore.sh --check rejects the old snapshot (log: $check_log)"
+  ok "the upgraded restore.sh --check accepts the old snapshot"
+  in_dir env BACKUP_DIR="$work/backups/after-upgrade" scripts/backup.sh > "$work/backup-new.log" 2>&1
+  snap="$(find "$work/backups/after-upgrade" -mindepth 1 -maxdepth 1 -type d -name '2*Z*' | LC_ALL=C sort | tail -n 1)"
+  [ -n "$snap" ] || die "backup after the upgrade not found"
+  in_dir env BACKUP_DIR="$work/backups/after-upgrade" scripts/restore.sh --check "$snap" > "$work/check-new.log" 2>&1 \
+    || die "the backup taken after the upgrade fails restore.sh --check (log: $work/check-new.log)"
+  [ "$(snapshot_rev "$snap")" = "$(head_rev "$target")" ] || die "the new backup is not at $(head_rev "$target")"
+  ok "a backup taken after the upgrade is at $(head_rev "$target") and passes restore.sh --check"
+  dc ps --format '{{.Service}} {{.Status}}' > "$work/ps-after.txt"   # the report shows the upgraded services
+}
+
+do_cross_init() {  # do_cross_init [from-ref]: install the old release and remember where to end
+  local from="${1:-}" target
+  target="$(git -C "$src" rev-parse HEAD)"
+  [ -n "$from" ] || from="$(default_from)"
+  [ "$(migrations "$from")" != "$(migrations "$target")" ] \
+    || printf ' ! %s has the same migrations as HEAD: this is a same-schema drill\n' "$from" >&2
+  do_install "$from"
+  printf '%s\n' "$target" > "$work/target.txt"
+  record from_ref "$from"
+  record target_commit "$(git -C "$src" rev-parse --short HEAD)$([ -z "$(git -C "$src" status --porcelain --untracked-files=no)" ] || echo '(uncommitted changes in this checkout are NOT included)')"
 }
 
 do_report() {
@@ -378,7 +528,7 @@ do_report() {
     echo
     echo "- date (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "- host: $(uname -sm), $(docker version --format 'Docker {{.Server.Version}}' 2>/dev/null)"
-    echo "- installed ref: $(cat "$work/ref.txt") ($(git -C "$dir" rev-parse --short HEAD))"
+    echo "- installed ref: $(cat "$work/ref.txt") (now at $(git -C "$dir" rev-parse --short HEAD))"
     echo "- drill script: $(git -C "$src" rev-parse --short HEAD)$([ -z "$(git -C "$src" status --porcelain -- scripts/restore-drill.sh scripts/fingerprint.sh)" ] || echo ' + uncommitted changes')"
     echo "- snapshot: $(basename "$snap")"
     echo
@@ -403,6 +553,21 @@ case "$cmd" in
     do_install "${2:-}"; do_seed; do_backup; do_wipe; do_restore; do_verify; do_report
     ok "restore drill passed; report: $work/report.md (run '$0 down' to remove the instance)"
     ;;
+  cross)
+    do_cross_init "${2:-}"; do_seed; do_backup
+    rev="$(snapshot_rev "$(cat "$work/snapshot.txt")")"
+    [ "$rev" = "$(head_rev "$(cat "$work/ref.txt")")" ] || die "snapshot revision $rev is not $(cat "$work/ref.txt")'s head"
+    record snapshot_revision "$rev"
+    ok "snapshot taken by $(cat "$work/ref.txt") at revision $rev"
+    if [ "${DRILL_PROBE:-1}" = 1 ]; then do_cross_probe; fi
+    do_cross_restore; do_cross_upgrade; do_cross_verify; do_report
+    ok "cross-version restore drill passed; report: $work/report.md (run '$0 down' to remove the instance)"
+    ;;
+  cross-init) do_cross_init "${2:-}" ;;
+  cross-probe) do_cross_probe ;;
+  cross-restore) do_cross_restore ;;
+  cross-upgrade) do_cross_upgrade ;;
+  cross-verify) do_cross_verify ;;
   install) do_install "${2:-}" ;;
   seed) do_seed ;;
   backup) do_backup ;;
@@ -415,5 +580,5 @@ case "$cmd" in
     docker image rm "$instance-gateway:local" >/dev/null 2>&1 || true
     ok "drill instance removed (work directory $work kept; delete it yourself)"
     ;;
-  *) die "usage: $0 run [ref] | install [ref] | seed | backup | wipe | restore | verify | report | down" ;;
+  *) die "usage: $0 run [ref] | cross [old-ref] | install [ref] | seed | backup | wipe | restore | verify | report | cross-init [old-ref] | cross-probe | cross-restore | cross-upgrade | cross-verify | down" ;;
 esac
