@@ -7,12 +7,19 @@ Verifies that papers, tags, nested collections, notes, annotations exported to n
 from __future__ import annotations
 
 import hashlib
+import io
+import json
 import shutil
 import uuid
+import zipfile
+from pathlib import Path, PurePosixPath
 
+import httpx
 import pytest
 
+from app.core.net import safe_client
 from app.db.session import get_sessionmaker
+from app.services import export_archive as archive_svc
 from app.services.import_job import run_import_job
 from tests.helpers import FakePool, make_meta
 from tests.pdfgen import make_pdf
@@ -22,13 +29,18 @@ API = "/api/v1"
 
 @pytest.fixture(autouse=True)
 def _relaxed_rate_limits(monkeypatch):
+    from app.api.v1 import epubs as epubs_api
     from app.api.v1 import export as export_api
     from app.api.v1 import import_jobs, imports
+    from app.api.v1 import snapshots as snapshots_api
 
     monkeypatch.setattr(export_api, "EXPORT_RATE_LIMIT", 1000)
+    monkeypatch.setattr(export_api, "ARCHIVE_RATE_LIMIT", 1000)
     monkeypatch.setattr(imports, "COMMIT_RATE_LIMIT", 1000)
     monkeypatch.setattr(imports, "PREVIEW_RATE_LIMIT", 1000)
     monkeypatch.setattr(import_jobs, "START_RATE_LIMIT", 1000)
+    monkeypatch.setattr(epubs_api, "USER_RATE_LIMIT", 1000)
+    monkeypatch.setattr(snapshots_api, "USER_RATE_LIMIT", 1000)
 
 
 async def personal_ws(c) -> dict:
@@ -275,3 +287,217 @@ async def test_zotero_rdf_export_pat_and_empty_workspace(login, pat_client, reso
     assert r.headers["content-type"].startswith("application/rdf+xml")
     assert r.headers["x-total-count"] == "0"
     assert "<rdf:RDF" in r.text
+
+
+def _minimal_epub_bytes() -> bytes:
+    container = """<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>"""
+    opf = """<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+    <dc:title>Archive Roundtrip Book</dc:title>
+    <dc:creator>Ada Lovelace</dc:creator>
+  </metadata>
+</package>"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        zf.writestr("META-INF/container.xml", container)
+        zf.writestr("OEBPS/content.opf", opf)
+    return buf.getvalue()
+
+
+def _safe_extract_zip(zf: zipfile.ZipFile, dest: Path) -> None:
+    root = dest.resolve()
+    for name in zf.namelist():
+        parts = PurePosixPath(name).parts
+        assert parts and ".." not in parts and not name.startswith("/")
+        out = (root / PurePosixPath(*parts)).resolve()
+        assert out.is_relative_to(root)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(zf.read(name))
+
+
+async def test_export_archive_roundtrip_bundles_and_restores_pdf_epub_and_snapshot(
+    login, resolver, storage, enqueued, monkeypatch
+):
+    """Download GET /api/v1/export/archive, verify PDF/EPUB/Web snapshot payloads, and restore into a new workspace."""
+    from app.api.v1 import snapshots as snapshots_api
+    from app.core.config import get_settings
+
+    snap_url = "https://example.org/notes/archive-rt"
+    snap_html = b"<!doctype html><html><head><title>Archive Snapshot</title></head><body><p>Saved page</p></body></html>"
+
+    def _snap_factory() -> httpx.AsyncClient:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if str(request.url) == snap_url:
+                return httpx.Response(200, content=snap_html, headers={"content-type": "text/html; charset=utf-8"})
+            return httpx.Response(404, content=b"not found")
+
+        client = safe_client()
+        client._transport = httpx.MockTransport(handler)
+        return client
+
+    monkeypatch.setattr(snapshots_api, "_http_client_factory", _snap_factory)
+
+    _, c = await login("a@example.com")
+    src = (await personal_ws(c))["id"]
+
+    c_root = (await c.post(f"{API}/collections", json={"workspace_id": src, "name": "ArchiveRoot"})).json()
+    c_sub = (
+        await c.post(f"{API}/collections", json={"workspace_id": src, "name": "Sub", "parent_id": c_root["id"]})
+    ).json()
+
+    resolver.add(make_meta(identifier="10.4300/archive-rt", title="Full Archive Paper", year=2025))
+    pdf_bytes = make_pdf(["Archive PDF content"], title="Archive PDF", nonce="archive-rt-1")
+    pdf_sha = hashlib.sha256(pdf_bytes).hexdigest()
+
+    r = await c.post(
+        f"{API}/papers/upload",
+        files={"file": ("archive.pdf", pdf_bytes, "application/pdf")},
+        data={"workspace_id": src, "identifier": "10.4300/archive-rt"},
+    )
+    assert r.status_code == 201, r.text
+    p = r.json()
+
+    r = await c.patch(
+        f"{API}/papers/{p['id']}",
+        json={
+            "title": "Full Archive Paper",
+            "year": 2025,
+            "tags": ["archive", "portable"],
+            "collection_ids": [c_sub["id"]],
+            "notes_md": "Carried inside the archive.",
+        },
+    )
+    assert r.status_code == 200, r.text
+
+    epub_bytes = _minimal_epub_bytes()
+    epub_sha = hashlib.sha256(epub_bytes).hexdigest()
+    ep_res = await c.post(
+        f"{API}/papers/{p['id']}/epubs",
+        files={"file": ("book.epub", epub_bytes, "application/epub+zip")},
+    )
+    assert ep_res.status_code == 201, ep_res.text
+
+    sn_res = await c.post(f"{API}/papers/{p['id']}/snapshots", json={"url": snap_url})
+    assert sn_res.status_code == 201, sn_res.text
+
+    # Trashed paper with its own EPUB must be excluded from the archive
+    trashed = (
+        await c.post(f"{API}/papers/metadata-only", json={"workspace_id": src, "title": "Trashed Archive Paper"})
+    ).json()
+    assert (
+        await c.post(
+            f"{API}/papers/{trashed['id']}/epubs",
+            files={"file": ("secret.epub", epub_bytes, "application/epub+zip")},
+        )
+    ).status_code == 201
+    assert (await c.delete(f"{API}/papers/{trashed['id']}")).status_code == 204
+
+    # Download ZIP archive
+    resp = await c.get(f"{API}/export/archive", params={"workspace_id": src})
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/zip"
+    assert resp.headers["content-disposition"] == 'attachment; filename="biblioflow-export.zip"'
+    assert resp.headers["content-security-policy"] == archive_svc.ARCHIVE_DOWNLOAD_CSP
+    assert resp.headers["x-total-count"] == "1"
+    assert resp.headers["x-files-count"] == "3"
+
+    # Extract archive directly into a brand-new workspace's server import folder
+    dst_ws = (await c.post(f"{API}/workspaces", json={"name": "ArchiveRestored"})).json()
+    dst_id, dst_slug = dst_ws["id"], dst_ws["slug"]
+    import_root = storage.imports / dst_slug
+    import_root.mkdir(parents=True)
+
+    with zipfile.ZipFile(io.BytesIO(resp.content), "r") as zf:
+        manifest = json.loads(zf.read(archive_svc.MANIFEST_FILENAME).decode("utf-8"))
+        assert manifest["format"] == archive_svc.ARCHIVE_FORMAT
+        assert manifest["version"] == archive_svc.ARCHIVE_VERSION
+        assert manifest["paper_count"] == 1
+        assert manifest["skipped_files"] == []
+        assert len(manifest["files"]) == 3
+        assert "Trashed Archive Paper" not in zf.read(archive_svc.BIBLIOGRAPHY_FILENAME).decode("utf-8")
+        assert all(f["paper_id"] != trashed["id"] for f in manifest["files"])
+        _safe_extract_zip(zf, import_root)
+
+    # Restore bibliography + PDF directly via the existing server-folder import job
+    started = await c.post(
+        f"{API}/workspaces/{dst_id}/import-jobs", json={"source": archive_svc.BIBLIOGRAPHY_FILENAME}
+    )
+    assert started.status_code == 202, started.text
+    job_id = started.json()["id"]
+    status = await run_import_job(
+        uuid.UUID(job_id),
+        sessionmaker=get_sessionmaker(),
+        import_dir=storage.imports,
+        library_root=storage.library,
+        max_bytes=get_settings().max_upload_bytes,
+        resolver=resolver,
+        enqueue_pool=FakePool(),
+    )
+    assert status == "done"
+
+    (migrated,) = (await c.get(f"{API}/papers/light", params={"workspace_id": dst_id})).json()
+    assert migrated["title"] == "Full Archive Paper"
+    assert migrated["has_pdf"] is True
+    assert sorted(migrated["tags"]) == ["archive", "portable"]
+
+    detail = (await c.get(f"{API}/papers/{migrated['id']}")).json()
+    assert detail["notes_md"] == "Carried inside the archive."
+    dst_paths = await _collection_paths_by_id(c, dst_id)
+    assert [dst_paths[cid] for cid in detail["collection_ids"]] == [["ArchiveRoot", "Sub"]]
+
+    pdf_dl = await c.get(f"{API}/papers/{migrated['id']}/file")
+    assert pdf_dl.status_code == 200
+    assert hashlib.sha256(pdf_dl.content).hexdigest() == pdf_sha
+
+    # Re-upload the extracted EPUB from the archive and verify byte-exact download
+    (epub_meta,) = [f for f in manifest["files"] if f["kind"] == "epub"]
+    extracted_epub = (import_root / epub_meta["archive_path"]).read_bytes()
+    assert hashlib.sha256(extracted_epub).hexdigest() == epub_sha
+    re_ep = await c.post(
+        f"{API}/papers/{migrated['id']}/epubs",
+        files={"file": (epub_meta["filename"], extracted_epub, "application/epub+zip")},
+    )
+    assert re_ep.status_code == 201, re_ep.text
+    ep_dl = await c.get(f"{API}/papers/{migrated['id']}/epubs/{re_ep.json()['id']}/download")
+    assert ep_dl.status_code == 200
+    assert hashlib.sha256(ep_dl.content).hexdigest() == epub_sha
+
+    # Verify extracted Web snapshot HTML matches original byte-for-byte
+    (snap_meta,) = [f for f in manifest["files"] if f["kind"] == "snapshot"]
+    extracted_snap = (import_root / snap_meta["archive_path"]).read_bytes()
+    assert extracted_snap == snap_html
+    assert snap_meta["url"] == snap_url
+    assert snap_meta["title"] == "Archive Snapshot"
+    assert snap_meta["sha256"] == hashlib.sha256(snap_html).hexdigest()
+
+
+async def test_export_archive_pat_rbac_and_size_limit(login, pat_client, resolver, storage, enqueued, monkeypatch):
+    _, owner = await login("a@example.com")
+    owner_ws = (await personal_ws(owner))["id"]
+    _, other = await login("b@example.com")
+
+    # Another user cannot export owner's private workspace
+    r_other = await other.get(f"{API}/export/archive", params={"workspace_id": owner_ws})
+    assert r_other.status_code == 404
+
+    # PAT with read:papers succeeds on empty workspace
+    pat_read = await pat_client(owner, scopes=("read:papers",))
+    r_ok = await pat_read.get(f"{API}/export/archive", params={"workspace_id": owner_ws})
+    assert r_ok.status_code == 200
+    assert r_ok.headers["x-total-count"] == "0"
+    assert r_ok.headers["x-files-count"] == "0"
+
+    # PAT without read:papers is forbidden
+    pat_write_only = await pat_client(owner, scopes=("write:papers",))
+    r_forbid = await pat_write_only.get(f"{API}/export/archive", params={"workspace_id": owner_ws})
+    assert r_forbid.status_code == 403
+
+    # Size limit returns 413 cleanly
+    monkeypatch.setattr(archive_svc, "MAX_ARCHIVE_BYTES", 10)
+    r_large = await owner.get(f"{API}/export/archive", params={"workspace_id": owner_ws})
+    assert r_large.status_code == 413
