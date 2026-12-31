@@ -116,10 +116,10 @@ fi
 # 3. Files that are passed only to the commands that need them (scripts/with-env.sh).
 if [ ! -e "$config/mcp.env" ]; then
   cat > "$config/mcp.env" <<'EOF'
-# biblioflow-mcp: scripts/with-env.sh ~/.config/biblioflow/mcp.env -- uv run --directory mcp biblioflow-mcp
+# biblitide-mcp: scripts/with-env.sh ~/.config/biblioflow/mcp.env -- uv run --directory mcp biblitide-mcp
 # Plain values, or 1Password references (op://<vault>/<item>/<field>), then the command runs under `op run`.
-BIBLIOFLOW_URL=http://localhost:3000
-BIBLIOFLOW_TOKEN=
+BIBLITIDE_URL=http://localhost:3000
+BIBLITIDE_TOKEN=
 # Only behind Cloudflare Access (the service token printed by scripts/cloudflare-access.sh):
 CF_ACCESS_CLIENT_ID=
 CF_ACCESS_CLIENT_SECRET=

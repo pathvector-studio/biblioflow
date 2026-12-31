@@ -44,7 +44,7 @@ Pick whichever is easiest:
   3. In the extension's settings, enter your Biblitide URL (for example `http://localhost:3000`) and the token, then press "Test connection".
   4. On a paper's page (arXiv, a journal article), press the toolbar button.
 
-Optional, any time later: AI chat with your papers ([AI chat](../README.md#ai-chat-and-figure-explanations), off until you choose a provider) and the MCP server for Claude Code and other MCP clients (`uvx biblioflow-mcp`, see [Search, embeddings and MCP](../README.md#search-embeddings-and-mcp)).
+Optional, any time later: AI chat with your papers ([AI chat](../README.md#ai-chat-and-figure-explanations), off until you choose a provider) and the MCP server for Claude Code and other MCP clients (`uvx biblitide-mcp`, see [Search, embeddings and MCP](../README.md#search-embeddings-and-mcp)).
 
 ## 4. Know where your data is, and back it up
 
