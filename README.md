@@ -329,7 +329,7 @@ docker compose logs --no-color biblioflow-gateway | sed 's/^[^{]*//' \
 ```bash
 BACKUP_DIR=/Volumes/nas/biblioflow scripts/backup.sh          # take a snapshot
 scripts/restore.sh --check /Volumes/nas/biblioflow/<timestamp> # restore into a throwaway DB and verify (live data untouched)
-scripts/restore.sh --yes   /Volumes/nas/biblioflow/<timestamp> # replace live data (backs up the current state first)
+scripts/restore.sh --yes   /Volumes/nas/biblioflow/<timestamp> # replace live data (runs --check first, then backs up the current state)
 ```
 
 - Put `BACKUP_DIR` on another disk or machine; a backup on the same disk does not survive that disk.

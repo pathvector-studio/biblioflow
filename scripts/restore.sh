@@ -9,7 +9,8 @@
 #       regularly: a backup that was never restored is not known to work.
 #
 #   scripts/restore.sh --yes backups/20261104T030000Z
-#       Replaces the live database and data/library with the snapshot. Takes a fresh
+#       Runs --check on the snapshot first and stops, touching nothing, if it fails.
+#       Then replaces the live database and data/library with the snapshot. Takes a fresh
 #       backup of the current state first (scripts/backup.sh), stops the API and the
 #       worker while restoring, and starts them again afterwards.
 set -euo pipefail
@@ -120,7 +121,12 @@ if [ "$mode" = "--check" ]; then
   exit 0
 fi
 
-# --yes: replace live data.
+# --yes: replace live data, but only with a snapshot that passes --check. A truncated dump, a library copy
+# missing PDFs or a MANIFEST that does not match would otherwise wipe live files (rsync --delete) or leave
+# rows pointing at files that are gone. Nothing below runs, not even the pre-restore backup, if this fails.
+scripts/restore.sh --check "$snap" \
+  || die "snapshot failed the restore check; live data was not touched (fix or pick another snapshot)."
+
 BACKUP_PROTECT_SNAPSHOT="$snap" scripts/backup.sh
 ok "current state saved before restoring (see above)"
 
