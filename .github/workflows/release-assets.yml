@@ -1,0 +1,40 @@
+# Fails when a published vX.Y.Z release lacks install.sh or openapi.json, or when they differ from the
+# files in the tag (RELEASING.md step 3). The site's /install.sh redirects to the latest release's
+# install.sh, so a release without it breaks the installer (v0.5.3 was published without assets).
+# A failed run notifies whoever published the release. After fixing the assets, re-run this workflow
+# (Actions → Release assets → Run workflow, with the tag).
+name: Release assets
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to check (e.g. v0.5.3)"
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  check:
+    # Model releases (model-bge-m3-…) have other assets.
+    if: startsWith(inputs.tag || github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Check install.sh and openapi.json are attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          TREE_REF: HEAD
+          ATTEMPTS: "3"
+          WAIT_SECONDS: "20"
+        run: scripts/check-release-assets.sh "$TAG"

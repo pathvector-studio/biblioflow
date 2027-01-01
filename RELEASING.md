@@ -87,12 +87,19 @@ awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > /tmp/notes.md
 gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md --latest install.sh docs/api/openapi.json
 ```
 
-For an rc, use `--prerelease --latest=false` instead of `--latest`. Attaching `install.sh` lets the site serve the released installer; `openapi.json` is the release's `/api/v1` contract (the same file as in the tag). Model releases (`model-bge-m3-…`) are never Latest (the workflow passes `--latest=false`).
+For an rc, use `--prerelease --latest=false` instead of `--latest`. **The two files at the end of the command are required assets**: the site's `/install.sh` redirects to `releases/download/<latest tag>/install.sh`, so a Latest release without `install.sh` breaks the installer (404; this happened with v0.5.3). `openapi.json` is the release's `/api/v1` contract (the same file as in the tag). If the release is created in the web UI, attach both files (`install.sh` and `docs/api/openapi.json`) before publishing. If they were forgotten, attach them at once:
+
+```bash
+gh release upload vX.Y.Z install.sh docs/api/openapi.json
+```
+
+Publishing runs the **Release assets** workflow (`.github/workflows/release-assets.yml`, `scripts/check-release-assets.sh`). It fails when either asset is missing or differs from the file in the tag. Check that it passed; after fixing the assets, re-run it (**Run workflow** with the tag), or run `scripts/check-release-assets.sh vX.Y.Z` locally. Model releases (`model-bge-m3-…`) are never Latest (the workflow passes `--latest=false`).
 
 Do not move or delete a published tag. A mistake is fixed in the next PATCH.
 
 ## 4. After publishing
 
+- [ ] The **Release assets** workflow passed for `vX.Y.Z` (`install.sh` and `openapi.json` are attached and match the tag).
 - [ ] `curl -sSL https://biblitide.storydrift.dev/install.sh | BIBLIOFLOW_NO_START=1 bash` picks `vX.Y.Z`.
 - [ ] PyPI: <https://pypi.org/project/biblitide-mcp/> shows `X.Y.Z` (or `curl -s https://pypi.org/pypi/biblitide-mcp/json` has it in `releases`), and outside the repository `uvx --isolated --no-cache biblitide-mcp` with no `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` exits with code 2 and prints that they must be set.
 - [ ] Production: `scripts/deploy.sh vX.Y.Z` in the production clone; the script checks `/api/v1/readyz` through the gateway.
