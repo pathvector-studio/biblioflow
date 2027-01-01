@@ -1,4 +1,4 @@
-// BiblioFlow API client. Talks to one configured origin only. `fetchImpl` is injectable for tests.
+// Biblitide API client. Talks to one configured origin only. `fetchImpl` is injectable for tests.
 
 export class ApiError extends Error {
   constructor(code, message, { status = 0, paperId = null } = {}) {
@@ -71,7 +71,7 @@ export function createClient({ baseUrl, pat, cfClientId, cfClientSecret, fetchIm
       }
     }
     if (res.ok) {
-      if (body === null) throw new ApiError("access_login", "not a BiblioFlow API response", { status: res.status });
+      if (body === null) throw new ApiError("access_login", "not a Biblitide API response", { status: res.status });
       return body;
     }
     const detail = body && typeof body.detail === "string" ? body.detail : "";
