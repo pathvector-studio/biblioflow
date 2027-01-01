@@ -1028,3 +1028,87 @@ def test_restore_yes_resolves_merge_migration_head(tmp_path: Path) -> None:
     good = _restore(repo, env, "--yes", str(snap))
     assert good.returncode == 0, good.stderr
     assert "snapshot schema revision matches checkout (0003)" in good.stdout
+
+
+# --- restore.sh --check: report the schema revision before anyone runs --yes ---------------------
+
+
+def test_restore_check_reports_matching_schema_revision(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    expected_rev = _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = expected_rev
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert f"snapshot schema revision matches checkout ({expected_rev})" in res.stdout
+    assert res.stdout.rstrip().endswith(f"snapshot {snap} is restorable")
+    assert " ! " not in res.stderr
+
+
+@pytest.mark.parametrize("snap_rev", ["0009", "0099"])
+def test_restore_check_warns_on_schema_revision_mismatch_without_failing(tmp_path: Path, snap_rev: str) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    expected_rev = _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    live_before = _tree(repo / "data" / "library")
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = snap_rev
+
+    res = _restore(repo, env, "--check", str(snap))
+    # Old-release snapshots are still intact: upgrade-test.sh and restore-drill.sh rely on exit 0.
+    assert res.returncode == 0, res.stderr
+    assert f"snapshot schema revision ({snap_rev}) does not match this checkout's migration head ({expected_rev})" in res.stderr
+    assert "--yes from this checkout will refuse it" in res.stderr
+    assert "scripts/deploy.sh" in res.stderr
+    # It must not claim the snapshot is restorable from this checkout.
+    assert "is restorable" not in res.stdout
+    assert f"restorable only with the release at schema revision {snap_rev}" in res.stdout
+    # The integrity checks still ran, and live data is untouched.
+    assert "row counts match MANIFEST" in res.stdout
+    assert "every PDF referenced by the database is in the snapshot" in res.stdout
+    calls = _docker_calls(env)
+    assert not any("pg_restore" in c and "--clean" in c for c in calls)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    assert "dropdb" in calls[-1] and "biblioflow_restore_check" in calls[-1]
+    assert _tree(repo / "data" / "library") == live_before
+
+
+@pytest.mark.parametrize("mode", ["empty", "error"])
+def test_restore_check_warns_when_schema_revision_cannot_be_read(tmp_path: Path, mode: str) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    if mode == "empty":
+        env["BF_FAKE_SNAP_ALEMBIC_REV"] = ""
+    else:
+        env["BF_FAKE_SNAP_ALEMBIC_FAIL"] = "1"
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert "could not read alembic_version" in res.stderr
+    assert "is restorable" not in res.stdout
+    assert "schema revision is unknown" in res.stdout
+
+
+def test_restore_check_without_migrations_in_checkout_skips_the_revision_report(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert "schema revision" not in res.stdout + res.stderr
+    assert not any("-t alembic_version" in c for c in _docker_calls(env))
+    assert res.stdout.rstrip().endswith(f"snapshot {snap} is restorable")
+
+
+def test_restore_check_integrity_failure_is_reported_before_the_revision(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    (snap / "library" / "2026" / "sample.pdf").unlink()
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = "0009"
+
+    res = _restore(repo, env, "--check", str(snap))
+    assert res.returncode == 1
+    assert "missing from" in res.stderr
+    assert "schema revision" not in res.stderr

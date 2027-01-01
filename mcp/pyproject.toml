@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://biblioflow.pathvector.dev"
+Homepage = "https://biblitide.storydrift.dev"
 Documentation = "https://github.com/storydrift/biblitide/blob/main/docs/integrations.md"
 Repository = "https://github.com/storydrift/biblitide"
 Issues = "https://github.com/storydrift/biblitide/issues"

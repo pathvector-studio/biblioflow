@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
-import { describeError, uploadPdf } from "@/lib/api";
+import { describeUploadError, uploadPdf } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useWorkspace } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,8 @@ interface Item {
   paperId?: string;
   paperTitle?: string;
   error?: string;
+  /** On a duplicate: the existing paper (or the trash) to open instead */
+  errorHref?: string | null;
 }
 
 export function UploadZone() {
@@ -39,7 +41,8 @@ export function UploadZone() {
       patch(key, { state: "done", progress: 1, paperId: paper.id, paperTitle: paper.title });
       void queryClient.invalidateQueries({ queryKey: ["papers"] });
     } catch (e) {
-      patch(key, { state: "error", error: describeError(t, e, { 409: t.add.duplicate }) });
+      const { message, href } = describeUploadError(t, e);
+      patch(key, { state: "error", error: message, errorHref: href });
     }
   }
 
@@ -98,6 +101,11 @@ export function UploadZone() {
               {i.state === "done" && i.paperId && (
                 <Link href={`/papers/${i.paperId}`} className="shrink-0 text-primary hover:underline">
                   {t.add.openPaper}
+                </Link>
+              )}
+              {i.state === "error" && i.errorHref && (
+                <Link href={i.errorHref} className="shrink-0 text-primary hover:underline">
+                  {i.errorHref.startsWith("/library") ? t.add.openTrash : t.add.openExisting}
                 </Link>
               )}
             </div>

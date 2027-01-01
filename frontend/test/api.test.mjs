@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, api, describeError, importBibliography, uploadEpub } from "@/lib/api";
+import { ApiError, api, describeError, describeUploadError, importBibliography, uploadEpub, uploadPdf } from "@/lib/api";
 import { en } from "../lib/i18n/en.ts";
 import { ja } from "../lib/i18n/ja.ts";
 
@@ -285,5 +285,64 @@ describe("api client boundaries", () => {
     globalThis.fetch = async () => new Response(JSON.stringify({ detail: "auth" }), { status: 401 });
     await assert.rejects(() => uploadEpub("paper-1", file), (err) => err instanceof ApiError && err.status === 401);
     assert.equal(assigned.length, 1);
+  });
+});
+
+describe("PDF upload errors for first-time users", () => {
+  const origXhr = globalThis.XMLHttpRequest;
+  afterEach(() => {
+    if (origXhr === undefined) delete globalThis.XMLHttpRequest;
+    else globalThis.XMLHttpRequest = origXhr;
+  });
+
+  function fakeXhr(status, response) {
+    globalThis.XMLHttpRequest = class {
+      upload = {};
+      open() {}
+      send() {
+        this.status = status;
+        this.response = response;
+        queueMicrotask(() => this.onload());
+      }
+    };
+  }
+
+  it("keeps the existing paper's id from a 409 upload response", async () => {
+    installWindow("/add");
+    fakeXhr(409, { detail: "Paper already has a PDF", paper_id: "paper-7" });
+    const file = new File(["%PDF-1.7"], "a.pdf", { type: "application/pdf" });
+    await assert.rejects(
+      () => uploadPdf(file, { workspaceId: "ws-1" }, () => {}),
+      (err) => err instanceof ApiError && err.status === 409 && err.paperId === "paper-7",
+    );
+  });
+
+  it("links a duplicate to the existing paper, a trashed one to the trash, and names the size setting", () => {
+    for (const dict of [en, ja]) {
+      assert.deepEqual(describeUploadError(dict, new ApiError(409, "Paper already exists", "p-1")), {
+        message: dict.add.duplicateExisting,
+        href: "/papers/p-1",
+      });
+      assert.deepEqual(describeUploadError(dict, new ApiError(409, "paper_in_trash", "p-1")), {
+        message: dict.errors.inTrash,
+        href: "/library?tab=trash",
+      });
+      // No id (a citekey race), or the id is the paper being attached to: no link, plain duplicate text
+      assert.deepEqual(describeUploadError(dict, new ApiError(409, "Conflict")), {
+        message: dict.add.duplicate,
+        href: null,
+      });
+      assert.deepEqual(describeUploadError(dict, new ApiError(409, "Paper already has a PDF", "self"), "self"), {
+        message: dict.add.duplicate,
+        href: null,
+      });
+      const tooLarge = describeUploadError(dict, new ApiError(413, null));
+      assert.equal(tooLarge.href, null);
+      assert.match(tooLarge.message, /MAX_UPLOAD_MB/);
+      assert.deepEqual(describeUploadError(dict, new ApiError(415, "File is not a PDF")), {
+        message: dict.errors.e415,
+        href: null,
+      });
+    }
   });
 });

@@ -39,7 +39,7 @@ The public interface is what other people's setups depend on: the HTTP API under
 | 3 | **Compatibility promise**: `/api/v1`, PAT scopes, the MCP tools, `.env` keys and the storage layout are documented and frozen under semver | OpenAPI published with the release; CI installs the previous tag, upgrades it, and runs `restore.sh --check` on its backup | Done (`specs/v1-compat.md`): the OpenAPI snapshot `docs/api/openapi.json` and its check in the backend job (R1, `scripts/openapi.py`), the breaking-change check against the previous release (R2–R3, `API compatibility` workflow), `openapi.json` attached to each release (R4, step 3 below), and the `upgrade` job in `ci.yml` (R5–R6, `scripts/upgrade-test.sh`): it installs the previous release tag with `install.sh`, adds a user, a session, a PAT, two PDFs, a BibTeX record, tags and notes, runs `scripts/backup.sh`, upgrades to the commit with the release's own `scripts/deploy.sh`, then checks that the cookie and the PAT still work, `alembic current` is at head, the papers, tags, notes, files (sha256) and keyword search are unchanged, and `scripts/restore.sh --check` passes on the pre-upgrade backup. It runs on every push to main and on tags; on pull requests only when `backend/`, `frontend/`, `deploy/`, `scripts/`, `docker-compose.yml`, `install.sh` or `ci.yml` changed |
 | 4 | **Security process**: `SECURITY.md`, private vulnerability reporting, code scanning and container image scanning run; no open finding of high severity or above | GitHub settings and CI; the security section of this file | Done (2026-11-12): `SECURITY.md` (#65), private vulnerability reporting, pinned Actions and zizmor (#66), CodeQL and image scanning (#68), extension audit (#69) |
 | 5 | **Proven in use**: at least four weeks of daily use on the maintainer's production instance without losing data; one real restore from a backup; at least three users outside the maintainer | Notes in `STATUS.md`; restore done with `scripts/restore.sh --yes` on production data | Not yet |
-| 6 | **Installable clients**: the browser extension is in the Chrome Web Store and on AMO, and `biblitide-mcp` is on PyPI | Store and PyPI pages | Not yet |
+| 6 | **Installable clients**: the browser extension is in the Chrome Web Store and on AMO, and the MCP server is on PyPI (`biblitide-mcp`, formerly `biblioflow-mcp`) | Store and PyPI pages | Not yet. PyPI done (2027-01-01): `biblioflow-mcp` 0.5.1–0.5.2 and `biblitide-mcp` 0.5.3 were published by `publish-mcp.yml` through the `pypi` environment, and `uvx biblitide-mcp` starts from a clean environment (`specs/dist-clients.md` R5–R6). The Chrome Web Store and AMO are not done |
 
 Already done and kept as conditions: the in-app AI features (Phase 3d and 4b).
 
@@ -80,7 +80,7 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-The tag push runs CI again, including `version.py check --tag`. When it is green:
+The tag push runs CI again, including `version.py check --tag`. It also starts **Publish biblitide-mcp to PyPI** (`.github/workflows/publish-mcp.yml`, stable tags only): check that its `build` job passed, then approve the `pypi` environment (**Review deployments → Approve and deploy**). The environment allows only `v*.*.*` tags and needs the maintainer's approval. A version cannot be uploaded to PyPI twice, so a bad upload is yanked and fixed in the next PATCH. When CI is green:
 
 ```bash
 awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > /tmp/notes.md
@@ -94,6 +94,7 @@ Do not move or delete a published tag. A mistake is fixed in the next PATCH.
 ## 4. After publishing
 
 - [ ] `curl -sSL https://biblitide.storydrift.dev/install.sh | BIBLIOFLOW_NO_START=1 bash` picks `vX.Y.Z`.
+- [ ] PyPI: <https://pypi.org/project/biblitide-mcp/> shows `X.Y.Z` (or `curl -s https://pypi.org/pypi/biblitide-mcp/json` has it in `releases`), and outside the repository `uvx --isolated --no-cache biblitide-mcp` with no `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` exits with code 2 and prints that they must be set.
 - [ ] Production: `scripts/deploy.sh vX.Y.Z` in the production clone; the script checks `/api/v1/readyz` through the gateway.
 - [ ] Site (biblioflow-web): update `SITE.version` in `src/config.ts`, and remove "Coming soon" from features that shipped. Pushing to its `main` deploys it.
 - [ ] Announce, linking the GitHub Release.
