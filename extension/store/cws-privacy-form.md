@@ -1,6 +1,6 @@
 # Chrome Web Store — "Privacy practices" Form Answers (Final)
 
-Decided 2026-12-30 (maintainer: "Option A"). Paste these answers into the Chrome Web Store Developer Dashboard → item → **Privacy practices**. They match `extension/store/privacy.md` (published at <https://biblioflow.pathvector.dev/privacy>) and `extension/store/reviewer-notes.md`. If the extension's behavior changes, update all three together.
+Decided 2026-12-30 (maintainer: "Option A"). Paste these answers into the Chrome Web Store Developer Dashboard → item → **Privacy practices**. They match `extension/store/privacy.md` (published at <https://biblitide.storydrift.dev/privacy>) and `extension/store/reviewer-notes.md`. If the extension's behavior changes, update all three together.
 
 Why Option A: the extension reads the active tab and sends metadata/PDFs and a token off the device. Even though the destination is the user's own self-hosted server (not the developer), leaving every box unchecked risks a "disclosures do not match extension behavior" rejection. Declaring the two categories that are actually handled is accurate and has the lowest rejection risk.
 
@@ -62,7 +62,7 @@ Website content and authentication information are used only to save the paper t
 ## Privacy policy URL
 
 ```text
-https://biblioflow.pathvector.dev/privacy
+https://biblitide.storydrift.dev/privacy
 ```
 
 ## Test instructions (if the dashboard offers a field)

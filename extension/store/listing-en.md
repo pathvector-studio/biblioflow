@@ -11,7 +11,7 @@ Draft copy for the Chrome Web Store and Firefox Add-ons (AMO).
 - **Category**:
   - Chrome Web Store: `Workflow & Planning` (under Productivity)
   - Firefox AMO: `Bookmarks` (optional secondary: `Other`)
-- **Homepage URL**: `https://biblioflow.pathvector.dev`
+- **Homepage URL**: `https://biblitide.storydrift.dev`
 - **Support URL**: `https://github.com/storydrift/biblitide/issues`
 - **Source code**: `https://github.com/storydrift/biblitide` (MIT License)
 
@@ -20,7 +20,7 @@ Draft copy for the Chrome Web Store and Firefox Add-ons (AMO).
 > Note: Chrome Web Store and Firefox AMO do not render Markdown in the description field. Paste the plain text below verbatim.
 
 ```text
-Biblitide Clipper (by Storydrift; formerly BiblioFlow Clipper) saves academic papers from your browser directly to your own self-hosted Biblitide server (https://biblioflow.pathvector.dev) with one click.
+Biblitide Clipper (by Storydrift; formerly BiblioFlow Clipper) saves academic papers from your browser directly to your own self-hosted Biblitide server (https://biblitide.storydrift.dev) with one click.
 
 How it works:
 1. Open an academic paper page (arXiv, publisher pages, institutional repositories, or direct PDF links).

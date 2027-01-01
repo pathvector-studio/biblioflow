@@ -1,4 +1,4 @@
-// Builds extension/dist/{chrome,firefox}/ and biblioflow-clipper-<browser>-<version>.zip. No dependencies.
+// Builds extension/dist/{chrome,firefox}/ and biblitide-clipper-<browser>-<version>.zip. No dependencies.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,7 +93,7 @@ export function build() {
     mkdirSync(dir, { recursive: true });
     for (const f of FILES) cpSync(join(root, f), join(dir, f), { recursive: true });
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(buildManifest(browser, version), null, 2) + "\n");
-    const zip = join(dist, `biblioflow-clipper-${browser}-${version}.zip`);
+    const zip = join(dist, `biblitide-clipper-${browser}-${version}.zip`);
     writeFileSync(zip, zipDir(dir));
     out.push(zip);
   }
