@@ -33,6 +33,7 @@ import { BibliographyTab } from "@/components/paper/bibliography-tab";
 import { EpubsTab } from "@/components/paper/epubs-tab";
 import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
+import { PdfLoadError } from "@/components/paper/pdf-load-error";
 import { RelatedTab } from "@/components/paper/related-tab";
 import { RetractionBadge } from "@/components/paper/retraction-badge";
 import { SnapshotsTab } from "@/components/paper/snapshots-tab";
@@ -186,7 +187,9 @@ export function PaperView({ paperId }: { paperId: string }) {
     setSplit(Math.min(75, Math.max(25, ((e.clientX - rect.left) / rect.width) * 100)));
   }
 
-  if (paper.isError) return <p className="p-6 text-sm text-destructive">{describeError(t, paper.error)}</p>;
+  if (paper.isError) {
+    return <PdfLoadError title={describeError(t, paper.error)} onRetry={() => void paper.refetch()} />;
+  }
   if (!paper.data) return <p className="p-6 text-sm text-muted-foreground">{t.common.loading}</p>;
   const p = paper.data;
   const pane = mobilePane ?? (p.has_pdf ? "pdf" : "side");

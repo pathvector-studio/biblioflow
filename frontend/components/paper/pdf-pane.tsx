@@ -37,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ColorSwatches, DEFAULT_COLOR } from "@/components/paper/colors";
 import { AI_SETUP_URL } from "@/components/ai/status-notice";
+import { PdfLoadError } from "@/components/paper/pdf-load-error";
 import { TranslatePanel, type TranslateRequest } from "@/components/paper/translate-panel";
 
 // public/ にコピーした worker（scripts/copy-pdf-worker.mjs）。バージョンを URL に含め、長期キャッシュさせる（next.config.ts）
@@ -432,7 +433,16 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
     areaModeRef.current = areaMode;
     drawModeRef.current = drawMode;
   }, [areaMode, drawMode]);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  function retryLoad() {
+    utilsRef.current = null;
+    setLoadError(null);
+    setPageCount(0);
+    setPage(1);
+    setPageInput("1");
+    setLoadAttempt((n) => n + 1);
+  }
   // 編集者は注釈か解説、閲覧者は解説だけのために範囲選択を使う
   const explainAvailable = explainEnabled && !!onExplain;
   const areaAvailable = canEdit || explainAvailable;
@@ -463,6 +473,7 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
 
   // ビューアの準備ができたらページ変更イベントを購読する
   useEffect(() => {
+    if (loadError) return;
     let unsubscribe: (() => void) | null = null;
     const poll = setInterval(() => {
       const viewer = utilsRef.current?.getViewer();
@@ -480,7 +491,7 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
       clearInterval(poll);
       unsubscribe?.();
     };
-  }, [paperId]);
+  }, [paperId, loadError]);
 
   // ズームはライブラリの再描画経路に頼らず直接ビューアへ反映する
   useEffect(() => {
@@ -745,17 +756,16 @@ export function PdfPane({ paperId, annotations, canEdit, myUserId, isOwner, focu
           drawMode && "touch-none select-none",
         )}
       >
-        {error ? (
-          <p role="alert" className="p-4 text-sm text-destructive">
-            {error}
-          </p>
+        {loadError ? (
+          <PdfLoadError error={loadError.cause} onRetry={retryLoad} />
         ) : (
           <PdfLoader
+            key={loadAttempt}
             document={source}
             workerSrc={WORKER_SRC}
             beforeLoad={() => <p className="p-4 text-sm text-muted-foreground">{t.reader.loadingPdf}</p>}
-            errorMessage={() => <p className="p-4 text-sm text-destructive">{t.reader.pdfFailed}</p>}
-            onError={() => setError(t.reader.pdfFailed)}
+            errorMessage={(err) => <PdfLoadError error={err} onRetry={retryLoad} />}
+            onError={(err) => setLoadError({ cause: err })}
           >
             {(pdfDocument) => (
               <PdfHighlighter
