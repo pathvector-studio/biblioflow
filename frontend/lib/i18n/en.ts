@@ -249,6 +249,11 @@ export const en: Dict = {
     dropHere: "Drag and drop PDFs here, or click to choose (multiple allowed)",
     openPaper: "Open paper",
     duplicate: "This PDF is already registered (duplicate).",
+    duplicateExisting: "This paper is already in your library.",
+    openExisting: "Open the existing paper",
+    openTrash: "Open the trash",
+    tooLarge:
+      "The file is too large. The limit is 50 MB by default; an administrator can change MAX_UPLOAD_MB in .env (then run docker compose up -d).",
     lookupTitle: "Add to Wishlist from DOI / arXiv ID / title",
     lookupPlaceholder: "e.g. 2005.14165 / 10.1145/3651890 / ScienceDirect URL or PII / title",
     search: "Search",

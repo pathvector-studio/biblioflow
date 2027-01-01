@@ -243,6 +243,11 @@ export const ja = {
     dropHere: "PDF をここにドラッグ&ドロップ、またはクリックして選択（複数可）",
     openPaper: "論文を開く",
     duplicate: "すでに登録されている PDF です（重複）。",
+    duplicateExisting: "この論文はすでにライブラリにあります。",
+    openExisting: "登録済みの論文を開く",
+    openTrash: "ゴミ箱を開く",
+    tooLarge:
+      "ファイルが大きすぎます。上限は既定で 50 MB です。管理者は .env の MAX_UPLOAD_MB で変更できます（変更後に docker compose up -d）。",
     lookupTitle: "DOI / arXiv ID / タイトルから Wishlist に追加",
     lookupPlaceholder: "例: 2005.14165 / 10.1145/3651890 / ScienceDirect の URL・PII / タイトル",
     search: "検索",

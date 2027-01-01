@@ -104,5 +104,7 @@ Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).
 | `Error: password must be 12-128 characters` | Run `create-user` again with a longer password. |
 | `Error: a user with this email already exists` | The account is there: sign in, or ask an admin to reset it. |
 | Sign-in works, but saving anything says *"This server does not accept changes from http://…"* | The address in your browser is not in `CORS_ALLOWED_ORIGINS`. Add it exactly as shown, then `docker compose up -d`. |
+| Uploading a PDF says *"This paper is already in your library"* or *"This paper is in the trash"* | It was added before (perhaps from the Wishlist or the extension). Use the link next to the message to open it, or restore it from the trash. |
+| Uploading a PDF says *"The file is too large"* | The limit is 50 MB by default. Raise `MAX_UPLOAD_MB` in `.env`, then `docker compose up -d`. |
 | `data/ is not owned by APP_UID=…; uploads will fail` (Linux) | Run the `sudo chown` command the installer printed. |
 | The extension's "Test connection" fails | Check the URL (no trailing path), that the token has both scopes, and that the browser can open that URL. Behind Cloudflare Access, sign in to Access in the same browser first. |

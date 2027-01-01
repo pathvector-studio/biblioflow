@@ -132,7 +132,7 @@ export function uploadPdf(
         return;
       }
       if (xhr.status === 401) redirectToLogin();
-      reject(new ApiError(xhr.status, detailOf(xhr.response)));
+      reject(new ApiError(xhr.status, detailOf(xhr.response), paperIdOf(xhr.response)));
     };
     xhr.send(form);
   });
@@ -179,6 +179,27 @@ export async function uploadEpub(paperId: string, file: File): Promise<EpubAttac
 const ORIGIN_NOT_ALLOWED = "Origin not allowed";
 
 /** API エラーを画面に出す文言にする。`overrides` はステータス別に呼び出し側で差し替える */
+/**
+ * Error text for a PDF upload, plus where to go next when there is somewhere useful.
+ *
+ * A 409 carries the existing paper's id (`paper_id`), so the user can open it instead of only reading
+ * "duplicate". A paper in the trash gets the trash message and a link to the trash tab (it is not reachable
+ * at /papers/<id> until restored). A 413 names the setting that raises the limit. `selfId` is the paper the
+ * PDF was being attached to; no link is offered back to the page the user is already on.
+ */
+export function describeUploadError(
+  t: Dict,
+  e: unknown,
+  selfId?: string,
+): { message: string; href: string | null } {
+  if (e instanceof ApiError && e.status === 409) {
+    if (e.detail === "paper_in_trash") return { message: t.errors.inTrash, href: "/library?tab=trash" };
+    const href = e.paperId && e.paperId !== selfId ? `/papers/${e.paperId}` : null;
+    return { message: href ? t.add.duplicateExisting : t.add.duplicate, href };
+  }
+  return { message: describeError(t, e, { 413: t.add.tooLarge }), href: null };
+}
+
 export function describeError(t: Dict, e: unknown, overrides: Partial<Record<number, string>> = {}): string {
   if (!(e instanceof ApiError)) return t.errors.unknown;
   // CSRF の Origin 検査（api/deps.py の enforce_csrf）。権限の問題ではなく、開いている URL が
