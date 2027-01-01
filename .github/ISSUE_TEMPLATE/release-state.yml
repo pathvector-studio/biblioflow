@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Per-release state Issue for the Biblitide release-to-announcement graph ([`specs/release-graph.md`](https://github.com/storydrift/biblioflow/blob/main/specs/release-graph.md)).
+        Per-release state Issue for the Biblitide release-to-announcement graph ([`specs/release-graph.md`](https://github.com/storydrift/biblitide/blob/main/specs/release-graph.md)).
         **Do not paste secrets, local hostnames, LAN IPs, or personal paths.**
         Phase 1 shadow operation: tracks state and simulated notices only; does not change existing AUTONOMY level 3 rules or trigger releases, deploys, publishes, or posts.
 

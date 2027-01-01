@@ -15,7 +15,7 @@ The browser extension and `biblitide-mcp` (formerly `biblioflow-mcp`) follow the
 
 **Please do not open a public issue, discussion or pull request for a vulnerability.**
 
-Report it privately through GitHub: [Security → Report a vulnerability](https://github.com/storydrift/biblioflow/security/advisories/new). Include what you can of:
+Report it privately through GitHub: [Security → Report a vulnerability](https://github.com/storydrift/biblitide/security/advisories/new). Include what you can of:
 
 - the version or commit, and the deployment mode (LAN, Tailscale, Cloudflare Tunnel);
 - the steps to reproduce, or a proof of concept;

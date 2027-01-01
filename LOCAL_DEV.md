@@ -29,7 +29,7 @@
 ## 初回
 
 ```bash
-git clone git@github.com:storydrift/biblioflow.git && cd biblioflow
+git clone git@github.com:storydrift/biblitide.git && cd biblitide
 scripts/dev-setup.sh                 # 秘密を生成し、symlink と git フックを設定する（何度実行してもよい）
 # ポートや LAN 公開を変えるとき（初回だけ有効。あとは ~/.config/biblioflow/dev.env を直接直す）:
 #   scripts/dev-setup.sh --port 3080 --bind 0.0.0.0 --origin http://192.168.1.10:3080
@@ -82,7 +82,7 @@ python3 scripts/check-private-info.py
 
 ```bash
 # ~/.config/biblioflow/mcp.env.tpl（参照だけ。秘密はない）
-# 同じマシンの BiblioFlow にはループバックのゲートウェイでつなぐ（Access を通らないので PAT だけでよい）
+# 同じマシンの Biblitide にはループバックのゲートウェイでつなぐ（Access を通らないので PAT だけでよい）
 BIBLIOFLOW_URL=http://127.0.0.1:3000
 BIBLIOFLOW_TOKEN=op://<vault>/biblioflow-pat-prod/credential
 # 外から Cloudflare Access 越しに使うマシンでは、URL を https://papers.example.com にして次の 2 行も足す
@@ -104,7 +104,7 @@ scripts/with-env.sh ~/.config/biblioflow/cloudflare.env -- scripts/cloudflare-ac
 
 `scripts/with-env.sh <ファイル> -- <コマンド>` は、ファイルに `op://` があれば `op run` で解決し（出力に値が出ると伏せ字になる）、なければ平文の `KEY=value` として読む。権限が 600 でないファイルは拒否する。
 
-外から使うときは認証が二重になる。Cloudflare Access のサービストークン（ホストの入口。ホストごとに 1 つ）と、BiblioFlow の PAT（誰としてどの論文を見るか）の両方を送る。
+外から使うときは認証が二重になる。Cloudflare Access のサービストークン（ホストの入口。ホストごとに 1 つ）と、Biblitide の PAT（誰としてどの論文を見るか）の両方を送る。
 
 `claude mcp add -e BIBLIOFLOW_TOKEN=...` は、トークンを Claude Code の設定ファイルに平文で残すので使わない。
 

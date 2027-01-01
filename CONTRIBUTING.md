@@ -2,8 +2,8 @@
 
 Thank you for helping. Bug reports, fixes, documentation and ideas are all welcome.
 
-- **Questions and ideas**: [Discussions](https://github.com/storydrift/biblioflow/discussions).
-- **Bugs and concrete feature requests**: [open an issue](https://github.com/storydrift/biblioflow/issues/new/choose) with the form.
+- **Questions and ideas**: [Discussions](https://github.com/storydrift/biblitide/discussions).
+- **Bugs and concrete feature requests**: [open an issue](https://github.com/storydrift/biblitide/issues/new/choose) with the form.
 - **Security problems**: never in public. Follow [SECURITY.md](SECURITY.md).
 
 Be respectful and welcoming, criticise ideas and not people, and do not harass anyone. Taking part in the project means following the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -19,7 +19,7 @@ New dependencies need a reason in the issue. Production dependencies must not be
 You need Docker with Compose v2, git, Node.js 22, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/storydrift/biblioflow.git && cd biblioflow
+git clone https://github.com/storydrift/biblitide.git && cd biblitide
 git config core.hooksPath .githooks       # checks staged files for personal details before each commit
 cp .env.example .env                       # then replace every change-me-* value: openssl rand -hex 32
 docker compose up -d --build

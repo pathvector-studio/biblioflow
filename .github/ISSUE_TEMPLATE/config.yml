@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/storydrift/biblioflow/security/advisories/new
+    url: https://github.com/storydrift/biblitide/security/advisories/new
     about: Report it privately (see SECURITY.md). Never in a public issue.
   - name: Question or idea
-    url: https://github.com/storydrift/biblioflow/discussions
+    url: https://github.com/storydrift/biblitide/discussions
     about: Ask how to do something, or discuss an idea before it becomes a feature request.

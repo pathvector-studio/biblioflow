@@ -4,9 +4,9 @@
 
 A self-hosted paper manager and AI research assistant for researchers and labs. Read and annotate PDFs in the browser, keep them as plain files on your own disk, search everything you have read, and ask questions with answers that point to the page. One `docker compose`, no desktop client.
 
-Website: https://biblioflow.pathvector.dev
+Website: https://biblitide.storydrift.dev
 
-> **New name.** BiblioFlow is now **Biblitide**, made by **Storydrift** (the GitHub organization moved from `pathvector-studio` to [`storydrift`](https://github.com/storydrift); old links redirect). So far the name has changed in the docs and in the MCP server, which is published as `biblitide-mcp` from v0.5.3 (`biblioflow-mcp` stays installable, and the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` still work; see [MCP](#search-embeddings-and-mcp)). The commands, the `~/biblioflow` directory, container names (`biblioflow-*`), the server's environment variables (`BIBLIOFLOW_*`, …), the browser extension and the website address are unchanged, so existing installs need no changes. What changes later, and how old names keep working, is in [specs/rename-biblitide.md](specs/rename-biblitide.md).
+> **New name.** BiblioFlow is now **Biblitide**, made by **Storydrift** (the GitHub repository moved from `pathvector-studio/biblioflow` / `storydrift/biblioflow` to [`storydrift/biblitide`](https://github.com/storydrift/biblitide), and the website moved from `https://biblioflow.pathvector.dev` to [`https://biblitide.storydrift.dev`](https://biblitide.storydrift.dev); old links redirect). The MCP server is published as `biblitide-mcp` from v0.5.3 (`biblioflow-mcp` stays installable, and the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` still work; see [MCP](#search-embeddings-and-mcp)). The commands, the `~/biblioflow` directory, container names (`biblioflow-*`), and the server's environment variables (`BIBLIOFLOW_*`, …) are unchanged, so existing installs need no changes. What changes later, and how old names keep working, is in [specs/rename-biblitide.md](specs/rename-biblitide.md).
 
 > **Status: early preview (v0.5.3).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
 
@@ -15,14 +15,14 @@ Website: https://biblioflow.pathvector.dev
 ## Quick start
 
 ```bash
-curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
+curl -sSL https://biblitide.storydrift.dev/install.sh | bash
 cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin
 # then open http://localhost:3000 and sign in
 ```
 
 You need Docker with Compose v2 (running, and usable without `sudo`), `git` and `curl`. The password must be 12 to 128 characters. The installer is explained under [Setup](#setup); to reach the app from other devices, see [Deployment modes](#deployment-modes).
 
-New here? [docs/quickstart.md](docs/quickstart.md) is a short checklist: install, save your first paper (in the app or with the browser extension), where your data and backups are, and where to ask. Stuck on first run? See the [FAQ](#faq) or ask in [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions) (see [SUPPORT.md](SUPPORT.md)).
+New here? [docs/quickstart.md](docs/quickstart.md) is a short checklist: install, save your first paper (in the app or with the browser extension), where your data and backups are, and where to ask. Stuck on first run? See the [FAQ](#faq) or ask in [GitHub Discussions](https://github.com/storydrift/biblitide/discussions) (see [SUPPORT.md](SUPPORT.md)).
 
 ## What it does
 
@@ -49,7 +49,7 @@ The specification and the development status are in `AGENTS.md` (Japanese); desi
 The installer ([`install.sh`](install.sh)) clones this repository to `~/biblioflow`, writes `.env` with generated secrets and starts the stack:
 
 ```bash
-curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
+curl -sSL https://biblitide.storydrift.dev/install.sh | bash
 ```
 
 Options are environment variables: `BIBLIOFLOW_DIR` (directory), `BIBLIOFLOW_PORT` (default 3000), `BIBLIOFLOW_REF` (branch or tag; default: the latest release, `main` to try unreleased changes), `BIBLIOFLOW_NO_START=1` (prepare only), `BIBLIOFLOW_SEMANTIC_SEARCH=yes|no` (answers the question below without asking). On Linux the containers run with your user and group IDs so they can write to `data/`. It stops if the port is taken (rerun it with another `BIBLIOFLOW_PORT`: on an existing `.env` it changes only `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS`) or another Biblitide on the machine uses the same compose project name; to run a second one, see [A second instance on the same machine](#a-second-instance-on-the-same-machine).
@@ -59,7 +59,7 @@ The installer asks one question: whether to download the model for semantic sear
 Or by hand:
 
 ```bash
-git clone https://github.com/storydrift/biblioflow.git && cd biblioflow
+git clone https://github.com/storydrift/biblitide.git && cd biblitide
 git checkout vX.Y.Z      # the latest release (see Releases or CHANGELOG.md); skip to stay on main
 mkdir -p data/library data/watch data/exports data/import
 cp .env.example .env     # the comments in .env.example are in Japanese; every setting is also described in this README
@@ -89,7 +89,7 @@ Read the release's **Upgrade notes** in [CHANGELOG.md](CHANGELOG.md), take a bac
 
 ```bash
 cd ~/biblioflow && scripts/backup.sh
-curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
+curl -sSL https://biblitide.storydrift.dev/install.sh | bash
 ```
 
 To go back, restore that backup on the previous release (see [Backup and restore](#backup-and-restore)). A production clone is updated with `scripts/deploy.sh` instead, which takes the backup itself (see below).
@@ -375,7 +375,7 @@ The vectors are tagged with the model that made them (`paper_chunks.embedding_mo
 
 ### The local model
 
-With `EMBEDDING_PROVIDER=local`, the `biblioflow-model-init` container (it stays idle afterwards) downloads the int8 model (`model_int8.onnx`, 569 MB, and `tokenizer.json`) from this repository's GitHub Release [`model-bge-m3-int8-5617a9f-1`](https://github.com/storydrift/biblioflow/releases/tag/model-bge-m3-int8-5617a9f-1), checks the size and sha256 pinned in the source, stores them in the `models` volume and, last, writes a `READY` marker. Nothing is converted on your machine: a CI workflow (`.github/workflows/model-artifact.yml`) quantizes the official `BAAI/bge-m3` once and attests the result; `scripts/build-model-artifact.py` reproduces it byte for byte. `EMBEDDING_LOCAL_PRECISION=fp32` instead downloads the four official files from Hugging Face (about 2.3 GB; set `EMBEDDER_MEM_LIMIT=4g`).
+With `EMBEDDING_PROVIDER=local`, the `biblioflow-model-init` container (it stays idle afterwards) downloads the int8 model (`model_int8.onnx`, 569 MB, and `tokenizer.json`) from this repository's GitHub Release [`model-bge-m3-int8-5617a9f-1`](https://github.com/storydrift/biblitide/releases/tag/model-bge-m3-int8-5617a9f-1), checks the size and sha256 pinned in the source, stores them in the `models` volume and, last, writes a `READY` marker. Nothing is converted on your machine: a CI workflow (`.github/workflows/model-artifact.yml`) quantizes the official `BAAI/bge-m3` once and attests the result; `scripts/build-model-artifact.py` reproduces it byte for byte. `EMBEDDING_LOCAL_PRECISION=fp32` instead downloads the four official files from Hugging Face (about 2.3 GB; set `EMBEDDER_MEM_LIMIT=4g`).
 
 Nothing waits for the download. `docker compose up -d --wait` returns in seconds; the `biblioflow-embedder` container starts without a model, reports `absent` on its health endpoint, and checks every 10 seconds for `READY`. It then re-verifies the files' sha256 (the volume is shared, so a marker alone is not trusted), loads the model in the background (`loading`, then `ready`) and answers `503 model not ready` until then. Meanwhile search works with keywords only. About every 10 minutes the worker queues `embed_paper` for papers that have chunks without a vector from the current model, once the embedder is ready, so existing papers are indexed without any command. The `models` volume is not backed up because it can be downloaded again.
 
@@ -492,7 +492,7 @@ docker compose run --rm biblioflow-api pytest
 ## FAQ
 
 **The installer stops and says port 3000 is already in use.**
-Pass another port to the installer: `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second Biblitide on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
+Pass another port to the installer: `curl -sSL https://biblitide.storydrift.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second Biblitide on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
 
 **`docker compose` cannot connect to the Docker daemon (or can I run Biblitide on Windows?)**
 Start Docker Desktop or OrbStack (macOS) or the Docker service (Linux), verify `docker compose version`, and run the installer again. Windows and WSL2 are not currently tested host environments (the installer and backup/restore scripts expect a Unix-like shell with `bash`, `git`, `docker compose`, and `rsync`), though you can open the web UI from a Windows browser when the server runs on Linux or macOS.
@@ -516,7 +516,7 @@ PDFs are stored as plain files under `data/library/{Year}/{Identifier}_{SlugTitl
 Nothing is sent to the developer. When you add a paper, Biblitide looks up bibliographic metadata (DOI/arXiv ID or title) from arXiv, CrossRef, and Semantic Scholar. Everything else — AI providers, external embedding providers, open-access PDF lookup (Unpaywall), book ISBN lookup (Open Library), update notices, outgoing webhooks, and metadata plugins — is off by default until you enable it.
 
 **Where do I ask a question, report a bug, or report a security issue?**
-Ask questions and share ideas in [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions), report reproducible bugs in [GitHub Issues](https://github.com/storydrift/biblioflow/issues/new/choose) (remove tokens, passwords, and private addresses first), and report security vulnerabilities privately via [SECURITY.md](SECURITY.md). Community support is free and best-effort with no response-time guarantee (see [SUPPORT.md](SUPPORT.md)).
+Ask questions and share ideas in [GitHub Discussions](https://github.com/storydrift/biblitide/discussions), report reproducible bugs in [GitHub Issues](https://github.com/storydrift/biblitide/issues/new/choose) (remove tokens, passwords, and private addresses first), and report security vulnerabilities privately via [SECURITY.md](SECURITY.md). Community support is free and best-effort with no response-time guarantee (see [SUPPORT.md](SUPPORT.md)).
 
 ## Roadmap
 
