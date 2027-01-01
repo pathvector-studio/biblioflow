@@ -6,7 +6,7 @@ In short: be respectful and welcoming, criticise ideas and not people, and do no
 
 ## Reporting
 
-If you experience or witness unacceptable behaviour, please report it privately to the maintainers through GitHub, using the same private channel as security reports: [Security → Report a vulnerability](https://github.com/storydrift/biblioflow/security/advisories/new). Start the title with **"Code of Conduct:"**, and describe what happened, where (links to the issue, pull request or discussion help), and when.
+If you experience or witness unacceptable behaviour, please report it privately to the maintainers through GitHub, using the same private channel as security reports: [Security → Report a vulnerability](https://github.com/storydrift/biblitide/security/advisories/new). Start the title with **"Code of Conduct:"**, and describe what happened, where (links to the issue, pull request or discussion help), and when.
 
 A private report like this is visible only to you and the repository's maintainers, never to the public. It is not treated as a vulnerability: the maintainer closes it without publishing an advisory once it has been handled. Please do not report conduct problems in a public issue or discussion.
 

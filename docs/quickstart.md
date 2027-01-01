@@ -14,9 +14,9 @@ A checklist from nothing to your first saved paper and your first backup. Every 
 - [ ] Run the installer ([Setup](../README.md#setup)):
 
   ```bash
-  curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
+  curl -sSL https://biblitide.storydrift.dev/install.sh | bash
   # another port or directory:
-  # curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 BIBLIOFLOW_DIR=~/papers-app bash
+  # curl -sSL https://biblitide.storydrift.dev/install.sh | BIBLIOFLOW_PORT=3100 BIBLIOFLOW_DIR=~/papers-app bash
   ```
 
   It clones the latest release to `~/biblioflow`, writes `.env` with generated secrets, asks whether to download the semantic-search model (no is fine; you can turn it on later), builds the images (a few minutes the first time) and waits until every service is healthy. It ends with `BiblioFlow is running: http://localhost:3000`.
@@ -86,8 +86,8 @@ To update later, read the release's upgrade notes, take a backup and run the ins
 
 ## 5. Where to ask
 
-- **Questions, "how do I…", ideas**: [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions) (Q&A category).
-- **Something does not work as described**: [open a bug report](https://github.com/storydrift/biblioflow/issues/new/choose). Include the version (`cat VERSION` in the install directory), how you reach the app, and logs. Never paste `.env` values, tokens or cookies.
+- **Questions, "how do I…", ideas**: [GitHub Discussions](https://github.com/storydrift/biblitide/discussions) (Q&A category).
+- **Something does not work as described**: [open a bug report](https://github.com/storydrift/biblitide/issues/new/choose). Include the version (`cat VERSION` in the install directory), how you reach the app, and logs. Never paste `.env` values, tokens or cookies.
 - **Security problems**: privately, as in [SECURITY.md](../SECURITY.md), never in a public issue.
 
 Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).

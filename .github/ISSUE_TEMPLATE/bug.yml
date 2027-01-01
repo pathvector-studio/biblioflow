@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. **Do not paste secrets**: no `.env` values, tokens (`bf_pat_…`), cookies, passwords, Cloudflare Access service-token secrets, LLM / embedding API keys, webhook secrets or private paper contents. Security problems go to [SECURITY.md](https://github.com/storydrift/biblioflow/security/policy) instead.
+        Thanks for reporting. **Do not paste secrets**: no `.env` values, tokens (`bf_pat_…`), cookies, passwords, Cloudflare Access service-token secrets, LLM / embedding API keys, webhook secrets or private paper contents. Security problems go to [SECURITY.md](https://github.com/storydrift/biblitide/security/policy) instead.
 
-        > 日本語での報告も歓迎します。項目は英語のままで構いません。ログを貼る前に、秘密（`.env` の値、`bf_pat_…` トークン、Cookie、パスワード、API キー、webhook の秘密）や個人情報・論文の本文が含まれていないか確認してください。脆弱性は公開の issue ではなく [SECURITY.md](https://github.com/storydrift/biblioflow/security/policy) の手順で報告してください。
+        > 日本語での報告も歓迎します。項目は英語のままで構いません。ログを貼る前に、秘密（`.env` の値、`bf_pat_…` トークン、Cookie、パスワード、API キー、webhook の秘密）や個人情報・論文の本文が含まれていないか確認してください。脆弱性は公開の issue ではなく [SECURITY.md](https://github.com/storydrift/biblitide/security/policy) の手順で報告してください。
   - type: input
     id: version
     attributes:

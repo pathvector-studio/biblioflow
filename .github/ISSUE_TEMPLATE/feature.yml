@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [roadmap](https://github.com/storydrift/biblioflow/blob/main/specs/roadmap.md) first; it lists what Zotero does that Biblitide does not yet. For open questions, [Discussions](https://github.com/storydrift/biblioflow/discussions) is a better place.
+        Check the [roadmap](https://github.com/storydrift/biblitide/blob/main/specs/roadmap.md) first; it lists what Zotero does that Biblitide does not yet. For open questions, [Discussions](https://github.com/storydrift/biblitide/discussions) is a better place.
 
-        > 日本語での要望も歓迎します。項目は英語のままで構いません。先に [ロードマップ](https://github.com/storydrift/biblioflow/blob/main/specs/roadmap.md) に載っていないか確認してください。
+        > 日本語での要望も歓迎します。項目は英語のままで構いません。先に [ロードマップ](https://github.com/storydrift/biblitide/blob/main/specs/roadmap.md) に載っていないか確認してください。
   - type: input
     id: version
     attributes:
