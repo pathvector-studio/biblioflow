@@ -11,7 +11,7 @@ services:
         GID: ${APP_GID:-1000}
     container_name: ${BF_INSTANCE:-biblioflow}-plugin-stub
     command: ["python", "-I", "/stub/stub.py"]
-    # No env_file: the stub must not see BiblioFlow's .env.
+    # No env_file: the stub must not see Biblitide's .env.
     volumes:
       - ./.github/plugin-stub/stub.py:/stub/stub.py:ro
     expose:
