@@ -1,6 +1,6 @@
 # biblitide-mcp
 
-A thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server over `stdio` that connects MCP clients (such as Claude Code or Claude Desktop) to your self-hosted [Biblitide](https://biblioflow.pathvector.dev) academic paper library.
+A thin [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server over `stdio` that connects MCP clients (such as Claude Code or Claude Desktop) to your self-hosted [Biblitide](https://biblitide.storydrift.dev) academic paper library.
 
 It only calls your Biblitide HTTP API using a Personal Access Token (PAT). No LLM API key is required on the server or in this package.
 
@@ -65,7 +65,7 @@ If the URL or token is missing, `biblitide-mcp` writes an error message to `stde
 
 ## Links
 
-- Homepage: <https://biblioflow.pathvector.dev>
+- Homepage: <https://biblitide.storydrift.dev>
 - Repository: <https://github.com/storydrift/biblitide>
 - Changelog: <https://github.com/storydrift/biblitide/blob/main/CHANGELOG.md>
 - License: [MIT](https://github.com/storydrift/biblitide/blob/main/LICENSE)
