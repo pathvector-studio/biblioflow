@@ -202,6 +202,10 @@ async def test_add_note():
     ("response", "needle"),
     [
         (httpx.Response(401, json={"detail": "Invalid token"}), "token is invalid"),
+        (httpx.Response(401, json={"detail": "Token expired"}), "token has expired"),
+        (httpx.Response(401, json={"detail": "Token revoked"}), "token has been revoked"),
+        (httpx.Response(401, json={"detail": "bf_pat_secret"}), "token is invalid"),
+        (httpx.Response(401, text="nope"), "token is invalid"),
         (httpx.Response(403, json={"detail": "Missing scope: write:papers"}), "write:papers"),
         (httpx.Response(404, json={"detail": "Not found"}), "Not found"),
         (httpx.Response(429, headers={"retry-after": "17"}, json={"detail": "x"}), "Retry after 17"),

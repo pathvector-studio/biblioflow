@@ -120,6 +120,17 @@ class BiblioflowClient:
                 "CF_ACCESS_CLIENT_SECRET に設定してください)."
             )
         if status == 401:
+            detail = _detail(response)
+            if detail == "Token expired":
+                raise ApiError(
+                    "Authentication failed: the token has expired. Create a new token in Settings and update "
+                    "BIBLITIDE_TOKEN (トークンの期限が切れています。設定画面で作り直してください)."
+                )
+            if detail == "Token revoked":
+                raise ApiError(
+                    "Authentication failed: the token has been revoked. Create a new token in Settings and update "
+                    "BIBLITIDE_TOKEN (トークンは失効しています。設定画面で作り直してください)."
+                )
             raise ApiError(
                 "Authentication failed: the token is invalid, revoked or expired "
                 "(認証に失敗しました。トークンが無効・失効・期限切れです)."

@@ -576,7 +576,8 @@ async def test_pat_authorization_header_parsing_and_uniform_401(login, make_clie
     empty_hdr = await c.get(f"{API}/auth/me", headers={"Authorization": ""})
     assert empty_hdr.status_code == 200 and empty_hdr.json()["auth_method"] == "session"
 
-    # Uniform 401 body across unknown, revoked, expired, and inactive-user PATs.
+    # 401 across unknown, revoked, expired, and inactive-user PATs; revoked/expired say why (the caller holds
+    # the token), unknown and inactive-user stay the generic "Invalid token".
     r_unknown = await p.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {unknown_pat}"})
     r_revoked = await p.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {revoked['token']}"})
     r_expired = await p.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {expired['token']}"})
@@ -587,10 +588,32 @@ async def test_pat_authorization_header_parsing_and_uniform_401(login, make_clie
         await db.commit()
     r_inactive = await p.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {active['token']}"})
 
-    for r in (r_unknown, r_revoked, r_expired, r_inactive):
+    expected = (
+        (r_unknown, "Invalid token"),
+        (r_revoked, "Token revoked"),
+        (r_expired, "Token expired"),
+        (r_inactive, "Invalid token"),
+    )
+    for r, detail in expected:
         assert r.status_code == 401
-        assert r.json() == {"detail": "Invalid token"}
+        assert r.json() == {"detail": detail}
         assert r.headers.get("www-authenticate") == "Bearer"
+        # The body never echoes the token or its prefix back.
+        for tok in (active["token"], revoked["token"], expired["token"], unknown_pat):
+            assert tok not in r.text
+
+    # A token that is both revoked and expired reports "revoked" (the explicit action wins).
+    async with get_sessionmaker()() as db:
+        u = await db.get(User, user.id)
+        u.is_active = True
+        await db.execute(
+            update(ApiKey)
+            .where(ApiKey.id == uuid.UUID(revoked["id"]))
+            .values(expires_at=datetime.now(UTC) - timedelta(seconds=5))
+        )
+        await db.commit()
+    r_both = await p.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {revoked['token']}"})
+    assert r_both.status_code == 401 and r_both.json() == {"detail": "Token revoked"}
 
 
 async def test_pat_use_ai_scope_gate(login, make_client):

@@ -29,6 +29,8 @@
   "pdf_reason_network": { "message": "the request failed" },
   "pdf_reason_http": { "message": "the site returned an error" },
   "err_bad_token": { "message": "The API token was rejected. Check it or create a new one." },
+  "err_token_expired": { "message": "The API token has expired. Create a new one in Biblitide's settings and paste it here." },
+  "err_token_revoked": { "message": "The API token has been revoked. Create a new one in Biblitide's settings and paste it here." },
   "err_forbidden": { "message": "The token is missing a scope (it needs read:papers and write:papers) or you may not write to this workspace." },
   "err_access_login": { "message": "The server answered with a login page. Sign in to Cloudflare Access in this browser, or add a service token in the settings." },
   "err_network": { "message": "Could not reach the server. Check the URL and your connection." },
