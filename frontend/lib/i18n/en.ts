@@ -71,6 +71,7 @@ export const en: Dict = {
     e409: "Already exists or conflicts with existing data.",
     inTrash: "This paper is in the trash. Restore it from the trash instead.",
     e413: "The file is too large.",
+    e507: "The server is out of disk space, so the file was not saved. Ask the administrator to free up space.",
     e415: "Only PDF files can be uploaded.",
     e422: "Invalid input",
     e429: "Too many requests. Please try again later.",

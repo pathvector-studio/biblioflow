@@ -229,6 +229,8 @@ export function describeError(t: Dict, e: unknown, overrides: Partial<Record<num
       return e.detail ? `${t.errors.e422}: ${e.detail}` : t.errors.e422;
     case 429:
       return t.errors.e429;
+    case 507:
+      return t.errors.e507;
     default:
       return e.status >= 500 ? t.errors.e5xx : t.errors.unknown;
   }

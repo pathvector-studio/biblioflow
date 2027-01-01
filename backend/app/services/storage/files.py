@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import logging
 import os
@@ -26,6 +27,15 @@ class TooLarge(Exception):
 
 class PlacementError(Exception):
     """No free target path could be found."""
+
+
+# Out of space (or over a quota) on the library volume. Callers answer 507 so the user can tell it from a bug.
+DISK_FULL_ERRNOS = frozenset({errno.ENOSPC, errno.EDQUOT})
+DISK_FULL_DETAIL = "Insufficient storage: not enough disk space to store the file"
+
+
+def is_disk_full(exc: BaseException) -> bool:
+    return isinstance(exc, OSError) and exc.errno in DISK_FULL_ERRNOS
 
 
 @dataclass(frozen=True)

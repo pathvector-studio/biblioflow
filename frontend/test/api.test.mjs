@@ -343,6 +343,10 @@ describe("PDF upload errors for first-time users", () => {
         message: dict.errors.e415,
         href: null,
       });
+      // Out of disk space: a message the user can act on, not the generic server error.
+      const diskFull = describeUploadError(dict, new ApiError(507, "Insufficient storage"));
+      assert.deepEqual(diskFull, { message: dict.errors.e507, href: null });
+      assert.notEqual(diskFull.message, dict.errors.e5xx);
     }
   });
 });

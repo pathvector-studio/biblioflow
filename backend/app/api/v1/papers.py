@@ -57,7 +57,7 @@ from app.services import ingest, remote_pdf, retraction as retraction_service, w
 from app.services.ingest import IngestError
 from app.services.metadata import get_resolver, identifiers
 from app.services.metadata.isbn import normalize_isbn
-from app.services.storage.files import TooLarge, receive_stream
+from app.services.storage.files import DISK_FULL_DETAIL, TooLarge, is_disk_full, receive_stream
 from app.services.storage.paths import PathTraversalError, generate_internal_identifier, resolve_in_library
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -427,6 +427,10 @@ async def upload_paper(
                 status_code=413,
                 detail=f"File too large ({format_size_limit(settings.max_upload_bytes)} at most)",
             ) from None
+        except OSError as exc:
+            if is_disk_full(exc):  # the partial .part file is already removed by receive_stream
+                raise HTTPException(status_code=507, detail=DISK_FULL_DETAIL) from None
+            raise
         paper = await ingest.ingest_pdf(
             db,
             staged=staged,
@@ -477,6 +481,10 @@ async def import_url(
         ) from None
     except (httpx.HTTPError, TimeoutError):
         raise HTTPException(status_code=502, detail="Failed to fetch URL") from None
+    except OSError as exc:
+        if is_disk_full(exc):
+            raise HTTPException(status_code=507, detail=DISK_FULL_DETAIL) from None
+        raise
     paper = await ingest.ingest_pdf(
         db,
         staged=staged,
