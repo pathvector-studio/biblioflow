@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Idempotent synthetic demo seeder for BiblioFlow.
+"""Idempotent synthetic demo seeder for Biblitide.
 
-Populates a BiblioFlow instance with 100% fictional networking/operations research items
+Populates a Biblitide instance with 100% fictional networking/operations research items
 (synthetic multi-page PDFs, a wishlist book chapter, an ISBN book, nested collections, tags,
 Markdown notes, PDF annotations, related-paper links, and saved searches) using only the
 public HTTP API and Python's standard library. Makes no external network calls.
@@ -434,7 +434,7 @@ def _bib_escape(value: str) -> str:
 
 
 def build_demo_bibtex(items: tuple[DemoItem, ...] = DEMO_ITEMS) -> bytes:
-    """Render all non-book synthetic items as BibTeX (no DOI/arXiv so BiblioFlow never queries upstream)."""
+    """Render all non-book synthetic items as BibTeX (no DOI/arXiv so Biblitide never queries upstream)."""
     entries: list[str] = []
     for item in items:
         if item.bibtex_type == "book":
@@ -493,7 +493,7 @@ def _encode_multipart(fields: dict[str, str], file_field: str, filename: str, co
 
 
 class ApiClient:
-    """Minimal HTTP client for BiblioFlow /api/v1 using only urllib + cookiejar."""
+    """Minimal HTTP client for Biblitide /api/v1 using only urllib + cookiejar."""
 
     def __init__(
         self,
@@ -619,7 +619,7 @@ def seed_demo(
     pat_days: int = 7,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> SeedReport:
-    """Idempotently seed the synthetic JANOG demo dataset into a BiblioFlow instance."""
+    """Idempotently seed the synthetic JANOG demo dataset into a Biblitide instance."""
     # 1. Resolve or create workspace
     status, workspaces = client.request("GET", "/workspaces")
     _expect(status, (200,), "List workspaces", workspaces)
@@ -876,7 +876,7 @@ def seed_demo(
             raise SeedError("Token endpoint did not return a token")
         _write_secret_file(
             create_pat_path,
-            f"BIBLIOFLOW_URL={client.base_url}\nBIBLIOFLOW_TOKEN={token_value}\n",
+            f"BIBLITIDE_URL={client.base_url}\nBIBLITIDE_TOKEN={token_value}\n",
         )
         report.pat_written = str(create_pat_path)
 
@@ -885,12 +885,12 @@ def seed_demo(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(
-        description="Idempotently seed a BiblioFlow instance with synthetic JANOG demo data (no external network)."
+        description="Idempotently seed a Biblitide instance with synthetic JANOG demo data (no external network)."
     )
     ap.add_argument(
         "--url",
-        default=os.environ.get("BIBLIOFLOW_URL", "http://127.0.0.1:3000"),
-        help="BiblioFlow base URL (default: $BIBLIOFLOW_URL or http://127.0.0.1:3000)",
+        default=os.environ.get("BIBLITIDE_URL") or os.environ.get("BIBLIOFLOW_URL") or "http://127.0.0.1:3000",
+        help="Biblitide base URL (default: $BIBLITIDE_URL, $BIBLIOFLOW_URL, or http://127.0.0.1:3000)",
     )
     ap.add_argument("--origin", default=None, help="Origin header for cookie auth (default: derived from --url)")
     ap.add_argument("--email", default="demo@example.com", help="Demo user email for session login")

@@ -11,13 +11,13 @@
 現地で詰まる点と、古くなりやすい事実。上から順に済ませる。
 
 - [ ] **ライブデモの手順書とシーダー**: `specs/demo-runbook.md` と `scripts/demo-seed.py` は #341 で `main` に入った（2026-12-31）。出発前に `main` を最新にした作業ツリーで手順書を一度通す。通らなければ、ライブデモはやめて録画動画＋ハンドアウトで回す。
-- [ ] **会場でネットワークに頼らない**: ライブデモの `docker compose up -d --build --wait` は、イメージがなければベースイメージ・pip・npm を取りにいく。出発前に、当日使うコミットで runbook 3.1 を一度最後まで通し（ビルドのキャッシュが残る）、5 章の片付けまでやっておく。MCP を見せるなら `uvx biblioflow-mcp --help` を一度実行して uv のキャッシュに入れておく。動画の録画は会場ではしない。
+- [ ] **会場でネットワークに頼らない**: ライブデモの `docker compose up -d --build --wait` は、イメージがなければベースイメージ・pip・npm を取りにいく。出発前に、当日使うコミットで runbook 3.1 を一度最後まで通し（ビルドのキャッシュが残る）、5 章の片付けまでやっておく。MCP を見せるなら `uvx biblitide-mcp --help` を一度実行して uv のキャッシュに入れておく。動画の録画は会場ではしない。
 - [ ] **動画を作り直す**: 2026-12-31 に動画のスライドの文言と、架空の論文に付けていた arXiv 形式の ID を直した（`specs/janog-demo-storyboard.md` の「再録画が必要なとき」）。それより前に作った `janog-demo.webm` は使わない（実在の論文の書誌が混じっている可能性がある）。
 - [ ] **版数**: `install.sh` は最新のリリースタグ（2026-12-31 時点で `v0.5.2`）を入れる。「最新版は？」と聞かれたら、下のコマンドで出たタグを答える。1.0 はまだ（基準 5・6 が未達。`specs/v1-remaining.md`）。タグかリリースが増えていたら、ハンドアウトのクイックスタートの版数を直してから印刷する。
   ```bash
-  gh api repos/storydrift/biblioflow/tags --jq '.[0].name'
+  gh api repos/storydrift/biblitide/tags --jq '.[0].name'
   ```
-- [ ] **ブラウザ拡張のストア**: Chrome Web Store・Firefox Add-ons は審査中（README の「Browser extension」）。「ストアから入れられる」とは言わない。公開されていたら、ハンドアウト 1 の括弧書きと `record.mjs` の Scene 1 のキャプションを直す。`biblioflow-mcp` は PyPI に公開済み。
+- [ ] **ブラウザ拡張のストア**: Chrome Web Store・Firefox Add-ons は審査中（README の「Browser extension」）。「ストアから入れられる」とは言わない。公開されていたら、ハンドアウト 1 の括弧書きと `record.mjs` の Scene 1 のキャプションを直す。`biblitide-mcp` は PyPI に公開済み。
 - [ ] **外部通信の言い方**: 「外部送信ゼロ」とは言わない。正しくは「開発者へのテレメトリなし。既定の外部通信は論文追加時の書誌情報の取得（arXiv・CrossRef・Semantic Scholar）だけで、AI・外部の埋め込み・Unpaywall・Open Library・更新通知・webhook は既定オフ」（README の「Privacy」）。デモの一時インスタンスでも PDF を入れるたびにタイトル検索の問い合わせが出る（オフラインなら失敗して `BF-` の内部 ID になるだけで、取り込みは止まらない）。会場の Wi-Fi なしで動くことは出発前のリハーサルで一度確かめる。
 - [ ] **価格**: ハンドアウト・動画・台本に金額は書いていない（古くなるため）。BOOTH の価格や Sponsors の金額を聞かれたら、その場で各ページを開いて見せる。
 
@@ -38,11 +38,11 @@
 
 | 対象 | URL | 状態（2026-12-31 確認） | 印刷・配布前の対応 |
 |---|---|---|---|
-| 公式サイト | `https://biblioflow.pathvector.dev` | 200 OK（実在） | そのまま使用可 |
-| 1 コマンド導入 | `https://biblioflow.pathvector.dev/install.sh` | 200 OK（実在） | そのまま使用可 |
-| GitHub リポジトリ | `https://github.com/storydrift/biblioflow` | 200 OK（実在） | そのまま使用可 |
+| 公式サイト | `https://biblitide.storydrift.dev` | 200 OK（実在） | そのまま使用可 |
+| 1 コマンド導入 | `https://biblitide.storydrift.dev/install.sh` | 200 OK（実在） | そのまま使用可 |
+| GitHub リポジトリ | `https://github.com/storydrift/biblitide` | 200 OK（実在） | そのまま使用可 |
 | GitHub Sponsors | `https://github.com/sponsors/storydrift` | 200 OK（実在） | そのまま使用可 |
-| `biblioflow-mcp` (PyPI) | `uvx biblioflow-mcp` | 200 OK（PyPI 実在） | ライブデモ §4-5 で使用可 |
+| `biblitide-mcp` (PyPI) | `uvx biblitide-mcp` | 200 OK（PyPI 実在） | ライブデモ §4-5 で使用可 |
 | **BOOTH** | `https://pathvector.booth.pm/items/9572186` | **確定済み（実 URL 反映済み）** | 印刷時に QR 画像を生成して貼り付け |
 
 ### 2.2 QR プレースホルダの扱い（`specs/janog-handout.md`）
@@ -51,7 +51,7 @@
 
 - [ ] 以下のコマンド例で 3 種類の QR 画像を生成し、`specs/janog-handout.md` の「リンク・QR コード」表の対応列（`[QR PLACEHOLDER: ...]`）へ貼り付けて、スマホで読み取りテストする。
   ```bash
-  qrencode -o qr-site.png     -s 8 "https://biblioflow.pathvector.dev"
+  qrencode -o qr-site.png     -s 8 "https://biblitide.storydrift.dev"
   qrencode -o qr-booth.png    -s 8 "https://pathvector.booth.pm/items/9572186"
   qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/storydrift"
   ```
@@ -113,5 +113,5 @@
 `specs/demo-runbook.md` §5 の片付け（`docker compose down -v --remove-orphans`、`/tmp/biblioflow-demo` 削除、`unset BF_DEMO_PASSWORD`）に加え、§4-5 で Claude Code にデモ用 MCP サーバーを登録した場合は以下も忘れずに削除する:
 
 ```bash
-claude mcp remove biblioflow
+claude mcp remove biblitide
 ```

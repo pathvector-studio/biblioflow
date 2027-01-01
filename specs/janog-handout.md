@@ -1,10 +1,10 @@
-# BiblioFlow — JANOG 配布用 1ページ資料（ドラフト）
+# Biblitide — JANOG 配布用 1ページ資料（ドラフト）
 
 > **印刷・レイアウト想定**: A4 縦 1枚（モノクロ・カラー両対応）。印刷前に下記「QR コード生成・貼り付け手順」に従って各 QR 画像を生成し、表内の貼り付け位置に差し替えて使用する。
 
 ---
 
-## BiblioFlow — 手元で完結する論文・技術資料マネージャー
+## Biblitide — 手元で完結する論文・技術資料マネージャー
 
 **Docker Compose 1 つで動く、セルフホスト型の論文管理・PDF リーダー・検索基盤（MIT License）**
 
@@ -24,7 +24,7 @@
 ### クイックスタート（Docker Compose v2）
 
 ```bash
-curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
+curl -sSL https://biblitide.storydrift.dev/install.sh | bash
 cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin
 # ブラウザで http://localhost:3000 を開いてログイン（インストーラが最後に表示する URL）
 ```
@@ -37,9 +37,9 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 
 | 公式サイト・導入ガイド | BOOTH（解説本・資料） | 開発支援（GitHub Sponsors） |
 | :---: | :---: | :---: |
-| `[QR PLACEHOLDER: Site]`<br>**公式サイト**<br>`https://biblioflow.pathvector.dev` | `[QR PLACEHOLDER: BOOTH]`<br>**BOOTH ページ**<br>`https://pathvector.booth.pm/items/9572186` | `[QR PLACEHOLDER: Sponsors]`<br>**GitHub Sponsors**<br>`https://github.com/sponsors/storydrift` |
+| `[QR PLACEHOLDER: Site]`<br>**公式サイト**<br>`https://biblitide.storydrift.dev` | `[QR PLACEHOLDER: BOOTH]`<br>**BOOTH ページ**<br>`https://pathvector.booth.pm/items/9572186` | `[QR PLACEHOLDER: Sponsors]`<br>**GitHub Sponsors**<br>`https://github.com/sponsors/storydrift` |
 
-- **GitHub**: `https://github.com/storydrift/biblioflow`（Issues / Discussions 歓迎）
+- **GitHub**: `https://github.com/storydrift/biblitide`（Issues / Discussions 歓迎）
 - **デモ動画**: 会場でライブデモできない時間帯も、約 1 分 20 秒のウォークスルー動画で全体像をご覧いただけます
 
 #### QR コード生成・貼り付け手順（印刷時）
@@ -47,7 +47,7 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 印刷用 HTML / PDF を作成する際は、以下のコマンド例で 3 種類の QR 画像を生成し、上記「リンク・QR コード」表の対応する `[QR PLACEHOLDER: ...]` 位置に貼り付けてください（目安サイズ: 25〜30mm 四方）。
 
 ```bash
-qrencode -o qr-site.png     -s 8 "https://biblioflow.pathvector.dev"
+qrencode -o qr-site.png     -s 8 "https://biblitide.storydrift.dev"
 qrencode -o qr-booth.png    -s 8 "https://pathvector.booth.pm/items/9572186"
 qrencode -o qr-sponsors.png -s 8 "https://github.com/sponsors/storydrift"
 ```
