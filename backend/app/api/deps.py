@@ -59,8 +59,14 @@ async def _principal_from_pat(token: str, db: AsyncSession) -> Principal:
     if row is None:
         raise _unauthorized("Invalid token")
     key, user = row
-    if key.revoked_at is not None or (key.expires_at is not None and key.expires_at <= now) or not user.is_active:
+    # Only a caller holding the full token reaches these branches (it matched the stored hash), so telling
+    # revoked from expired leaks nothing beyond that token's own state. A disabled account stays "Invalid token".
+    if not user.is_active:
         raise _unauthorized("Invalid token")
+    if key.revoked_at is not None:
+        raise _unauthorized("Token revoked")
+    if key.expires_at is not None and key.expires_at <= now:
+        raise _unauthorized("Token expired")
     if key.last_used_at is None or now - key.last_used_at >= LAST_USED_INTERVAL:
         await db.execute(update(ApiKey).where(ApiKey.id == key.id).values(last_used_at=now))
         await db.commit()

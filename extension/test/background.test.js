@@ -106,6 +106,9 @@ test("save: failing to remember the workspace does not turn a saved paper into a
 test("save: API errors come back as ok:false with the code, never as success", async () => {
   const cases = [
     [() => ({ status: 401, body: { detail: "Invalid token" } }), "bad_token", 401],
+    [() => ({ status: 401, body: { detail: "Token expired" } }), "token_expired", 401],
+    [() => ({ status: 401, body: { detail: "Token revoked" } }), "token_revoked", 401],
+    [() => ({ status: 401, body: {} }), "bad_token", 401],
     [() => ({ status: 403, body: { detail: "Missing scope" } }), "forbidden", 403],
     [() => ({ status: 409, body: { detail: "paper_in_trash", paper_id: "p-trash" } }), "conflict", 409],
     [() => ({ status: 413, body: { detail: "too large" } }), "too_large", 413],

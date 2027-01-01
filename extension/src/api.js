@@ -3,7 +3,7 @@
 export class ApiError extends Error {
   constructor(code, message, { status = 0, paperId = null } = {}) {
     super(message || code);
-    this.code = code; // bad_token | forbidden | access_login | network | too_large | conflict | rate_limited | server | invalid | bad_url | no_permission
+    this.code = code; // bad_token | token_expired | token_revoked | forbidden | access_login | network | too_large | conflict | rate_limited | server | invalid | bad_url | no_permission
     this.status = status;
     this.paperId = paperId;
   }
@@ -76,7 +76,10 @@ export function createClient({ baseUrl, pat, cfClientId, cfClientSecret, fetchIm
     }
     const detail = body && typeof body.detail === "string" ? body.detail : "";
     const paperId = body && typeof body.paper_id === "string" ? body.paper_id : null;
-    if (res.status === 401) throw new ApiError("bad_token", detail, { status: 401 });
+    if (res.status === 401) {
+      const code = detail === "Token expired" ? "token_expired" : detail === "Token revoked" ? "token_revoked" : "bad_token";
+      throw new ApiError(code, detail, { status: 401 });
+    }
     if (res.status === 403) {
       throw new ApiError(body === null ? "access_login" : "forbidden", detail, { status: 403 });
     }

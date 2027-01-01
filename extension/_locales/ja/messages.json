@@ -29,6 +29,8 @@
   "pdf_reason_network": { "message": "取得に失敗しました" },
   "pdf_reason_http": { "message": "サイトがエラーを返しました" },
   "err_bad_token": { "message": "API トークンが拒否されました。確認するか、作り直してください。" },
+  "err_token_expired": { "message": "API トークンの期限が切れています。Biblitide の設定画面で作り直して、ここに貼り付けてください。" },
+  "err_token_revoked": { "message": "API トークンは失効しています。Biblitide の設定画面で作り直して、ここに貼り付けてください。" },
   "err_forbidden": { "message": "トークンのスコープが足りません（read:papers と write:papers が必要）。または、このワークスペースへ書き込む権限がありません。" },
   "err_access_login": { "message": "サーバーがログインページを返しました。このブラウザで Cloudflare Access にログインするか、設定でサービストークンを入れてください。" },
   "err_network": { "message": "サーバーに接続できません。URL と接続を確認してください。" },
