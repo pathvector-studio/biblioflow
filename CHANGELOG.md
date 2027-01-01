@@ -15,6 +15,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ### Changed
 - Browser extension store images: the small and marquee promo tiles now say "Biblitide Clipper" with a "by Storydrift" byline. The three store screenshots still show the old name and are marked as waiting for re-capture; `extension/store/screenshots/capture/` adds the checklist and helper scripts for taking them again (no change to the extension itself).
+- Browser extension store screenshots: the three screenshots (popup on a paper page, saved with "Open in Biblitide", settings) are re-captured and now show the "Biblitide Clipper" name (no change to the extension itself).
 
 ### Fixed
 - Install / deploy on a host with a strict umask (e.g. `umask 077`): the API no longer fails to start with `PermissionError`. The backend image now sets its own file modes (`COPY --chmod`) instead of keeping the checkout's, and `install.sh` / `scripts/deploy.sh` clone and check out with umask 022 so the bind-mounted gateway and database configs stay readable. `.env` stays 600.
