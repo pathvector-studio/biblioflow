@@ -63,6 +63,7 @@ scripts/restore.sh --check "<SNAPSHOT_DIR>"
 ```
 
 - 一時 DB `biblioflow_restore_check` への `pg_restore`、`MANIFEST` との行数照合、DB が参照する全 PDF の存在確認、EPUB・Web スナップショット添付ファイル（本体と `.meta.json` の対および件数）の検査が行われる。稼働中のデータには触れない。
+- スナップショットの `alembic_version` がこのチェックアウトのマイグレーションの head と一致するかも報告する（一致すれば ` ✓ snapshot schema revision matches checkout (<rev>)`）。一致しない・読めない場合は ` ! ` で始まる警告と ` ✓ snapshot <SNAPSHOT_DIR> is intact, but ...` で終わり、終了コードは `0` のまま（古いリリースのスナップショットとしては健全なため）。この場合、このチェックアウトからの `--yes` は拒否されるので、スナップショットを作ったリリースで復元してから `scripts/deploy.sh` で上げる。
 - 最後に ` ✓ snapshot <SNAPSHOT_DIR> is restorable` が出て終了コード `0` であることを確認する。**ここで失敗したら先へ進まない。**
 
 ### ステップ 3: 実際に復元する（`scripts/restore.sh --yes`）
