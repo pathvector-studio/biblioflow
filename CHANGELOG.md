@@ -15,6 +15,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 
 ### Changed
 - Browser extension store images: the small and marquee promo tiles now say "Biblitide Clipper" with a "by Storydrift" byline. The three store screenshots still show the old name and are marked as waiting for re-capture; `extension/store/screenshots/capture/` adds the checklist and helper scripts for taking them again (no change to the extension itself).
+- Browser extension: the homepage link and store listing now point at `https://biblitide.storydrift.dev`, and `node extension/build.mjs` names the store submission zips `biblitide-clipper-chrome-<version>.zip` / `biblitide-clipper-firefox-<version>.zip` (was `biblioflow-clipper-*`).
 
 ### Fixed
 - Restore: `scripts/restore.sh --yes` now checks that the snapshot's `alembic_version` matches the current checkout's migration head (right after `--check`, before taking the pre-restore backup or touching live data). When they differ—such as restoring a backup from an older release directly onto a newer checkout—it stops without touching anything and prints the steps to restore on the older release and upgrade with `scripts/deploy.sh`. `scripts/restore.sh --check` still accepts snapshots from older releases.

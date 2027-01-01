@@ -2,7 +2,7 @@
 
 Draft disclosure for Chrome Web Store ("Privacy practices") and Firefox Add-ons (AMO) privacy policy.
 
-> **Note for maintainer**: Published at <https://biblioflow.pathvector.dev/privacy> (2026-12-30). When this file changes, update that page (`biblioflow-web`) to the same text before the next store submission.
+> **Note for maintainer**: Published at <https://biblitide.storydrift.dev/privacy> (2026-12-30). When this file changes, update that page (`biblioflow-web`) to the same text before the next store submission.
 
 ---
 

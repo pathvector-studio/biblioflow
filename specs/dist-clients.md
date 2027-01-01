@@ -30,9 +30,9 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - `extension/store/screenshots/` にスクリーンショット 3 枚（`1280×800`）と小プロモタイル（`440×280`）を配置済み（R10）。
   - **残っているもの**: Firefox 実機での動作確認（R11。事前確認手順書は #179 で本書に追加済み、実機確認は未実施）。
 - ビルドと供給網検査:
-  - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
+  - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblitide-clipper-{chrome,firefox}-{version}.zip`）を生成する。
   - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`、`icons/icon-(16|48|96|128)\.png` を許可し `store/` は除外）を検証する。`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブも `readVersion()` を使うよう #134 で統一済み。
-  - 2026-12-15 の CWS 提出用 zip 作成・検証（v1 基準 6-2 準備、版 `0.4.0`）: `node extension/build.mjs` で `extension/dist/biblioflow-clipper-chrome-0.4.0.zip`（23,302 B、Firefox 版は 23,393 B）を生成し、`node scripts/check-extension.mjs`（Chrome/Firefox 各 20 ファイル、依存ゼロ・ホワイトリスト通過）と `node --test 'extension/test/*.test.js'`（30/30 成功）を通した。`python3 -m zipfile -l` で Chrome 版の中身（計 20 ファイル、非圧縮計 48,602 B: `manifest.json` 918 B、`_locales/{en,ja}/messages.json` 2 件、`icons/icon-{16,48,96,128}.png` 4 件、`popup.{html,js}`・`options.{html,js}`・`ui.css` 5 件、`src/{api,background,bytes,extract,page,save,settings,ui}.js` 8 件）を確認し、秘密・個人情報・不要ファイル（`test/`・`store/`・ソースマップ等）がないことを確かめた。zip は `extension/dist/`（`.gitignore` 対象）に残しコミットしない。
+  - 2026-12-15 の CWS 提出用 zip 作成・検証（v1 基準 6-2 準備、版 `0.4.0`）: `node extension/build.mjs` で `extension/dist/biblitide-clipper-chrome-0.4.0.zip`（23,302 B、Firefox 版は 23,393 B）を生成し、`node scripts/check-extension.mjs`（Chrome/Firefox 各 20 ファイル、依存ゼロ・ホワイトリスト通過）と `node --test 'extension/test/*.test.js'`（30/30 成功）を通した。`python3 -m zipfile -l` で Chrome 版の中身（計 20 ファイル、非圧縮計 48,602 B: `manifest.json` 918 B、`_locales/{en,ja}/messages.json` 2 件、`icons/icon-{16,48,96,128}.png` 4 件、`popup.{html,js}`・`options.{html,js}`・`ui.css` 5 件、`src/{api,background,bytes,extract,page,save,settings,ui}.js` 8 件）を確認し、秘密・個人情報・不要ファイル（`test/`・`store/`・ソースマップ等）がないことを確かめた。zip は `extension/dist/`（`.gitignore` 対象）に残しコミットしない。
 
 ---
 
@@ -188,10 +188,10 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
    - 初回および各リリース時の公開承認（および公開後の `uvx biblioflow-mcp` 動作確認）。
 4. **Chrome Web Store 側の準備と提出**:
    - Chrome Web Store デベロッパーアカウント登録（初回 $5・本人確認・EU DSA 設定）。
-   - `biblioflow-clipper-chrome-<version>.zip` のアップロード、掲載文面・プライバシー開示・アセットの入力、審査提出・差し戻し対応。
+   - `biblitide-clipper-chrome-<version>.zip` のアップロード、掲載文面・プライバシー開示・アセットの入力、審査提出・差し戻し対応。
 5. **Firefox AMO 側の準備と提出**:
    - Mozilla Add-ons (AMO) デベロッパーアカウント作成。
-   - `biblioflow-clipper-firefox-<version>.zip` のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、審査提出・差し戻し対応。
+   - `biblitide-clipper-firefox-<version>.zip` のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、審査提出・差し戻し対応。
 6. **プライバシーポリシー公開ページ**: `https://biblioflow.pathvector.dev/privacy` に公開済み（2026-12-30）。`extension/store/privacy.md` を変えたときの公開ページの更新（`biblioflow-web` の `main` マージ＝本番サイト公開）は毎回保守者承認。2026-12-30 の PR で「Data the Extension Handles on Your Behalf」節を足したので、提出前に公開ページへ反映が要る。
 
 ---

@@ -11,7 +11,7 @@ Chrome Web Store および Firefox Add-ons (AMO) 向けの日本語掲載文案�
 - **カテゴリ案**:
   - Chrome Web Store: `ワークフローとプランニング`（Workflow & Planning / Productivity グループ）
   - Firefox AMO: `ブックマーク`（Bookmarks。任意の第 2 カテゴリ: `その他` / Other）
-- **ホームページ URL**: `https://biblioflow.pathvector.dev`
+- **ホームページ URL**: `https://biblitide.storydrift.dev`
 - **サポート URL**: `https://github.com/storydrift/biblitide/issues`
 - **ソースコード**: `https://github.com/storydrift/biblitide`（MIT ライセンス）
 
@@ -20,7 +20,7 @@ Chrome Web Store および Firefox Add-ons (AMO) 向けの日本語掲載文案�
 > 注意: Chrome Web Store および Firefox AMO の詳細説明欄は Markdown を解釈しません。以下のプレーンテキストをそのまま貼り付けてください。
 
 ```text
-Biblitide Clipper（開発: Storydrift、旧 BiblioFlow Clipper）は、ブラウザで開いている論文ページから、自己ホスト型の論文管理サーバー Biblitide (https://biblioflow.pathvector.dev) へ書誌情報と PDF を 1 クリックで保存する拡張機能です。
+Biblitide Clipper（開発: Storydrift、旧 BiblioFlow Clipper）は、ブラウザで開いている論文ページから、自己ホスト型の論文管理サーバー Biblitide (https://biblitide.storydrift.dev) へ書誌情報と PDF を 1 クリックで保存する拡張機能です。
 
 主な機能:
 1. arXiv・各出版社の論文ページ・機関リポジトリ・PDF 直リンクを開いた状態で、ツールバーの Biblitide Clipper アイコンをクリックします。

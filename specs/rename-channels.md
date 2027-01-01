@@ -151,7 +151,7 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 - 開発者の連絡先メールを `dev@storydrift.dev` にするなら、§5 の転送が先に動いていること（確認メールを受け取る必要がある）。
 
 手順:
-1. [ ] リリースのコミットで `npm --prefix extension run build` → `npm --prefix extension run check` を実行し、`extension/dist/biblioflow-clipper-chrome-<version>.zip` を作る（zip のファイル名は改名 spec で変わる場合がある。ストアの表示には影響しない）。展開した `manifest.json` の `name` が `__MSG_ext_name__`、`_locales/en/messages.json` と `_locales/ja/messages.json` の `ext_name` が `Biblitide Clipper` であることを確かめる。
+1. [ ] リリースのコミットで `npm --prefix extension run build` → `npm --prefix extension run check` を実行し、`extension/dist/biblitide-clipper-chrome-<version>.zip` を作る（zip のファイル名は改名 spec で変わる場合がある。ストアの表示には影響しない）。展開した `manifest.json` の `name` が `__MSG_ext_name__`、`_locales/en/messages.json` と `_locales/ja/messages.json` の `ext_name` が `Biblitide Clipper` であることを確かめる。
 2. [ ] ストア画像を新しい名前で作り直す（§3.1: `extension/store/assets/render.sh` でプロモタイル、スクリーンショット 3 枚を再撮影し、`node extension/store/assets/verify.mjs` を通す）。
 3. [ ] プライバシーポリシーの公開ページ（`https://biblioflow.pathvector.dev/privacy`）の本文を `extension/store/privacy.md` と同じにする。
 4. [ ] [デベロッパーダッシュボード](https://chrome.google.com/webstore/devconsole) で**既存の item**（BiblioFlow Clipper）を開く。新しい item は作らない（item ID・ストアの URL・既存の利用者への自動更新を保つため）。
@@ -169,10 +169,10 @@ biblioflow-mcp is now biblitide-mcp. Change the command in your MCP client setti
 
 | ストア | ビルドの出力（`extension/dist/`） | 提出用の名前（リポジトリ外の提出用フォルダ） | 大きさ | sha256 |
 |---|---|---|---|---|
-| Chrome Web Store | `biblioflow-clipper-chrome-0.5.3.zip` | `biblitide-clipper-chrome-0.5.3.zip` | 27,024 B（20 ファイル） | `c8a89b7bf564bf816dd1c9de892de2d07a7e8cc8243a3f5d99a0a042152b2341` |
-| Firefox AMO | `biblioflow-clipper-firefox-0.5.3.zip` | `biblitide-clipper-firefox-0.5.3.zip` | 27,131 B（20 ファイル） | `f1e20cf06eef7b3194978eb413fda4ad500f44ce02a19a71ed2b44bf71861354` |
+| Chrome Web Store | `biblitide-clipper-chrome-0.5.3.zip` | `biblitide-clipper-chrome-0.5.3.zip` | 27,024 B（20 ファイル） | `c8a89b7bf564bf816dd1c9de892de2d07a7e8cc8243a3f5d99a0a042152b2341` |
+| Firefox AMO | `biblitide-clipper-firefox-0.5.3.zip` | `biblitide-clipper-firefox-0.5.3.zip` | 27,131 B（20 ファイル） | `f1e20cf06eef7b3194978eb413fda4ad500f44ce02a19a71ed2b44bf71861354` |
 
-- zip のファイル名はビルドの出力のまま（`biblioflow-clipper-*`。CI・テスト・`check-extension.mjs` が参照しているため変えていない）。ストアの表示名は zip の名前ではなく manifest から決まるので、提出用にコピーするときだけ `biblitide-clipper-*` にする。中身は同じ（ビルドは決定的なので、同じコミットから作り直せば sha256 も一致する）。
+- zip のファイル名はビルドの出力のまま（`biblitide-clipper-*`。CI・テスト・`check-extension.mjs` が参照しているため変えていない）。ストアの表示名は zip の名前ではなく manifest から決まるので、提出用にコピーするときだけ `biblitide-clipper-*` にする。中身は同じ（ビルドは決定的なので、同じコミットから作り直せば sha256 も一致する）。
 - 確認したこと: `node extension/build.mjs`、`node --test 'extension/test/*.test.js'`（159/159 成功）、`node scripts/check-extension.mjs`（Chrome / Firefox 各 20 ファイル、依存ゼロ・許可したファイルだけ）、`python3 -m zipfile -l`（`manifest.json`・`_locales/{en,ja}`・`icons/` 4・UI 5・`src/*.js` 8。テスト・`store/`・ソースマップなし）。
 - manifest: `name` `__MSG_ext_name__`（en / ja とも `Biblitide Clipper`）、`author` `Storydrift`、`version` `0.5.3`、権限は従来どおり（`activeTab`・`scripting`・`storage`、任意のホスト権限 `https://*/*`・`http://*/*`）、Firefox の `gecko.id` は `{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}` のまま、`homepage_url` は `https://biblioflow.pathvector.dev` のまま（§3.1）。
 - 同梱ファイルに残る「BiblioFlow」はコードのコメントと、画面に出ない内部のエラー文（`src/api.js`）と `homepage_url` だけ。画面に出る文言はすべて Biblitide。

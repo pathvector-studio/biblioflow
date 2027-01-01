@@ -42,7 +42,7 @@ This document provides technical context and verification steps for store review
 - **Chrome Web Store**: In "Privacy practices" we check **Website content** (the active tab's bibliographic metadata and, on Save, the PDF are transmitted off the device to the user's own Biblitide server) and **Authentication information** (the user's Biblitide Personal Access Token and optional Cloudflare Access service token are stored locally and sent as request headers to that same server). We disclose these conservatively even though the destination is a server the user runs, not the developer. Nothing is sold, shared with third parties, or used for any other purpose.
 - No analytics, crash reporting, telemetry, advertising, or browsing-history collection. No remote code.
 - Data is transmitted exclusively to the user's own self-hosted Biblitide server when the user explicitly interacts with the extension (opening the popup when configured, to list workspaces; clicking **Save** in the popup; or clicking **Test connection** in Settings).
-- Privacy policy: <https://biblioflow.pathvector.dev/privacy>
+- Privacy policy: <https://biblitide.storydrift.dev/privacy>
 
 ## 5. What Can Be Checked Without a Biblitide Server
 
@@ -58,7 +58,7 @@ Requirements: Docker with Compose v2, about 2 GB of free disk space. Nothing is 
 
 1. **Start a local server** (installs into `~/biblioflow`, writes a `.env` with freshly generated secrets, and starts the stack on `http://localhost:3000`):
    ```bash
-   curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_SEMANTIC_SEARCH=no bash
+   curl -sSL https://biblitide.storydrift.dev/install.sh | BIBLIOFLOW_SEMANTIC_SEARCH=no bash
    ```
    (Equivalent from a clone: `git clone https://github.com/storydrift/biblitide && cd biblitide && BIBLIOFLOW_SEMANTIC_SEARCH=no ./install.sh`. Use `BIBLIOFLOW_PORT=3001` if port 3000 is taken, and use that port below.)
 2. **Create a user** (the command asks for a password):
