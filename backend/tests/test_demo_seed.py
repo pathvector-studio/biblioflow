@@ -93,7 +93,7 @@ def test_build_demo_bibtex_has_no_external_identifiers_and_excludes_books() -> N
     assert "@phdthesis{" in raw
     assert "@incollection{" in raw
     assert "@book{" not in raw
-    # No DOI or arXiv IDs so BiblioFlow never calls upstream metadata APIs
+    # No DOI or arXiv IDs so Biblitide never calls upstream metadata APIs
     assert "doi =" not in raw.lower()
     assert "eprint =" not in raw.lower()
     assert "arxiv" not in raw.lower()
@@ -162,7 +162,8 @@ async def test_seed_demo_creates_dataset_and_is_idempotent(login, storage, enque
     mode = stat.S_IMODE(pat_file.stat().st_mode)
     assert mode == 0o600
     pat_text = pat_file.read_text(encoding="utf-8")
-    assert "BIBLIOFLOW_TOKEN=bf_pat_" in pat_text
+    assert "BIBLITIDE_URL=" in pat_text
+    assert "BIBLITIDE_TOKEN=bf_pat_" in pat_text
 
     # Verify PDFs were stored on disk and queued for worker indexing
     assert sum(1 for job in enqueued.jobs if job[0] == "process_paper") == 4

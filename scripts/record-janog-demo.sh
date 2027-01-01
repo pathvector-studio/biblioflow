@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproducibly record the JANOG walkthrough demo video and scene screenshots
-# against a throwaway, isolated BiblioFlow instance seeded with fake papers only.
+# against a throwaway, isolated Biblitide instance seeded with fake papers only.
 #
 #   scripts/record-janog-demo.sh
 #
@@ -137,7 +137,7 @@ lines = [
     ("F2", 16, title[:68]),
     ("F2", 16, title[68:].strip()) if len(title) > 68 else None,
     ("F1", 11, f"Authors: {authors}"),
-    ("F1", 10, f"Synthetic demo label: {ident}  (Fake Paper for BiblioFlow JANOG Demo)"),
+    ("F1", 10, f"Synthetic demo label: {ident}  (Fake Paper for Biblitide JANOG Demo)"),
     ("F1", 10, "--------------------------------------------------------------------------------"),
     ("F2", 12, "1. Abstract"),
 ]
@@ -156,7 +156,7 @@ lines += [
     ("F1", 10, ""),
     ("F2", 12, "2. Experimental Setup (Synthetic)"),
     ("F1", 10, "All topologies, AS numbers (64512-65534), and measurements in this document are"),
-    ("F1", 10, "completely fictional and generated automatically for the BiblioFlow JANOG demo."),
+    ("F1", 10, "completely fictional and generated automatically for the Biblitide JANOG demo."),
 ]
 lines = [l for l in lines if l is not None]
 

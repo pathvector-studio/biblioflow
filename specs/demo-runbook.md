@@ -1,6 +1,6 @@
 # デモ環境セットアップ・実演手順書（JANOG 等向け）
 
-> 目的: v1.0 基準 5-3（「保守者以外の利用者 3 人」）の前倒しとして、JANOG 等の勉強会・ブース・LT で初めての人に見せられる BiblioFlow デモ環境を数分で用意し、実演後にきれいに片付けるための手順書。
+> 目的: v1.0 基準 5-3（「保守者以外の利用者 3 人」）の前倒しとして、JANOG 等の勉強会・ブース・LT で初めての人に見せられる Biblitide デモ環境を数分で用意し、実演後にきれいに片付けるための手順書。
 >
 > **データ方針**: 投入するデータは `scripts/demo-seed.py` が生成する **100% 合成データ**（架空の著者・タイトル・学会名・ISBN `9780000000019`・最小構成の合成 PDF）のみ。実在の論文・個人情報・外部 API 呼び出しは一切使わない。
 
@@ -130,19 +130,19 @@ python3 scripts/demo-seed.py \
    - 端末で `ls -R "$DEMO_DIR/data/library"` を実行し、PDF が `{Year}/{Identifier}_{SlugTitle}.pdf` の平文ファイルとしてそのままホストに置かれていること（Obsidian やバックアップと相性が良い点）を見せる。
    - ライブラリ画面の「エクスポート」から BibTeX 出力や「参考文献（引用スタイル）」の IEEE / APA フォーマット（HTML / テキストコピー）を見せる。
 5. **MCP サーバー連携（任意・1.5 分）**
-   - `demo-seed.py --pat-out` で作った読み取り専用 PAT（`$DEMO_DIR/demo-mcp.env`）を使い、Claude Code 等の MCP クライアントから `biblioflow-mcp`（`uvx biblioflow-mcp`）経由でライブラリ検索・ページ閲覧・参考文献整形ができることを紹介する。
+   - `demo-seed.py --pat-out` で作った読み取り専用 PAT（`$DEMO_DIR/demo-mcp.env`）を使い、Claude Code 等の MCP クライアントから `biblitide-mcp`（`uvx biblitide-mcp`）経由でライブラリ検索・ページ閲覧・参考文献整形ができることを紹介する。
    - 接続例（秘密は `scripts/with-env.sh` 経由で渡し、コマンドラインに書かない）:
      ```bash
      # 例: HTTP API の軽量一覧を PAT で確認（MCP が内部で叩くのと同じ API）
      scripts/with-env.sh "$DEMO_DIR/demo-mcp.env" -- sh -c \
-       'curl -fsS -H "Authorization: Bearer $BIBLIOFLOW_TOKEN" "$BIBLIOFLOW_URL/api/v1/papers/light" | python3 -m json.tool | head -n 30'
+       'curl -fsS -H "Authorization: Bearer $BIBLITIDE_TOKEN" "$BIBLITIDE_URL/api/v1/papers/light" | python3 -m json.tool | head -n 30'
      ```
    - 実際の MCP 登録コマンド（README 記載どおり）:
      ```bash
-     claude mcp add biblioflow \
-       -e BIBLIOFLOW_URL=http://127.0.0.1:3195 \
-       -e BIBLIOFLOW_TOKEN=<demo-mcp.env の値> \
-       -- uvx biblioflow-mcp
+     claude mcp add biblitide \
+       -e BIBLITIDE_URL=http://127.0.0.1:3195 \
+       -e BIBLITIDE_TOKEN=<demo-mcp.env の値> \
+       -- uvx biblitide-mcp
      ```
 6. **補足（画面で見せない任意機能の案内・30 秒）**
    - セマンティック検索（ローカル `bge-m3`）や AI チャット・矩形選択解説・翻訳は既定で OFF（外部送信なし）。必要なときだけ `.env` で有効化できることを説明する。
