@@ -5,8 +5,10 @@
 #       Restores db.dump into a throwaway database, compares the row counts with the
 #       snapshot's MANIFEST, checks that every PDF the database refers to is in the
 #       snapshot's library/, and checks EPUB and web snapshot attachment files under
-#       library/epubs/ and library/snapshots/. Live data is not touched. Run this
-#       regularly: a backup that was never restored is not known to work.
+#       library/epubs/ and library/snapshots/. Also reports whether the snapshot's
+#       alembic_version matches this checkout's migration head (a mismatch is a warning:
+#       the snapshot is intact but --yes from this checkout will refuse it). Live data is
+#       not touched. Run this regularly: a backup that was never restored is not known to work.
 #
 #   scripts/restore.sh --yes backups/20261104T030000Z
 #       Runs --check on the snapshot first and stops, touching nothing, if it fails.
@@ -19,6 +21,7 @@ set -euo pipefail
 
 die() { printf ' ✗ %s\n' "$*" >&2; exit 1; }
 ok()  { printf ' ✓ %s\n' "$*"; }
+warn() { printf ' ! %s\n' "$*" >&2; }
 
 [ $# -eq 2 ] || die "usage: $0 --check|--yes <snapshot-dir>"
 mode="$1"
@@ -156,6 +159,27 @@ if [ "$mode" = "--check" ]; then
 
   check_attachments "EPUB" "epubs" "epub" "epub_files"
   check_attachments "snapshot" "snapshots" "html" "snapshot_files"
+
+  # Schema version: report it here too, so --check does not say "restorable" about a snapshot that --yes
+  # from this checkout would refuse. Not fatal: snapshots from older releases are still intact and are
+  # checked this way by upgrade-test.sh and restore-drill.sh.
+  check_expected_rev="$(checkout_alembic_heads || true)"
+  if [ -n "$check_expected_rev" ]; then
+    check_snap_rev="$(snapshot_alembic_rev "$snap" || true)"
+    if [ -z "$check_snap_rev" ]; then
+      warn "could not read alembic_version from $snap/db.dump; scripts/restore.sh --yes from this checkout will refuse it"
+      ok "snapshot $snap is intact, but its schema revision is unknown"
+      exit 0
+    fi
+    if [ "$check_snap_rev" != "$check_expected_rev" ]; then
+      warn "snapshot schema revision ($check_snap_rev) does not match this checkout's migration head ($check_expected_rev)
+   scripts/restore.sh --yes from this checkout will refuse it. Restore it with the release that created it,
+   then upgrade with scripts/deploy.sh (see specs/prod-restore-runbook.md)."
+      ok "snapshot $snap is intact, but restorable only with the release at schema revision $check_snap_rev"
+      exit 0
+    fi
+    ok "snapshot schema revision matches checkout ($check_snap_rev)"
+  fi
   ok "snapshot $snap is restorable"
   exit 0
 fi
