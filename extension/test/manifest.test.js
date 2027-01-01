@@ -21,7 +21,7 @@ for (const browser of ["chrome", "firefox"]) {
     assert.ok(m.optional_host_permissions.length > 0);
     assert.equal(m.content_scripts, undefined, "no persistent content scripts");
     assert.match(m.version, /^\d+\.\d+\.\d+$/);
-    assert.equal(m.homepage_url, "https://biblioflow.pathvector.dev");
+    assert.equal(m.homepage_url, "https://biblitide.storydrift.dev");
     for (const f of [m.action.default_popup, m.options_ui.page]) assert.ok(existsSync(join(root, f)), f);
     for (const iconMap of [m.icons, m.action.default_icon]) {
       assert.ok(iconMap && Object.keys(iconMap).length > 0, "icons declared");

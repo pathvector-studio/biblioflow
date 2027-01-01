@@ -17,7 +17,7 @@ export function buildManifest(browser, version) {
     description: "__MSG_ext_description__",
     author: "Storydrift",
     default_locale: "en",
-    homepage_url: "https://biblioflow.pathvector.dev",
+    homepage_url: "https://biblitide.storydrift.dev",
     version,
     icons: { ...ICONS },
     permissions: [...PERMISSIONS],
