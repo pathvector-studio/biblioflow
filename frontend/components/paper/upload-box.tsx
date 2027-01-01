@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { BookOpenCheck, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { api, describeError, uploadPdf } from "@/lib/api";
+import { api, describeError, describeUploadError, uploadPdf } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useOpenAccessStatus } from "@/lib/queries";
 import type { OpenAccessResult, PaperDetail } from "@/lib/types";
@@ -24,6 +25,7 @@ export function UploadBox({
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorHref, setErrorHref] = useState<string | null>(null);
   const [oaBusy, setOaBusy] = useState(false);
   const [oaMessage, setOaMessage] = useState<string | null>(null);
   const oaStatus = useOpenAccessStatus(canEdit && !!paper.doi);
@@ -31,6 +33,7 @@ export function UploadBox({
 
   async function fetchOpenAccess() {
     setError(null);
+    setErrorHref(null);
     setOaMessage(null);
     setOaBusy(true);
     try {
@@ -47,11 +50,14 @@ export function UploadBox({
   async function upload(file: File | undefined) {
     if (!file) return;
     setError(null);
+    setErrorHref(null);
     setProgress(0);
     try {
       onUploaded(await uploadPdf(file, { workspaceId: paper.workspace_id, paperId: paper.id }, setProgress));
     } catch (e) {
-      setError(describeError(t, e, { 409: t.add.duplicate }));
+      const { message, href } = describeUploadError(t, e, paper.id);
+      setError(message);
+      setErrorHref(href);
     } finally {
       setProgress(null);
     }
@@ -116,7 +122,12 @@ export function UploadBox({
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
+          {error}{" "}
+          {errorHref && (
+            <Link href={errorHref} className="text-primary hover:underline">
+              {errorHref.startsWith("/library") ? t.add.openTrash : t.add.openExisting}
+            </Link>
+          )}
         </p>
       )}
     </div>
