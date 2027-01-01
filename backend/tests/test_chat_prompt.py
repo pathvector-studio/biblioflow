@@ -175,3 +175,11 @@ def test_caddyfile_does_not_buffer_the_api_stream():
     assert "reverse_proxy biblioflow-api:8000" in api
     for other in ("handle /api/v1/papers/upload {", "handle {\n\t\trequest_body"):
         assert "flush_interval" not in _block(text, other)
+
+
+def test_caddyfile_body_limit_413_reports_limit():
+    text = _caddyfile()
+    snippet = _block(text, "(body_limit) {")
+    assert '{"detail":"Request body too large ({args[0]} MiB at most)"}' in snippet
+    upload = _block(text, "handle /api/v1/papers/upload {")
+    assert "import body_limit {$MAX_UPLOAD_MB:50}" in upload

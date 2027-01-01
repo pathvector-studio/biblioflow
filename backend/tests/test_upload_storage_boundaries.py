@@ -78,7 +78,7 @@ async def test_upload_size_limit_counts_the_whole_request_body(login, resolver, 
     _, c = await login("a@example.com")
     for size in (LIMIT + 1, LIMIT):
         r = await upload(c, pdf_of_size(size, ["over"]))
-        assert r.status_code == 413, (size, r.text)
+        assert r.status_code == 413 and "1 MiB" in r.json()["detail"], (size, r.text)
         assert pdf_files(storage.library) == [] and incoming_empty(storage.library)
 
     near = pdf_of_size(LIMIT - 4096, ["near"])

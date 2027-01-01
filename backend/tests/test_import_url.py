@@ -101,7 +101,8 @@ async def test_import_rejections(login, resolver, storage, enqueued, monkeypatch
     state["resp"] = httpx.Response(404, content=b"nope")
     assert (await post(c, "https://example.org/a.pdf")).status_code == 502
     state["resp"] = httpx.Response(200, content=b"%PDF-1.4\n" + b"z" * 3 * 1024 * 1024)
-    assert (await post(c, "https://example.org/a.pdf")).status_code == 413
+    r_big = await post(c, "https://example.org/a.pdf")
+    assert r_big.status_code == 413 and "1 MiB" in r_big.json()["detail"]
     state["resp"] = httpx.Response(200, content=b"%PDF-1.4\n" + b"junk" * 40)
     assert (await post(c, "https://example.org/a.pdf")).status_code == 422
     assert pdf_files(storage.library) == []

@@ -50,7 +50,7 @@
 	@too_large expression `{http.request.header.Content-Length} != "" && int({http.request.header.Content-Length}) > {args[0]} * 1048576`
 	handle @too_large {
 		header Content-Type application/json
-		respond `{"detail":"Request body too large"}` 413
+		respond `{"detail":"Request body too large ({args[0]} MiB at most)"}` 413
 	}
 	request_body {
 		max_size {args[0]}MiB

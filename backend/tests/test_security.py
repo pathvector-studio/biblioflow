@@ -169,6 +169,7 @@ async def test_body_limit_content_length():
         assert (await c.post("/echo", content=b"x" * 1000)).status_code == 200
         r = await c.post("/echo", content=b"x" * 1001)
         assert r.status_code == 413
+        assert "1000 bytes" in r.json()["detail"]
 
 
 async def test_body_limit_streamed_without_content_length():
@@ -179,6 +180,7 @@ async def test_body_limit_streamed_without_content_length():
     async with AsyncClient(transport=ASGITransport(app=_echo_app(1000)), base_url="http://t") as c:
         r = await c.post("/echo", content=gen())
         assert r.status_code == 413
+        assert "1000 bytes" in r.json()["detail"]
 
         async def small():
             yield b"x" * 500
@@ -215,6 +217,26 @@ async def test_app_json_limit_below_upload_limit(monkeypatch):
     assert mw.kwargs["max_bytes"] == JSON_BODY_LIMIT
     assert mw.kwargs["path_limits"] == {UPLOAD_PATH: 50 * 1024 * 1024, **dict.fromkeys(IMPORT_PATHS, IMPORT_BODY_LIMIT)}
     assert mw.kwargs["pattern_limits"] == [(EPUB_UPLOAD_RE, 50 * 1024 * 1024)]
+
+
+async def test_upload_413_reports_configured_max_upload_mb(monkeypatch):
+    from app.core.config import get_settings
+    from app.main import UPLOAD_PATH, create_app
+
+    monkeypatch.setenv("MAX_UPLOAD_MB", "7")
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+            r = await c.post(
+                UPLOAD_PATH,
+                content=b"",
+                headers={"content-length": str(7 * 1024 * 1024 + 1)},
+            )
+    finally:
+        get_settings.cache_clear()
+    assert r.status_code == 413
+    assert r.json() == {"detail": "Request body too large (7 MiB at most)"}
 
 
 async def test_security_headers():

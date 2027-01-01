@@ -159,7 +159,8 @@ async def test_upload_rejections(login, resolver, storage, enqueued):
 async def test_upload_too_large(login, resolver, storage, enqueued):
     _, c = await login("a@example.com")
     big = make_pdf(["big"]) + b"\n%" + b"0" * (2 * 1024 * 1024)
-    assert (await upload(c, big)).status_code == 413
+    r = await upload(c, big)
+    assert r.status_code == 413 and "1 MiB" in r.json()["detail"]
     assert pdf_files(storage.library) == [] and incoming_empty(storage.library)
 
 
