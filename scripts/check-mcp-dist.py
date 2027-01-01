@@ -98,6 +98,12 @@ def main(argv: list[str]) -> int:
                 for key in ("Homepage", "Repository", "Issues", "Changelog"):
                     if key not in urls:
                         errors.append(f"METADATA missing Project-URL: {key}")
+                # The old site name must not come back into what PyPI shows (Project-URLs, README body).
+                for u in msg.get_all("Project-URL", []):
+                    if "pathvector.dev" in u:
+                        errors.append(f"METADATA Project-URL uses the old domain: {u}")
+                if "pathvector.dev" in (msg.get_payload() or ""):
+                    errors.append("METADATA long description (README) mentions the old domain pathvector.dev")
 
     if sdists:
         prefix = f"biblitide_mcp-{expected}/"
