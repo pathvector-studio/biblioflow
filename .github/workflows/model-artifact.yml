@@ -84,7 +84,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/model"
           sha256sum -c SHA256SUMS
-          notes="int8 build of BAAI/bge-m3 at ${REVISION} for BiblioFlow semantic search (model data, not an app release). See README.txt and REPRODUCIBILITY.txt; verify with SHA256SUMS and gh attestation verify."
+          notes="int8 build of BAAI/bge-m3 at ${REVISION} for Biblitide semantic search (model data, not an app release). See README.txt and REPRODUCIBILITY.txt; verify with SHA256SUMS and gh attestation verify."
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \

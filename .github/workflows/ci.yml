@@ -185,7 +185,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uvx zizmor@1.31.1 --format github .github/workflows
 
-  # install.sh (also served at https://biblioflow.pathvector.dev/install.sh): lint, then prepare a checkout of this commit.
+  # install.sh (also served at https://biblitide.storydrift.dev/install.sh): lint, then prepare a checkout of this commit.
   installer:
     runs-on: ubuntu-latest
     steps:
@@ -311,7 +311,7 @@ jobs:
           python3 -m unittest discover -s docs/examples/metadata-enrichment-plugin
       # docs/integrations.md's plugin override with biblioflow-plugins-egress added: `docker compose config` only (no
       # plugin is started and nothing leaves the runner). The plugin is on the plugin and egress networks only, and no
-      # BiblioFlow service joins the egress network, for the default and a second instance.
+      # Biblitide service joins the egress network, for the default and a second instance.
       - name: Metadata plugin egress override
         run: python3 scripts/check-plugin-egress.py
       # The gateway's access and error logs drop credentials (Authorization, Cookie, Cloudflare Access headers),
@@ -400,11 +400,11 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 180
           test "$(docker inspect -f '{{json .NetworkSettings.Networks}}' biblioflow-plugin-stub | jq -r 'keys | join(",")')" = biblioflow-plugins
           test -z "$(docker compose exec -T biblioflow-plugin-stub env | grep -E '^(POSTGRES|REDIS|JWT|DATABASE|LLM|EMBEDDING_API|METADATA_PLUGINS)' || true)"
-      - name: Verify the plugin cannot reach BiblioFlow
+      - name: Verify the plugin cannot reach Biblitide
         env:
           COMPOSE_FILE: docker-compose.yml:.github/plugin-stub/compose.yml
         run: |
-          # Every BiblioFlow service but the worker (which listens on no port): the name does not resolve, or the
+          # Every Biblitide service but the worker (which listens on no port): the name does not resolve, or the
           # connection fails.
           docker compose exec -T biblioflow-plugin-stub python -I -c '
           import socket, sys

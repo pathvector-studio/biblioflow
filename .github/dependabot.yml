@@ -55,7 +55,7 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       # mcp SDK 2.x changes the server API. Deferred until the 1.0 criteria are done (maintainer decision
-      # 2026-11-12), and best done together with publishing biblioflow-mcp on PyPI.
+      # 2026-11-12), and best done together with publishing biblitide-mcp on PyPI.
       - dependency-name: mcp
         update-types: ["version-update:semver-major"]
 
