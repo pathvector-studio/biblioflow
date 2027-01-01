@@ -41,6 +41,15 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
       [ "${BF_FAKE_DUMP_PARTIAL_FAIL:-0}" = 1 ] && { printf 'PGDMP-partial\n'; exit 1; }
       [ "${BF_FAKE_DUMP_EMPTY:-0}" = 1 ] || printf 'PGDMP-fake-dump\n'
       ;;
+    *pg_restore*-t\ alembic_version*)
+      cat >/dev/null
+      [ "${BF_FAKE_SNAP_ALEMBIC_FAIL:-0}" = 1 ] && exit 1
+      printf 'COPY public.alembic_version (version_num) FROM stdin;\n'
+      if [ -n "${BF_FAKE_SNAP_ALEMBIC_REV:-}" ]; then
+        printf '%b\n' "$BF_FAKE_SNAP_ALEMBIC_REV"
+      fi
+      printf '\\.\n'
+      ;;
     *pg_restore*)
       if [ -n "${BF_FAKE_RESTORE_OUT:-}" ]; then
         cat > "$BF_FAKE_RESTORE_OUT"
@@ -48,6 +57,10 @@ if [ "${1:-}" = "compose" ] && [ "${2:-}" = "exec" ]; then
         cat >/dev/null
       fi
       [ "${BF_FAKE_PG_RESTORE_FAIL:-0}" = 1 ] && exit 1
+      case "$cmd" in
+        *biblioflow_restore_check*) [ "${BF_FAKE_CHECK_RESTORE_FAIL:-0}" = 1 ] && exit 1 ;;
+        *) [ "${BF_FAKE_LIVE_RESTORE_FAIL:-0}" = 1 ] && exit 1 ;;
+      esac
       ;;
     *dropdb*|*createdb*)
       ;;
@@ -439,9 +452,70 @@ def test_restore_yes_stops_before_touching_anything_when_the_pre_restore_backup_
     assert "pg_dump produced an empty file" in res.stderr
     calls = _docker_calls(env)
     assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
-    assert not any("pg_restore" in c for c in calls)
+    assert not any("pg_restore" in c and "biblioflow_restore_check" not in c for c in calls)  # live DB untouched
     assert _tree(repo / "data" / "library") == live_before
     assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]
+
+
+def _damage_snapshot(snap: Path, env: dict[str, str], damage: str) -> str:
+    """Break a snapshot the way a failed copy or a bad disk would; return the expected error."""
+    if damage == "missing-pdf":
+        (snap / "library" / "2026" / "sample.pdf").unlink()
+        return "PDF(s) referenced by the database are missing"
+    if damage == "truncated-dump":
+        dump = snap / "db.dump"
+        dump.write_bytes(dump.read_bytes()[:3])
+        env["BF_FAKE_CHECK_RESTORE_FAIL"] = "1"  # pg_restore rejects the cut-off archive
+        return ""
+    if damage == "row-counts":
+        manifest = snap / "MANIFEST"
+        manifest.write_text(manifest.read_text().replace("papers=1\n", "papers=5\n"))
+        return "row counts differ from MANIFEST"
+    if damage == "epub-pair":
+        d = snap / "library" / "epubs" / "abc"
+        d.mkdir(parents=True)
+        (d / "book.epub").write_bytes(b"PK\x03\x04")
+        return "EPUB file(s) are missing or invalid"
+    raise AssertionError(damage)
+
+
+@pytest.mark.parametrize("damage", ["missing-pdf", "truncated-dump", "row-counts", "epub-pair"])
+def test_restore_yes_refuses_a_snapshot_that_fails_the_check_before_touching_anything(
+    tmp_path: Path, damage: str
+) -> None:
+    # A snapshot that --check rejects must not replace live data: rsync --delete would otherwise remove
+    # live PDFs the snapshot lacks, and the API would come back pointing at files that are gone.
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+    (repo / "data" / "library" / "2026" / "newer.pdf").write_bytes(b"%PDF-1.4\nnewer\n")
+    live_before = _tree(repo / "data" / "library")
+    expected_err = _damage_snapshot(snap, env, damage)
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode != 0
+    assert expected_err in res.stderr
+    assert "snapshot failed the restore check; live data was not touched" in res.stderr
+    calls = _docker_calls(env)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    restores = [c for c in calls if "pg_restore" in c]
+    assert restores and all("biblioflow_restore_check" in c for c in restores)  # only the throwaway DB
+    assert "dropdb" in calls[-1] and "biblioflow_restore_check" in calls[-1]
+    assert _tree(repo / "data" / "library") == live_before
+    assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]  # no pre-restore backup either
+
+
+def test_restore_yes_checks_the_snapshot_before_the_pre_restore_backup(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    snap = _make_snapshot(repo, env)
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.index(f"snapshot {snap} is restorable") < res.stdout.index("current state saved before restoring")
+    calls = _docker_calls(env)
+    check = next(i for i, c in enumerate(calls) if "pg_restore" in c and "biblioflow_restore_check" in c)
+    dump = next(i for i, c in enumerate(calls) if "pg_dump" in c)
+    live = next(i for i, c in enumerate(calls) if "pg_restore" in c and "--clean" in c)
+    assert check < dump < calls.index("compose stop biblioflow-api biblioflow-worker") < live
 
 
 def test_restore_yes_db_failure_restarts_services_and_keeps_the_library(tmp_path: Path) -> None:
@@ -449,7 +523,7 @@ def test_restore_yes_db_failure_restarts_services_and_keeps_the_library(tmp_path
     snap = _make_snapshot(repo, env)
     (repo / "data" / "library" / "2026" / "newer.pdf").write_bytes(b"%PDF-1.4\nnewer\n")
     live_before = _tree(repo / "data" / "library")
-    env["BF_FAKE_PG_RESTORE_FAIL"] = "1"
+    env["BF_FAKE_LIVE_RESTORE_FAIL"] = "1"  # the snapshot verifies; the live restore itself fails
 
     res = _restore(repo, env, "--yes", str(snap))
     assert res.returncode != 0
@@ -851,3 +925,106 @@ def test_restore_yes_keeps_backup_keep_policy_for_other_old_snapshots(tmp_path: 
         STAMP,
         f"{STAMP}-01",
     ]
+
+
+# --- restore.sh --yes: alembic_version mismatch detection ----------------------------------------
+
+
+def _copy_real_migrations(repo: Path) -> str:
+    """Copy the repository's real backend/alembic/versions into the sandbox and return its head rev."""
+    src = ROOT / "backend" / "alembic" / "versions"
+    dst = repo / "backend" / "alembic" / "versions"
+    shutil.copytree(src, dst)
+    versions = sorted(p.name for p in dst.glob("*.py") if not p.name.startswith("__"))
+    assert versions
+    return versions[-1].split("_", 1)[0]
+
+
+@pytest.mark.parametrize("snap_rev", ["0009", "0099"])
+def test_restore_yes_refuses_snapshot_with_different_alembic_revision(tmp_path: Path, snap_rev: str) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    expected_rev = _copy_real_migrations(repo)
+    assert snap_rev != expected_rev
+    snap = _make_snapshot(repo, env)
+    (repo / "data" / "library" / "2026" / "newer.pdf").write_bytes(b"%PDF-1.4\nnewer\n")
+    live_before = _tree(repo / "data" / "library")
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = snap_rev
+
+    # --check still accepts older/other-release snapshots (used by upgrade-test.sh and restore-drill.sh).
+    chk = _restore(repo, env, "--check", str(snap))
+    assert chk.returncode == 0, chk.stderr
+
+    Path(env["BF_FAKE_LOG"]).unlink()
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 1
+    assert f"snapshot schema revision ({snap_rev}) does not match this checkout's migration head ({expected_rev})" in res.stderr
+    assert "live data was not touched" in res.stderr
+    assert "scripts/deploy.sh" in res.stderr
+    assert "git checkout --detach" in res.stderr
+
+    calls = _docker_calls(env)
+    assert not any("pg_dump" in c for c in calls)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    assert not any("pg_restore" in c and "--clean" in c for c in calls)
+    assert _tree(repo / "data" / "library") == live_before
+    assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]
+
+
+def test_restore_yes_succeeds_when_snapshot_alembic_revision_matches_checkout(tmp_path: Path) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    expected_rev = _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = expected_rev
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 0, res.stderr
+    assert f"snapshot schema revision matches checkout ({expected_rev})" in res.stdout
+    calls = _docker_calls(env)
+    check = next(i for i, c in enumerate(calls) if "pg_restore" in c and "biblioflow_restore_check" in c)
+    rev_check = next(i for i, c in enumerate(calls) if "pg_restore" in c and "-t alembic_version" in c)
+    dump = next(i for i, c in enumerate(calls) if "pg_dump" in c)
+    live = next(i for i, c in enumerate(calls) if "pg_restore" in c and "--clean" in c)
+    assert check < rev_check < dump < calls.index("compose stop biblioflow-api biblioflow-worker") < live
+    assert (backup_dir / f"{STAMP}-01").is_dir()
+
+
+@pytest.mark.parametrize("mode", ["empty", "error"])
+def test_restore_yes_refuses_when_snapshot_alembic_version_cannot_be_read(tmp_path: Path, mode: str) -> None:
+    repo, backup_dir, env = _sandbox(tmp_path)
+    _copy_real_migrations(repo)
+    snap = _make_snapshot(repo, env)
+    if mode == "empty":
+        env["BF_FAKE_SNAP_ALEMBIC_REV"] = ""
+    else:
+        env["BF_FAKE_SNAP_ALEMBIC_FAIL"] = "1"
+
+    res = _restore(repo, env, "--yes", str(snap))
+    assert res.returncode == 1
+    assert "could not read alembic_version" in res.stderr
+    assert "live data was not touched" in res.stderr
+    calls = _docker_calls(env)
+    assert not any("pg_dump" in c for c in calls)
+    assert not any(c.startswith(("compose stop", "compose start")) for c in calls)
+    assert sorted(p.name for p in backup_dir.iterdir()) == [STAMP]
+
+
+def test_restore_yes_resolves_merge_migration_head(tmp_path: Path) -> None:
+    repo, _, env = _sandbox(tmp_path)
+    versions = repo / "backend" / "alembic" / "versions"
+    versions.mkdir(parents=True)
+    (versions / "__init__.py").write_text("")
+    (versions / "0001_base.py").write_text("revision = '0001'\ndown_revision = None\n")
+    (versions / "0002a_left.py").write_text('revision: str = "0002a"\ndown_revision = "0001"\n')
+    (versions / "0002b_right.py").write_text("revision = '0002b'\ndown_revision = '0001'\n")
+    (versions / "0003_merge.py").write_text('revision = "0003"\ndown_revision = ("0002a", "0002b")\n')
+
+    snap = _make_snapshot(repo, env)
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = "0002a"
+    bad = _restore(repo, env, "--yes", str(snap))
+    assert bad.returncode == 1
+    assert "snapshot schema revision (0002a) does not match this checkout's migration head (0003)" in bad.stderr
+
+    env["BF_FAKE_SNAP_ALEMBIC_REV"] = "0003"
+    good = _restore(repo, env, "--yes", str(snap))
+    assert good.returncode == 0, good.stderr
+    assert "snapshot schema revision matches checkout (0003)" in good.stdout

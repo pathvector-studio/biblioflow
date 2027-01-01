@@ -1,4 +1,4 @@
-// Background (service worker in Chrome, event page in Firefox). The only place that talks to BiblioFlow
+// Background (service worker in Chrome, event page in Firefox). The only place that talks to Biblitide
 // and the only place that reads the PAT. Reads the page only in response to a click in the popup.
 
 import { ApiError, createClient } from "./api.js";
@@ -45,7 +45,7 @@ async function obtainPdf(info, maxBytes) {
   }
   if (!r && info.tabIsPdf) {
     // The built-in viewer does not accept scripts; fetch the tab's own URL with the browser's cookies.
-    // This works only when the URL is on a host the user granted (e.g. the BiblioFlow host); otherwise it fails.
+    // This works only when the URL is on a host the user granted (e.g. the Biblitide host); otherwise it fails.
     try {
       const res = await fetch(info.pdfUrl, { credentials: "include" });
       if (res.ok) {
@@ -69,6 +69,18 @@ async function clientFromSettings() {
   return { s, client: createClient({ baseUrl: s.baseUrl, pat: s.pat, cfClientId: s.cfClientId, cfClientSecret: s.cfClientSecret }) };
 }
 
+// The host permission for the server can be withdrawn after setup (Firefox's add-on permissions page, Chrome's
+// site access). Without it the request fails like an unreachable server, so say what is actually wrong.
+async function requireHostPermission(client) {
+  let granted = true;
+  try {
+    granted = await ext.permissions.contains({ origins: [`${client.origin}/*`] });
+  } catch {
+    granted = true; // cannot tell; let the request itself report the problem
+  }
+  if (!granted) throw new ApiError("no_permission", "host permission missing");
+}
+
 function fail(e) {
   if (e instanceof ApiError) return { ok: false, error: e.code, status: e.status };
   return { ok: false, error: "network" };
@@ -84,6 +96,7 @@ const handlers = {
     const out = { ok: true, configured: Boolean(client), meta: info.meta, pdfCandidate: Boolean(info.pdfUrl), workspaces: [], lastWorkspaceId: "" };
     if (client) {
       try {
+        await requireHostPermission(client);
         out.workspaces = (await client.listWorkspaces()).map((w) => ({ id: w.id, name: w.name, kind: w.kind, role: w.role }));
         out.lastWorkspaceId = s.lastWorkspaceId;
       } catch (e) {
@@ -95,6 +108,7 @@ const handlers = {
 
   async save({ workspaceId }) {
     const { s, client } = await clientFromSettings();
+    await requireHostPermission(client);
     const info = await inspect();
     if (!info.meta.found) return { ok: false, error: "nothing_found" };
     const maxBytes = Math.max(1, Number(s.maxPdfMb) || 50) * 1024 * 1024;

@@ -11,15 +11,18 @@ body.tile {
 }
 .tile h1 { margin: 0; font-weight: 700; line-height: 1.15; }
 .tile p { margin: 0; color: #3a4456; line-height: 1.45; }
+.tile p.by { color: #5a6578; font-weight: 700; letter-spacing: 0.02em; }
 
 .small { width: 440px; height: 280px; padding: 0 32px; gap: 28px; }
 .small .icon { width: 104px; height: 104px; flex: none; }
-.small h1 { font-size: 30px; margin-bottom: 14px; }
+.small h1 { font-size: 30px; margin-bottom: 6px; }
+.small .by { font-size: 13px; margin-bottom: 12px; }
 .small p { font-size: 15px; }
 
 .marquee { width: 1400px; height: 560px; padding: 0 120px; gap: 80px; }
 .marquee .icon { width: 192px; height: 192px; flex: none; }
-.marquee h1 { font-size: 72px; margin-bottom: 20px; }
+.marquee h1 { font-size: 72px; margin-bottom: 8px; }
+.marquee .by { font-size: 24px; margin-bottom: 24px; }
 .marquee .tagline { font-size: 30px; margin-bottom: 36px; }
 .marquee ul { margin: 0; padding: 0; list-style: none; font-size: 26px; color: #2b3446; }
 .marquee li { position: relative; padding-left: 36px; margin: 12px 0; }

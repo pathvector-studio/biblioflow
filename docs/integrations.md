@@ -1,7 +1,7 @@
-# Integrations: connecting other tools to BiblioFlow
+# Integrations: connecting other tools to Biblitide
 
-BiblioFlow has no in-process plugins: nobody else's code runs inside the API, the worker or the web app. Other tools
-work with BiblioFlow **from the outside**, through the documented interfaces below. The design and its reasons are
+Biblitide has no in-process plugins: nobody else's code runs inside the API, the worker or the web app. Other tools
+work with Biblitide **from the outside**, through the documented interfaces below. The design and its reasons are
 in [`specs/plugin-system.md`](../specs/plugin-system.md). Everything on this page is part of the public interface
 (see [RELEASING.md](../RELEASING.md#versioning)): it changes only under semver.
 
@@ -19,20 +19,20 @@ in [`specs/plugin-system.md`](../specs/plugin-system.md). Everything on this pag
 ## The HTTP API and personal access tokens
 
 - Create a token under Settings > API tokens. Choose only the scopes the tool needs: `read:papers`, `write:papers`,
-  `use:ai`. The token is shown once; BiblioFlow keeps only its SHA-256 hash.
+  `use:ai`. The token is shown once; Biblitide keeps only its SHA-256 hash.
 - Send it as `Authorization: Bearer bf_pat_...`. Never put it in a URL.
 - A token reaches every workspace its user can see (there are no per-workspace tokens yet). For a shared bot, a
   separate user that is a member of only the shared workspace limits what the token can touch.
 - Behind Cloudflare Access, the client also sends `CF-Access-Client-Id` / `CF-Access-Client-Secret` of a service
   token (README, "Deployment modes", C).
 - Text that comes from papers (titles, abstracts, body text, notes, annotations) is untrusted data. If you pass it to
-  an LLM, keep it separate from your instructions (BiblioFlow and its MCP server wrap it in
+  an LLM, keep it separate from your instructions (Biblitide and its MCP server wrap it in
   `<paper_context>...</paper_context>` and tell the model not to follow instructions inside).
 
 ## Outgoing webhooks
 
 A workspace **owner** can register up to 10 https URLs under Settings > Webhooks (or
-`/api/v1/workspaces/{id}/webhooks`, session only: a token gets 403, non-owners 404). BiblioFlow then POSTs a small
+`/api/v1/workspaces/{id}/webhooks`, session only: a token gets 403, non-owners 404). Biblitide then POSTs a small
 signed JSON event to each URL when something happens in that workspace. By default no workspace has a webhook and
 nothing is sent anywhere.
 
@@ -79,7 +79,7 @@ releases. Removing a type or a field, or changing a field's type, is a breaking 
   - `X-BiblioFlow-Timestamp`: Unix time in seconds when this attempt was signed
   - `X-BiblioFlow-Event-Id`: the event `id` (the same on every retry: use it to drop duplicates)
   - `X-BiblioFlow-Event`: the event type
-- Any 2xx counts as delivered. BiblioFlow waits at most 10 seconds for each read (5 to connect), 20 seconds
+- Any 2xx counts as delivered. Biblitide waits at most 10 seconds for each read (5 to connect), 20 seconds
   for the whole attempt, and **never reads the response body**; answer at once and do slow work afterwards.
 - Redirects are not followed (a 3xx is a failure).
 - Timeouts, network errors, 5xx, 408, 425 and 429 are retried, 5 attempts in all, after 10 s, 40 s, 160 s and 640 s.
@@ -90,12 +90,12 @@ releases. Removing a type or a field, or changing a field's type, is a breaking 
 - Settings shows the last 50 attempts per webhook: time, event type, attempt, host, status code and outcome. The body,
   the URL path and the secret are never recorded or logged (paths often carry tokens, so the list shows only
   `https://host/…`).
-- Delivery runs in the worker. A slow or broken receiver never delays or fails anything in BiblioFlow itself.
+- Delivery runs in the worker. A slow or broken receiver never delays or fails anything in Biblitide itself.
 
 ### The secret
 
 The secret (`bfwh_…`) is shown once, when the webhook is created or the secret is rotated. Rotating takes effect
-immediately (queued retries are signed with the new one). BiblioFlow needs the original value to sign, so it is stored
+immediately (queued retries are signed with the new one). Biblitide needs the original value to sign, so it is stored
 in the database as is and is therefore **in your backups**: after restoring a backup on another machine, or if a backup
 may have leaked, rotate the secrets.
 
@@ -134,12 +134,12 @@ Compute it over the **raw** body bytes as received (not re-serialized JSON) and 
 
 ## Metadata plugins
 
-A metadata plugin is a small HTTP service in **its own container** that BiblioFlow asks about new papers. It can fill
+A metadata plugin is a small HTTP service in **its own container** that Biblitide asks about new papers. It can fill
 in bibliographic fields that arXiv, Crossref and Semantic Scholar left empty, from any source you choose (a lab
 database, DBLP, INSPIRE, CiNii …). The **administrator** adds plugins with a compose override file and
 `METADATA_PLUGINS` in `.env`; workspace owners cannot add, choose or turn them off, and they apply to every
 workspace. By default `METADATA_PLUGINS` is empty: no plugin is asked and nothing is sent. The design is in
-[`specs/plugin-stage2-metadata.md`](../specs/plugin-stage2-metadata.md). BiblioFlow does not ship plugins of its own.
+[`specs/plugin-stage2-metadata.md`](../specs/plugin-stage2-metadata.md). Biblitide does not ship plugins of its own.
 
 ### What it does
 
@@ -149,7 +149,7 @@ workspace. By default `METADATA_PLUGINS` is empty: no plugin is asked and nothin
 - It fills **only empty fields**: `doi`, `arxiv_id`, `year`, `venue`, `publisher`, `abstract`, and `authors` when
   there are none. A field with a value is **never overwritten**, whether the value came from the default lookup, from
   the user, or from another plugin. The title, identifier, citekey, item type, file path, tags, notes and status
-  never change. A BibTeX entry BiblioFlow generated is rebuilt from the filled fields; one imported from a
+  never change. A BibTeX entry Biblitide generated is rebuilt from the filled fields; one imported from a
   bibliography file is kept.
 - Priority is the order in `METADATA_PLUGINS`: for each field, the first plugin that answered wins; later plugins
   fill only what is still empty.
@@ -167,14 +167,14 @@ workspace. By default `METADATA_PLUGINS` is empty: no plugin is asked and nothin
   lookup sends to arXiv, Crossref and Semantic Scholar. If the plugin calls a service on the internet, that service
   receives it too. Titles of private documents are sent as well; there is no per-workspace switch.
 - Never sent: the workspace, the user, the paper's id, tags, notes, the internal identifier, any token, cookie,
-  password or API key of BiblioFlow, or `CROSSREF_MAILTO`.
+  password or API key of Biblitide, or `CROSSREF_MAILTO`.
 
 ### The protocol (version `1`)
 
 The plugin answers two requests. The JSON Schema of both bodies is
 [`docs/api/plugin-protocol.json`](api/plugin-protocol.json); CI checks it like the API.
 
-- `GET /healthz`: 200 when the plugin is up (for the container's health check; BiblioFlow does not call it).
+- `GET /healthz`: 200 when the plugin is up (for the container's health check; Biblitide does not call it).
 - `POST /resolve` with `Content-Type: application/json`:
 
   ```json
@@ -203,10 +203,10 @@ The plugin answers two requests. The JSON Schema of both bodies is
 
   `results` is required and `[]` means "not found". Only the first result is used; its `title` is required, the
   other fields (`doi`, `arxiv_id`, `authors`, `year`, `venue`, `abstract`, `publisher`) are optional. Other
-  properties (`query`, `kind`, `bibtex`, `source` …) are ignored, so the output of BiblioFlow's own lookup is accepted
+  properties (`query`, `kind`, `bibtex`, `source` …) are ignored, so the output of Biblitide's own lookup is accepted
   as is. The answer is checked like user input (lengths as in `PATCH /papers/{id}`, no control characters); a bad
   answer is ignored as a whole.
-- `/resolve` must only read (no side effects) and must accept the same request more than once: BiblioFlow may ask
+- `/resolve` must only read (no side effects) and must accept the same request more than once: Biblitide may ask
   again after a failure. Ignore request properties you do not know; new ones are added in minor releases. A breaking
   change of the protocol is announced under "Breaking" in the changelog and `version` goes up.
 
@@ -236,7 +236,7 @@ The plugin answers two requests. The JSON Schema of both bodies is
      biblioflow-plugin-labdb:
        image: registry.example.com/labdb-resolver@sha256:<digest>
        container_name: ${BF_INSTANCE:-biblioflow}-plugin-labdb
-       env_file: plugins/labdb.env          # this plugin's own settings only; never BiblioFlow's .env
+       env_file: plugins/labdb.env          # this plugin's own settings only; never Biblitide's .env
        user: "1000:1000"
        read_only: true
        tmpfs: [/tmp]
@@ -261,7 +261,7 @@ The plugin answers two requests. The JSON Schema of both bodies is
 
 ### The network and SSRF
 
-- The plugin network `biblioflow-plugins` is internal (no internet) and, of BiblioFlow's containers, **only the
+- The plugin network `biblioflow-plugins` is internal (no internet) and, of Biblitide's containers, **only the
   worker** is on it. The worker listens on no port, so a plugin cannot reach the API, the web app, the gateway, the
   database, Valkey or the embedder. Do not put a plugin on `biblioflow-edge` (the API is there, and it trusts
   forwarded client addresses) or on `biblioflow-internal` (the database and Valkey).
@@ -274,9 +274,9 @@ The plugin answers two requests. The JSON Schema of both bodies is
       driver: bridge
   ```
 
-  From there it can also reach your host and LAN: BiblioFlow's own SSRF checks do not apply to what the plugin
+  From there it can also reach your host and LAN: Biblitide's own SSRF checks do not apply to what the plugin
   does. Only run plugins whose code you trust.
-- BiblioFlow sends requests only to the URLs in `METADATA_PLUGINS`; users and plugin answers cannot change where it
+- Biblitide sends requests only to the URLs in `METADATA_PLUGINS`; users and plugin answers cannot change where it
   connects, and the query never becomes part of a URL. Loopback and link-local IP addresses (including
   `169.254.169.254`) are refused at startup, proxy environment variables are ignored, and redirects are not
   followed.
@@ -285,10 +285,10 @@ The plugin answers two requests. The JSON Schema of both bodies is
   environment variables are off for plugin calls). The worker then logs `the TLS certificate was not trusted` for
   that plugin, and each paper is retried and finally left as it is. On the plugin network, which has no internet
   access and only the worker on it, use an `http` URL to the plugin container; if the plugin talks to a lab server
-  with a private CA, give that CA to the plugin, not to BiblioFlow.
+  with a private CA, give that CA to the plugin, not to Biblitide.
 - **Pin the image by digest** (`image: …@sha256:…`), not by a tag that can move, and update it deliberately, the way
-  BiblioFlow pins its own images.
-- The plugin's own API keys go in its own env file (`plugins/<name>.env`, kept out of git), never in BiblioFlow's
-  `.env`: that file is loaded into the API and the worker. No BiblioFlow credential (tokens, the database or Valkey
+  Biblitide pins its own images.
+- The plugin's own API keys go in its own env file (`plugins/<name>.env`, kept out of git), never in Biblitide's
+  `.env`: that file is loaded into the API and the worker. No Biblitide credential (tokens, the database or Valkey
   password, the JWT key, LLM or embedding keys, webhook secrets) is given to a plugin, and a plugin cannot write to
-  BiblioFlow; it only answers.
+  Biblitide; it only answers.

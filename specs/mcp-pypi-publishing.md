@@ -12,7 +12,7 @@
 - **パッケージメタデータ (`mcp/pyproject.toml`)**:
   - `name = "biblioflow-mcp"`、`version` は `VERSION`（`0.5.0`）と `scripts/version.py` で同期済み
   - `requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`（PEP 639 準拠、非推奨 `License ::` classifier なし）
-  - `authors = [{ name = "pathvector-studio" }]`（個人メールなし）
+  - `authors = [{ name = "storydrift" }]`（個人メールなし）
   - `classifiers`（`Development Status :: 4 - Beta`, `Environment :: Console`, `Intended Audience :: Science/Research`, `Operating System :: OS Independent`, Python 3 / 3.11〜3.13, `Topic :: Scientific/Engineering`）
   - `[project.urls]`（`Homepage`, `Documentation`, `Repository`, `Issues`, `Changelog`）
   - `[project.scripts]` に `biblioflow-mcp = "biblioflow_mcp.__main__:main"`
@@ -49,7 +49,7 @@
 - [ ] **Pending Publisher（Trusted Publishing）の登録**:
   - PyPI の **Your account → Publishing → Add a new pending publisher** で以下を登録する（API トークンは発行・保存しない）:
     - **PyPI Project Name**: `biblioflow-mcp`
-    - **Owner**: `pathvector-studio`
+    - **Owner**: `storydrift`
     - **Repository name**: `biblioflow`
     - **Workflow name**: `publish-mcp.yml`
     - **Environment name**: `pypi`

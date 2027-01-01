@@ -2,7 +2,7 @@
 # Run a command with the variables of an env file that lives outside the repository.
 #
 #   scripts/with-env.sh ~/.config/biblioflow/cloudflare.env -- scripts/cloudflare-access.sh papers.example.com you@example.com
-#   scripts/with-env.sh ~/.config/biblioflow/mcp.env -- uv run --directory mcp biblioflow-mcp
+#   scripts/with-env.sh ~/.config/biblioflow/mcp.env -- uv run --directory mcp biblitide-mcp
 #
 # If the file holds 1Password references (KEY=op://vault/item/field), the command runs under `op run`, which
 # resolves them and masks the values in the command's output. Otherwise the file is read as plain KEY=value lines.

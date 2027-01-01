@@ -11,10 +11,10 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 ### `mcp/`（`biblioflow-mcp`）
 - `mcp/pyproject.toml`（#134 で整備済み）:
-  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`、`authors = [{ name = "pathvector-studio" }]`、`keywords`、`classifiers`、`[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、ビルドバックエンドは `hatchling`（`[tool.hatch.build.targets.sdist]` の `only-include` で配布対象を明示、`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
+  - `name = "biblioflow-mcp"`、`version = "0.4.0"`、`requires-python = ">=3.11"`、`license = "MIT"`、`license-files = ["LICENSE"]`、`authors = [{ name = "storydrift" }]`、`keywords`、`classifiers`、`[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、ビルドバックエンドは `hatchling`（`[tool.hatch.build.targets.sdist]` の `only-include` で配布対象を明示、`packages = ["src/biblioflow_mcp"]`）、エントリポイントは `biblioflow-mcp = "biblioflow_mcp.__main__:main"`。
   - `mcp/LICENSE`（ルート `LICENSE` と同一）を同梱済み。
   - 実行時依存は `mcp>=1.2,<2` と `httpx>=0.27` の 2 つのみ。
-- `mcp/README.md`: #134 で単体完結の説明に拡充済み。PyPI 公開前のため、導入コマンドは `README.md` 本体と同じ `git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp` 形式を案内し、PyPI 公開後に `uvx biblioflow-mcp` へ切り替える（R6）。
+- `mcp/README.md`: #134 で単体完結の説明に拡充済み。PyPI 公開前のため、導入コマンドは `README.md` 本体と同じ `git+https://github.com/storydrift/biblioflow#subdirectory=mcp` 形式を案内し、PyPI 公開後に `uvx biblioflow-mcp` へ切り替える（R6）。
 - 版の同期: `scripts/version.py` の `COPIES` に `mcp/pyproject.toml` と `mcp/uv.lock` が含まれており、`VERSION` と同期・CI 検査されている。
 - CI・ワークフロー:
   - `.github/workflows/ci.yml` の `mcp` ジョブは `uv sync --frozen`・`ruff check`・`pytest` に加え、`uv build`・`scripts/check-mcp-dist.py`・隔離 venv への wheel インストールとエントリポイントのスモーク確認まで実施済み（#134）。`audit.yml` の `audit-mcp` は `pip-audit` とライセンス検査を行う。
@@ -22,7 +22,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 ### `extension/`（BiblioFlow Clipper）
 - `extension/manifest.mjs`（#134 で整備済み）:
-  - Manifest V3、`default_locale: "en"`（`_locales/{en,ja}/messages.json` のキー一致をテスト済み）、`homepage_url: "https://biblioflow.pathvector.dev"`、`icons`（`16`/`48`/`96`/`128`、`extension/icons/icon-{16,48,96,128}.png` を配置済み）、`action.default_icon`、`permissions: ["activeTab", "scripting", "storage"]`、`optional_host_permissions: ["https://*/*", "http://*/*"]`。インストール時の `host_permissions` や常駐 `content_scripts` はない。
+  - Manifest V3、`default_locale: "en"`（`_locales/{en,ja}/messages.json` のキー一致をテスト済み）、`homepage_url: "https://biblitide.storydrift.dev"`（#380 で旧ドメインから変更）、`icons`（`16`/`48`/`96`/`128`、`extension/icons/icon-{16,48,96,128}.png` を配置済み）、`action.default_icon`、`permissions: ["activeTab", "scripting", "storage"]`、`optional_host_permissions: ["https://*/*", "http://*/*"]`。インストール時の `host_permissions` や常駐 `content_scripts` はない。
   - Chrome: `minimum_chrome_version: "110"`、`background: { service_worker: "src/background.js", type: "module" }`。
   - Firefox: `background: { scripts: ["src/background.js"], type: "module" }`、`browser_specific_settings.gecko: { id: "{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}", strict_min_version: "140.0", data_collection_permissions: { required: ["none"] } }`、`browser_specific_settings.gecko_android: { strict_min_version: "142.0" }`（2026-12-30、`data_collection_permissions` に対応する最初の版。Firefox ESR 128 以前は対象外）。
 - ストア提出資料（#134 で文案を整備済み）:
@@ -30,9 +30,16 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
   - `extension/store/screenshots/` にスクリーンショット 3 枚（`1280×800`）と小プロモタイル（`440×280`）を配置済み（R10）。
   - **残っているもの**: Firefox 実機での動作確認（R11。事前確認手順書は #179 で本書に追加済み、実機確認は未実施）。
 - ビルドと供給網検査:
-  - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblioflow-clipper-{chrome,firefox}-{version}.zip`）を生成する。
+  - `extension/package.json` は依存ゼロ。`extension/build.mjs` が `../VERSION` から `x.y.z` を読み取り（`-rc.N` を除去）、決定的な zip（`biblitide-clipper-{chrome,firefox}-{version}.zip`）を生成する。
   - `scripts/check-extension.mjs`（`audit.yml` の `audit-extension` で実行）は依存ゼロと zip 内ファイルのホワイトリスト（`ALLOWED`、`icons/icon-(16|48|96|128)\.png` を許可し `store/` は除外）を検証する。`scripts/check-extension.mjs` と `ci.yml` の `extension` ジョブも `readVersion()` を使うよう #134 で統一済み。
-  - 2026-12-15 の CWS 提出用 zip 作成・検証（v1 基準 6-2 準備、版 `0.4.0`）: `node extension/build.mjs` で `extension/dist/biblioflow-clipper-chrome-0.4.0.zip`（23,302 B、Firefox 版は 23,393 B）を生成し、`node scripts/check-extension.mjs`（Chrome/Firefox 各 20 ファイル、依存ゼロ・ホワイトリスト通過）と `node --test 'extension/test/*.test.js'`（30/30 成功）を通した。`python3 -m zipfile -l` で Chrome 版の中身（計 20 ファイル、非圧縮計 48,602 B: `manifest.json` 918 B、`_locales/{en,ja}/messages.json` 2 件、`icons/icon-{16,48,96,128}.png` 4 件、`popup.{html,js}`・`options.{html,js}`・`ui.css` 5 件、`src/{api,background,bytes,extract,page,save,settings,ui}.js` 8 件）を確認し、秘密・個人情報・不要ファイル（`test/`・`store/`・ソースマップ等）がないことを確かめた。zip は `extension/dist/`（`.gitignore` 対象）に残しコミットしない。
+  - 2026-12-15 の CWS 提出用 zip 作成・検証（v1 基準 6-2 準備、版 `0.4.0`）: `node extension/build.mjs` で `extension/dist/biblitide-clipper-chrome-0.4.0.zip`（23,302 B、Firefox 版は 23,393 B）を生成し、`node scripts/check-extension.mjs`（Chrome/Firefox 各 20 ファイル、依存ゼロ・ホワイトリスト通過）と `node --test 'extension/test/*.test.js'`（30/30 成功）を通した。`python3 -m zipfile -l` で Chrome 版の中身（計 20 ファイル、非圧縮計 48,602 B: `manifest.json` 918 B、`_locales/{en,ja}/messages.json` 2 件、`icons/icon-{16,48,96,128}.png` 4 件、`popup.{html,js}`・`options.{html,js}`・`ui.css` 5 件、`src/{api,background,bytes,extract,page,save,settings,ui}.js` 8 件）を確認し、秘密・個人情報・不要ファイル（`test/`・`store/`・ソースマップ等）がないことを確かめた。zip は `extension/dist/`（`.gitignore` 対象）に残しコミットしない。
+  - 2027-01-01 の AMO 提出用 zip 作成・検証（v1 基準 6-3 の前倒し準備、版 `0.5.3`、main `dfddda3` + 本 PR。**提出はしていない**）:
+    - `node extension/build.mjs` で `extension/dist/biblitide-clipper-firefox-0.5.3.zip`（27,196 B、sha256 `4a30346675cb562de917f1e2cb921884077f0de0f1f66894f1d5cbc5648c48c6`。zip は決定的だが、中身を変えれば値も変わる）を生成。`node scripts/check-extension.mjs`（Chrome/Firefox 各 20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（161/161 成功）。
+    - `extension/dist/firefox/manifest.json`: `name`/`description` は `__MSG_ext_name__`/`__MSG_ext_description__`（en・ja とも「Biblitide Clipper」「… Biblitide サーバー …」）、`author: "Storydrift"`、`homepage_url: "https://biblitide.storydrift.dev"`、`version: "0.5.3"`、`gecko.id` は従来どおり、`strict_min_version: "140.0"`、`gecko_android.strict_min_version: "142.0"`、`data_collection_permissions: { required: ["none"] }`。
+    - 同梱ファイル（`python3 -m zipfile -l`）: 20 ファイル（`manifest.json` 1,227 B、`_locales/{en,ja}/messages.json`、`icons/icon-{16,48,96,128}.png`、`popup.{html,js}`・`options.{html,js}`・`ui.css`、`src/{api,background,bytes,extract,page,save,settings,ui}.js`）。`test/`・`store/`・ソースマップなし。
+    - `npx -y web-ext@10.10.0 lint --source-dir extension/dist/firefox`（Node 24.19.0、一時実行で依存は足さない）: **エラー 0・通知 0・警告 0**。`--self-hosted=false`（AMO 掲載の前提）でも同じ。メタデータの `unknownMinifiedFiles` に `src/settings.js`・`src/ui.js`（どちらも 15〜17 行・約 600 B の小さいファイル）が出るが、警告ではなく、ミニファイしていない素のソースであることは `reviewer-notes.md` の説明どおり。
+    - 旧名・旧ドメイン: 展開したパッケージを `biblioflow|pathvector` で検索し、`src/api.js`・`src/background.js` のコメント 3 箇所と内部エラーメッセージ 1 箇所（`not a BiblioFlow API response`。UI はエラーコードから文言を出すので利用者には表示されない）に残っていたので Biblitide に直した。修正後はパッケージ内 0 件。掲載文面（`extension/store/listing-{en,ja}.md`・`privacy.md`・`reviewer-notes.md`）の旧名は「旧 BiblioFlow Clipper」の説明と、インストーラの実在する既定値（`~/biblioflow`、`BIBLIOFLOW_SEMANTIC_SEARCH`、コンテナ `biblioflow-api`）だけで、直さない。
+    - 提出前に残るもの: スクリーンショットの撮り直し（`extension/store/screenshots/capture/CAPTURE.md`、旧名が写っている）、R11 の Firefox 実機確認、公開ページ `https://biblitide.storydrift.dev/privacy` の内容が `privacy.md` と一致していることの確認、提出時点の main で上の手順をやり直すこと。
 
 ---
 
@@ -42,7 +49,7 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 
 - [x] R1: **`mcp/pyproject.toml` と同梱ファイルの整備**:
   - `mcp/LICENSE`（ルート `LICENSE` と同一の MIT 本文）を配置し、`pyproject.toml` に `license = "MIT"`・`license-files = ["LICENSE"]` を明記する（sdist と wheel の `.dist-info/licenses/` の両方にライセンスが入るようにする）。
-  - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "pathvector-studio" }]`（個人メールアドレスは入れない）を追記する。
+  - `[project.urls]`（`Homepage`, `Repository`, `Issues`, `Changelog`）、`keywords`、`classifiers`、`authors = [{ name = "storydrift" }]`（個人メールアドレスは入れない）を追記する。
   - `[tool.hatch.build.targets.sdist]` で配布対象を明示（`src/biblioflow_mcp`, `README.md`, `LICENSE`, `pyproject.toml`）し、`uv.lock` や開発用ファイルが不要に混入しないようにする（`tests/` を含めるかは保守者の判断に従う）。
 - [x] R2: **PyPI 向け `mcp/README.md` の充実**:
   - 単体で導入できるよう、概要、`uvx` / `pipx` / Claude Code（`claude mcp add`）での登録例（PyPI 公開前は `README.md` と同じ `git+` 形式を案内し、公開後に R6 で `uvx biblioflow-mcp` へ切替）、必要な環境変数（`BIBLIOFLOW_URL`, `BIBLIOFLOW_TOKEN`, 任意の `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`）、提供ツール一覧、プライバシー・プロンプトインジェクション対策（`<paper_context>`）、リポジトリとセキュリティ報告先（`SECURITY.md`）へのリンクを英語で記載する。
@@ -170,7 +177,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 | Firefox AMO の `data_collection_permissions` 未宣言によるリジェクト | AMO | R7 で `browser_specific_settings.gecko.data_collection_permissions: { required: ["none"] }` を宣言し、`web-ext lint` エラー 0・警告 0 を確認した（R8、2026-12-30）。ユーザーが指定した自身のサーバーへの送信は「開発者によるデータ収集」ではない旨をプライバシーポリシーと審査メモに明記する。 |
 | 難読化・外部スクリプト疑い（AMO のソースコード提出要求 / CWS のリモートコード禁止） | CWS / AMO | 依存ゼロ・トランスパイルなし・ミニファイなしの素の ES modules であり、公開 GitHub リポジトリ（MIT）と同一であることを明記する。`scripts/check-extension.mjs` の存在も根拠になる。 |
 | CWS のデベロッパー登録・本人確認・EU DSA（Trader 区分） | CWS | 保守者アカウント側の手続き。無料・非商用の個人／OSS 配布として適切な区分を選択する。 |
-| プライバシーポリシーの公開 URL 必須 | CWS / AMO | `https://biblioflow.pathvector.dev/privacy` に公開済み（2026-12-30）。`extension/store/privacy.md` を変えたら公開ページも同じ内容に更新する。 |
+| プライバシーポリシーの公開 URL 必須 | CWS / AMO | `https://biblitide.storydrift.dev/privacy` に公開済み（2026-12-30。旧ドメインからはリダイレクト。掲載文面・審査メモは新ドメインを記載）。`extension/store/privacy.md` を変えたら公開ページも同じ内容に更新する。 |
 | CWS「Privacy practices」のデータ使用の申告と挙動の不一致による差し戻し | CWS | 案 A で確定（2026-12-30）: 送信先は利用者自身のサーバーだけだが、`Website content` と `Authentication information`（PAT・Cloudflare Access のサービストークン）にチェックする。回答は `extension/store/cws-privacy-form.md`、同じ説明を `privacy.md` に書いた。 |
 
 ---
@@ -183,16 +190,16 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 2. ~~新規ワークフロー・新規 Action の承認~~: `.github/workflows/publish-mcp.yml`（タグ push＋Environment `pypi` の承認ゲート）と `pypa/gh-action-pypi-publish`（SHA 固定）は 2026-12-30 に確定。
 3. **PyPI 側の準備と公開**:
    - PyPI アカウント作成・2FA 有効化・パッケージ名 `biblioflow-mcp` の空き確認。
-   - PyPI の Trusted Publishers（Pending Publisher）登録（リポジトリ `pathvector-studio/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
+   - PyPI の Trusted Publishers（Pending Publisher）登録（リポジトリ `storydrift/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
    - GitHub リポジトリ設定での `pypi` Environment 作成と Required reviewers 設定。
    - 初回および各リリース時の公開承認（および公開後の `uvx biblioflow-mcp` 動作確認）。
 4. **Chrome Web Store 側の準備と提出**:
    - Chrome Web Store デベロッパーアカウント登録（初回 $5・本人確認・EU DSA 設定）。
-   - `biblioflow-clipper-chrome-<version>.zip` のアップロード、掲載文面・プライバシー開示・アセットの入力、審査提出・差し戻し対応。
+   - `biblitide-clipper-chrome-<version>.zip` のアップロード、掲載文面・プライバシー開示・アセットの入力、審査提出・差し戻し対応。
 5. **Firefox AMO 側の準備と提出**:
    - Mozilla Add-ons (AMO) デベロッパーアカウント作成。
-   - `biblioflow-clipper-firefox-<version>.zip` のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、審査提出・差し戻し対応。
-6. **プライバシーポリシー公開ページ**: `https://biblioflow.pathvector.dev/privacy` に公開済み（2026-12-30）。`extension/store/privacy.md` を変えたときの公開ページの更新（`biblioflow-web` の `main` マージ＝本番サイト公開）は毎回保守者承認。2026-12-30 の PR で「Data the Extension Handles on Your Behalf」節を足したので、提出前に公開ページへ反映が要る。
+   - `biblitide-clipper-firefox-<version>.zip` のアップロード、掲載文面・プライバシーポリシー・審査メモの入力、審査提出・差し戻し対応。
+6. **プライバシーポリシー公開ページ**: `https://biblitide.storydrift.dev/privacy` に公開済み（2026-12-30）。`extension/store/privacy.md` を変えたときの公開ページの更新（`biblioflow-web` の `main` マージ＝本番サイト公開）は毎回保守者承認。2026-12-30 の PR で「Data the Extension Handles on Your Behalf」節を足したので、提出前に公開ページへ反映が要る。
 
 ---
 
@@ -216,7 +223,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 - [x] `.github/workflows/publish-mcp.yml` が `zizmor`（全 Action の SHA 固定、`persist-credentials: false`、ジョブ分離、最小権限）を通る（安定タグ push ＋ `workflow_dispatch`、Environment `pypi` の承認ゲート。2026-12-30 確定）。
 - [x] `extension/manifest.mjs` にアイコン定義（16/48/128）、`homepage_url`、Firefox の `data_collection_permissions: { required: ["none"] }` が入り、`node --test 'extension/test/*.test.js'` が通る。
 - [x] `node extension/build.mjs` で Chrome / Firefox の zip が生成され、`node scripts/check-extension.mjs`（依存ゼロ・zip 内ファイルホワイトリスト、store 素材の混入なし）が通る。
-- [ ] Firefox 向けビルドに対して `web-ext lint` がエラー 0・警告 0 で通る。
+- [x] Firefox 向けビルドに対して `web-ext lint` がエラー 0・警告 0 で通る（2026-12-30、0.5.3 でも 2027-01-01 に再確認）。
 - [x] `extension/store/` に EN/JA の掲載文面・プライバシー開示文案・審査担当者向けメモ・スクリーンショット（`1280×800`）が揃い、`scripts/check-private-info.py` が通る（個人情報・実ホスト名・トークンの写り込みなし）。
 - [ ] Firefox 実機での動作確認（ホスト権限許可・OA 論文の PDF つき保存・未購読論文の wishlist 保存）が完了し、記録されている。
 
@@ -231,7 +238,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 ## 承認時に決めること（2026-12-30 に確定）
 保守者指示（2026-12-30「通らない要因はどんどん排除して」、推奨案で進めてよい）により、次のとおり確定した。
 1. **PyPI 公開ワークフローのトリガー**: 安定タグ（`vX.Y.Z`）の push で自動起動し、GitHub Environment `pypi` の Required reviewers の承認で公開する。`workflow_dispatch` は予備（R5）。Environment `pypi` の作成と PyPI の Pending Publisher 登録は保守者の残作業（`specs/mcp-pypi-publishing.md` Step B・C）。
-2. **プライバシーポリシーの公開 URL**: `https://biblioflow.pathvector.dev/privacy`（2026-12-30 公開済み）。
+2. **プライバシーポリシーの公開 URL**: `https://biblitide.storydrift.dev/privacy`（2026-12-30 公開済み）。
 3. **Firefox の `strict_min_version`**: `"140.0"`、Android は `gecko_android.strict_min_version: "142.0"`（`web-ext lint` 警告 0。Firefox ESR 128 以前は対象外）。
 4. **拡張のアイコンデザイン**: R7 で `extension/icons/` を用意済み。
 5. **ストア審査時のデモ環境**: 用意しない。`extension/store/reviewer-notes.md`（サーバーなしの確認・ローカルでの立て方・テスト手順・スクリーンショットの対応表・権限の理由）で審査してもらう。

@@ -30,6 +30,7 @@
    - 中身: `install.sh` で別インスタンス（既定 `biblioflow-drill`、ポート 3097。`DRILL_INSTANCE`・`DRILL_PORT`・`DRILL_WORK` で変更）を立て、ユーザー 2 人・共有ワークスペース・PDF 3 本・書誌のみ 1 件・注釈・タグ・ノート・PAT を入れ、そのインスタンス自身の `scripts/backup.sh` でバックアップ → **DB のボリューム・Valkey・`data/library` を消して空で起動し直す** → そのインスタンス自身の `scripts/restore.sh --check` と `--yes` で戻し、全テーブルの行のチェックサム・全ファイルの sha256・両ユーザーの API での見え方・復元前の Cookie と PAT・パスワードでのログイン・キーワード検索が元どおりかを確かめる。結果と所要時間は `.restore-drill/report.md`。
    - 安全装置: インスタンス名が `biblioflow`・`*prod*` のとき、ポートが使用中のとき、同名のコンテナがあるとき、作業ディレクトリが `~/srv` の下のときは何もせずに止まる。`docker compose` は毎回、プロジェクト名がドリルのものかを確かめてから呼ぶ。gateway のイメージは `compose.drill.yml` で別のタグにする（標準の compose は `biblioflow-gateway:local` をインスタンス間で共有するため、ビルドし直すと開発環境・本番が次に作り直されたときに影響する。runbook 7.2）。
    - **失敗したら本番の作業はしない**。原因を直して PR にするのが先。
+   - 本番のスナップショットがいま動いている版より古いスキーマのもの（版を上げる前のバックアップ）なら、そのまま `--yes` せず、H 章の `scripts/restore-drill.sh cross <その版>` で手順を通してから、runbook 5 章 E の順（旧版で戻す → `deploy.sh` で上げる）で行う。
 2. **確認に使うものを用意する**（runbook 1 章の 4）:
    - ブラウザでログインできる本番のアカウント（パスワードマネージャから）。
    - 既存の `read:papers` 付き PAT を、ヘッダーファイル（mode 600、`Authorization: Bearer ...` の 1 行）として本番の clone の**外**に置く（例: `<EVIDENCE_DIR>/pat.header`）。**これから取るスナップショットより前に作られた PAT** であること。
@@ -165,7 +166,40 @@ runbook 6 章のテンプレートに、次を足して `STATUS.md`（親セッ�
 
 ---
 
-## H. 保守者が手で行うこと（自動化していない・できないもの）
+## H. 旧版のバックアップから現行版への復元（`scripts/restore-drill.sh cross`）
+
+本番のディスクを失い（または新しいマシンに移し）、手元に**古いリリースで取ったバックアップ**しかないまま、現行版で動かしたい場合のドリル。G 章のドリルは同じ版での往復、`scripts/upgrade-test.sh`・`scripts/verify-upgrade-paths.sh` はデータを残したままのアップグレードと巻き戻しを検査する。どちらも「古い版のスナップショット → 全消去 → 現行版で稼働」の組み合わせは通していなかった。
+
+```bash
+scripts/restore-drill.sh cross            # 既定: HEAD とマイグレーションが違う最新のリリースタグ（2026-12-31 時点で v0.4.0 = 0009）
+scripts/restore-drill.sh cross v0.4.0     # 旧版を指定
+DRILL_PROBE=0 scripts/restore-drill.sh cross   # 近道の試行（下の 2）を飛ばす
+scripts/restore-drill.sh down
+```
+
+- 終点は**このチェックアウトの HEAD のコミット**（コミット済みの内容だけ。未コミットの変更は report に注記される）。旧版のインスタンスにはこのチェックアウトから fetch し、**旧版自身の `scripts/deploy.sh`** で上げる（利用者が実際に通る経路）。インスタンス名・ポート・作業ディレクトリ・安全装置は G 章のドリルと同じ。
+- 流れ:
+  1. 旧版を入れ、G 章と同じ偽データ（ユーザー 2・共有ワークスペース・PDF 3・書誌のみ 1・注釈・タグ・ノート・PAT）を入れ、旧版の `backup.sh` で取る。スナップショットの中の `alembic_version` が旧版の head であることを確かめる。
+  2. **近道の試行**: 全消去 → 現行版で空のまま起動（head まで移行済み）→ 現行版の `restore.sh --yes <旧スナップショット>`。手順書では推奨していない操作なので、失敗してよい。ただし、失敗したなら API が起動し、DB が head のまま空であること（壊していないこと）、成功したなら API の見え方が元どおりであることを確かめる。どちらでもなければドリルは失敗。
+  3. **文書の手順**（`RELEASING.md` の Rolling back、runbook 5 章 E）: 全消去 → 旧版で空のまま起動 → 旧版の `restore.sh --check`・`--yes` → 全テーブルの行のチェックサムと全ファイルの sha256 がバックアップ直後と一致 → 旧版の `deploy.sh <HEAD>`。
+  4. 確認: ファイルの sha256 が一致、`alembic current` が HEAD の head、バックアップより前の Cookie 2 つと PAT、両ユーザーの API での見え方（論文・項目・タグ・ノート・注釈・配信される PDF・ワークスペース・キーワード検索・ワークスペースの分離）、パスワードでのログイン・ログアウト・member のログイン、現行版の `restore.sh --check` が旧スナップショットを通すこと、上げた後に取ったバックアップが HEAD の版で `--check` を通ること。
+
+### H.1 2026-12-31（`scripts/restore-drill.sh cross`、v0.4.0 → `86a6b49`〔main、v0.5.2 と同じスキーマ〕、macOS arm64・Docker 29.10.2）
+- **スナップショット**: v0.4.0 の `backup.sh`、`alembic_version` = `0009`。MANIFEST: users 2、workspaces 3、papers 4、annotations 3、pdf_files 3。全 17 テーブル・ライブラリの 4 ファイルの指紋を記録。
+- **近道の試行（推奨しない操作）**: 現行版で空のまま起動（`0016 (head)`）→ 現行版の `restore.sh --yes <旧スナップショット>` は **exit 1 で止まった**（`pg_restore: ... cannot drop constraint pk_workspaces on table public.workspaces because other objects depend on it`。スナップショットにない新しいテーブルの外部キーが残っているため）。`--single-transaction` なので DB は空・`0016 (head)` のまま、API は trap で再起動して readyz 200。**壊さずに止まるが、メッセージからは「旧版で戻してから上げる」ことが分からない**（下の「分かったこと」）。
+- **文書の手順（合格）**:
+  - [x] 全消去 → v0.4.0 で空のまま起動 → v0.4.0 の `restore.sh --check`（1.0 秒）・`--yes`（11.2 秒、API が応答しなかったのは 1.6 秒）→ 全 17 テーブルの行数とチェックサム・全 4 ファイルの sha256 がバックアップ直後と一致
+  - [x] v0.4.0 の `deploy.sh 86a6b49`（42.4 秒、直前バックアップ込み）→ `alembic current` が `0016 (head)`、8 サービス稼働
+  - [x] 上げた後もライブラリの全 4 ファイルのパスと sha256 が一致
+  - [x] バックアップより前に取った 2 人の Cookie と PAT がそのまま使えた
+  - [x] 両ユーザーの API での見え方（論文・項目・タグ・ノート・注釈・配信される PDF の sha256・ワークスペース・キーワード検索・member から personal の論文が見えないこと）が v0.4.0 でのバックアップ前と一致
+  - [x] パスワードでのログイン → ログアウト（その Cookie は 401）→ member のログイン
+  - [x] 現行版の `restore.sh --check` が旧スナップショットを通し、上げた後に取ったバックアップ（`0016`）も `--check` を通した
+- **分かったこと（未修正、保守者の判断）**:
+  1. 近道（旧スナップショットを現行版へ直接 `--yes`）は安全に失敗するが、エラーが `pg_restore` の制約の話で、対処（runbook 5 章 E）に結び付かない。`restore.sh --yes` の最初（直前バックアップの前）で、スナップショットの `alembic_version`（`pg_restore -a -t alembic_version -f -` で読める）とチェックアウトの head を比べ、違えば手順を示して止める案がある。MANIFEST に版を書く案もある（古いスナップショットには無いので、ダンプから読む方が確実）。
+  2. 1 回目の実行は、ドリル自身の `umask 077` のまま `git checkout` したため、変わったファイル（`backend/pyproject.toml`）が mode 600 になり、イメージ内の非 root ユーザーが読めず、API が `alembic upgrade` で `PermissionError` になった（ドリルは修正済み）。`backend/Dockerfile` の `COPY` はホストのファイルのモードをそのまま持ち込むので、**umask 077 のホストで clone / deploy すると同じことが起きる**（今の alembic は起動時に `pyproject.toml` を読む。checkout で書き直された `.py` が 600 になっても同じく読めない）。`COPY --chmod` か、install.sh / deploy.sh での umask の確認で防げる（別の PR で）。→ 対応済み（2027-01-01）: `backend/Dockerfile` のビルドコンテキストからの `COPY` に `--chmod=u=rwX,go=rX`（`backend/tests/test_dockerfile.py` が検査）、`install.sh` の clone / checkout と `deploy.sh` の checkout だけを umask 022 で実行（`test_deploy_under_umask_077_keeps_checked_out_files_world_readable`）。600/700 にしたチェックアウトからイメージを作り、非 root で `import app` と `alembic heads` が通ることを手で確認した。既に umask 077 で作った clone の、変更されないファイル（`deploy/Caddyfile`・`db/init`）のモードは直さない（`APP_UID` がホストのユーザーと同じなら Caddyfile は読める。必要なら `chmod -R a+rX deploy db/init`）。
+
+## I. 保守者が手で行うこと（自動化していない・できないもの）
 - 本番での B〜E の実施そのもの（`restore.sh --yes` を本番で走らせる判断と操作）。
 - ブラウザでの確認（ドリルは API だけで確かめている。PDF の描画・注釈の表示は目で見る）。
 - Cloudflare Access 経由・Tailscale 経由での確認（ドリルは `127.0.0.1` のゲートウェイだけ）。

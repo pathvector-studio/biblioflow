@@ -25,7 +25,7 @@ v1 の基準 4（`RELEASING.md`）を満たすため。脆弱性の報告先と�
 - CodeQL の default setup（リポジトリ設定。ワークフローにしてレビューできるようにする）。
 
 ## 受け入れ基準
-- `gh api repos/pathvector-studio/biblioflow/private-vulnerability-reporting` が `{"enabled":true}`。
+- `gh api repos/storydrift/biblioflow/private-vulnerability-reporting` が `{"enabled":true}`。
 - PR で CodeQL（3 言語）・image scan・zizmor・extension のジョブが動いて green。`gh api .../code-scanning/alerts?state=open&severity=high` と critical が 0 件。
 - わざと古いベースイメージ（既知の critical を含む）にした一時ブランチで image scan が落ちることを確かめる（確かめたら消す）。`uses:` をタグに戻した一時の変更で zizmor が落ちることも同様。
 - `grep -rhE '^\s*-?\s*uses:' .github/workflows | grep -vE '@[0-9a-f]{40}'` が空（ローカルの `./` を除く）。

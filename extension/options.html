@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BiblioFlow</title>
+    <title>Biblitide</title>
     <link rel="stylesheet" href="ui.css" />
   </head>
   <body class="options">
@@ -11,7 +11,8 @@
     <form id="form">
       <label>
         <span data-i18n="opt_url"></span>
-        <input id="baseUrl" type="url" required placeholder="https://papers.example.com" autocomplete="off" />
+        <input id="baseUrl" type="text" inputmode="url" required placeholder="https://papers.example.com" autocomplete="off" spellcheck="false" />
+        <small data-i18n="opt_url_help"></small>
       </label>
       <label>
         <span data-i18n="opt_pat"></span>

@@ -57,7 +57,7 @@
 - **次の一手**: かおるが起点の日付・「常用」の定義・論点 A〜D を決め、親セッションが上の形で `STATUS.md` に「基準 5-1 の常用: 開始 YYYY-MM-DD」の項目を足す。
 
 ### 5-2. 実際のバックアップからの復元（本番データで `scripts/restore.sh --yes`）
-- **現状**: `scripts/backup.sh`・`scripts/restore.sh`（`--check` / `--yes`）と、本番復元手順書 `specs/prod-restore-runbook.md`（#167）を用意済み（運用スクリプトの境界テストと `backup.sh` の同秒世代削除防止の最小修正は #204、追加境界テストは #262 でマージ済み）。CI の compose ジョブと `upgrade` ジョブ（#136）が往復と `restore.sh --check` を検査している。一時インスタンス（偽データ）での事前リハーサル（`restore.sh --check` → `--yes`、件数・ファイル sha256・Cookie・PAT・検索の API 確認まで。ブラウザ表示確認は未）は 2026-12-16 に実施・記録済み（#184、`specs/prod-restore-runbook.md` 7 章）。本番データでの `--yes` の実施記録はない。2026-12-30: 2027 年 2 月に 1 回で通すための実施票 `specs/v1-restore-drill.md` と、一時インスタンスで「バックアップ → 全消去 → 復元 → 全テーブル・全ファイルの一致確認」を自動で行う `scripts/restore-drill.sh`（v0.5.1 で 2 回合格）、読み取り専用の `scripts/fingerprint.sh` を用意した。
+- **現状**: `scripts/backup.sh`・`scripts/restore.sh`（`--check` / `--yes`）と、本番復元手順書 `specs/prod-restore-runbook.md`（#167）を用意済み（運用スクリプトの境界テストと `backup.sh` の同秒世代削除防止の最小修正は #204、追加境界テストは #262 でマージ済み）。CI の compose ジョブと `upgrade` ジョブ（#136）が往復と `restore.sh --check` を検査している。一時インスタンス（偽データ）での事前リハーサル（`restore.sh --check` → `--yes`、件数・ファイル sha256・Cookie・PAT・検索の API 確認まで。ブラウザ表示確認は未）は 2026-12-16 に実施・記録済み（#184、`specs/prod-restore-runbook.md` 7 章）。本番データでの `--yes` の実施記録はない。2026-12-30: 2027 年 2 月に 1 回で通すための実施票 `specs/v1-restore-drill.md` と、一時インスタンスで「バックアップ → 全消去 → 復元 → 全テーブル・全ファイルの一致確認」を自動で行う `scripts/restore-drill.sh`（v0.5.1 で 2 回合格）、読み取り専用の `scripts/fingerprint.sh` を用意した。2026-12-31: 旧版のバックアップ → 全消去 → 旧版で復元 → `deploy.sh` で現行版へ、を自動で行う `scripts/restore-drill.sh cross` を追加（v0.4.0 → main で合格。旧スナップショットを現行版へ直接 `--yes` すると壊さずに失敗することも確認。`specs/v1-restore-drill.md` H 章）。
 - **未充足**: 本番データで 1 回、実際に `restore.sh --yes` で置き換え、復元後に件数・PDF・ログインが元どおりであることの確認と記録。
 - **かおる必須**:
   - 実施の日時を決める（`--yes` は API / worker を止めるので、短い停止がある）。
@@ -83,6 +83,7 @@
 - **うみ・エージェントで準備可**:
   - （点検済み #174）初回導入手順（`install.sh`・`README.md` 導入部）と報告経路（Discussions のカテゴリ、issue テンプレート、`SUPPORT.md`）の読み取り点検は完了（見つけた論点の反映は公開文面・運用判断に関わるため保守者判断待ち）。
   - 初めての人がつまずく所を減らす作業（点検で見つかった論点の修正 PR）は保守者の判断後に提案する。
+  - 初回導線の自動スモーク（`scripts/first-success-smoke.sh`、CI の `first-success` ジョブ）: 検証対象のコミットを `install.sh` で入れて起動し、表示された `create-user` の手順で最初のユーザーを作成する。ブラウザと同じセッション（Cookie と Origin）でログインし、空のライブラリ（件数 0、#358 の案内が出る条件）と案内のリンク先（`/library`・`/add`・`/settings`）を確認する。最初の PDF を「追加」画面と同じ形でアップロードし、索引が付いた後にライブラリの検索欄（タイトルは `/papers/light`、PDF 本文は `/search`）で見つかること、論文の画面で同じ PDF が返ることまで確認する。前の版から上げる経路（`upgrade-test.sh`）と復元の経路（`restore-drill.sh`）は PAT で別に検証している。実際のブラウザでの表示と外部利用者は対象外。
   - 基準 6 の公開（ストア・PyPI）が済むと導入の手間が減るので、5-3 と 6 を並行で進める。
 - **次の一手**: かおるが「利用者」の定義と記録の形を決める。
 
@@ -104,7 +105,7 @@
 - **未充足**: PyPI に公開されていて、一般の環境で `uvx biblioflow-mcp` が動くこと（R5 の運用、R6）。
 - **かおる必須**:
   - PyPI のアカウント（2FA）と、`biblioflow-mcp` の名前の空きの確認。
-  - PyPI の Pending Publisher の登録（リポジトリ `pathvector-studio/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
+  - PyPI の Pending Publisher の登録（リポジトリ `storydrift/biblioflow`、ワークフロー `publish-mcp.yml`、環境 `pypi`）。
   - GitHub の Environment `pypi` の作成と Required reviewers の設定。
   - 公開する版の決定（今の最新タグか、次のリリースか）と、`publish-mcp.yml` の起動・承認。
   - 公開後、一般の環境で `uvx biblioflow-mcp` の起動確認。
@@ -116,7 +117,7 @@
 
 ### 6-2. Chrome Web Store（BiblioFlow Clipper）
 - **現状**: manifest の要件（アイコン・`homepage_url`）、掲載文面（EN/JA）・プライバシー開示文案・審査メモはある。R10 のスクリーンショット（`1280×800` PNG 3 枚）と小プロモタイル（`440×280` PNG）は #168 でマージ済み。ストアのアカウント・提出はしていない。
-  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`、#173）: `node extension/build.mjs`（`biblioflow-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功；その後 #193 で extract・flow・manifest の境界テストを追加済み）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
+  - 2026-12-15 の提出用 zip 作成・検証（版 `0.4.0`、#173）: `node extension/build.mjs`（`biblitide-clipper-chrome-0.4.0.zip` 23,302 B、`extension/dist/` は `.gitignore` 対象で未コミット）、`node scripts/check-extension.mjs`（20 ファイル、依存ゼロ・ホワイトリスト通過）、`node --test 'extension/test/*.test.js'`（30/30 成功；その後 #193 で extract・flow・manifest の境界テストを追加済み）、`python3 -m zipfile -l`（計 20 ファイル・非圧縮計 48,602 B: `manifest.json`、`_locales/` 2、`icons/` 4、UI 5、`src/*.js` 8。秘密・個人情報・テスト・ソースマップ・`store/` なし）を確認済み（詳細は `specs/dist-clients.md`）。
 - **未充足**: デベロッパー登録、提出と審査の通過（プライバシーポリシーは 2026-12-30 に公開済み。`privacy.md` への追記の反映は提出前に要る）。
 - **かおる必須**:
   - Chrome Web Store のデベロッパー登録（初回の登録料・本人確認・EU DSA の Trader 区分の選択）。
@@ -126,6 +127,7 @@
 - **うみ・エージェントで準備可**:
   - （#168 でマージ済み）R10 のスクリーンショットと小プロモタイル: `BF_INSTANCE` を分けた一時インスタンス（偽データ・オープンアクセス論文）で撮影し、`extension/store/screenshots/` に配置済み。
   - （検証・記録済み #173）提出用 zip の作成（`node extension/build.mjs`）と `node scripts/check-extension.mjs`・`node --test 'extension/test/*.test.js'`・zip 中身の確認（版 `0.4.0`）。提出前の最新版での再ビルドは公開時に実施。
+  - 保存フローの通し検証: 拡張側（フィクスチャ → ページの読み取り → inspect → save、API はメモリ上の偽物）は `extension/test/publisher-flow.test.js`（#356）。API 側は `backend/tests/test_extension_clip_flow.py` で、拡張と同じ形のリクエスト（PAT のみ・Cookie と Origin なし、multipart の `file`=`paper.pdf`・`workspace_id`・`identifier`、metadata-only の識別子 → タイトルへの切り替え）を実際の API に送り、拡張が読む応答（`id`・`has_pdf`・`created_at`、409 の `paper_id`、`paper_in_trash`、401/403/404）と、保存した論文がライブラリの検索（`/papers/light` の `q`・`status=wishlist`）で見つかることまでを確認する。実際のブラウザ・出版社サイト・ストア版は対象外。
 - **次の一手**: 6-0 の決定は 2026-12-30 に確定（プライバシーポリシーは `https://biblioflow.pathvector.dev/privacy` で公開済み、データ使用の申告は案 A＝`extension/store/cws-privacy-form.md`、デモ環境なし＝`extension/store/reviewer-notes.md`）。残りはかおるのデベロッパー登録・掲載文面の最終確認・提出。
 
 ### 6-3. Firefox Add-ons（AMO）

@@ -9,7 +9,7 @@
 - 対象スクリプト:
   - `scripts/backup.sh`（PostgreSQL の `pg_dump -Fc`、`./data/library` の `rsync --link-dest`、件数入りの `MANIFEST` を作成）
   - `scripts/restore.sh --check <snapshot>`（一時 DB `biblioflow_restore_check` への復元・`MANIFEST` 照合・PDF / EPUB / Web スナップショットの整合性確認。稼働中のデータには触れない）
-  - `scripts/restore.sh --yes <snapshot>`（直前に自動で `scripts/backup.sh` を実行し、`biblioflow-api` と `biblioflow-worker` を止めて DB と `./data/library` を置き換え、両サービスを再起動する）
+  - `scripts/restore.sh --yes <snapshot>`（最初に `--check` と同じ検査を行い、失敗したら何も変えずに止まる。通れば直前に自動で `scripts/backup.sh` を実行し、`biblioflow-api` と `biblioflow-worker` を止めて DB と `./data/library` を置き換え、両サービスを再起動する）
 - **同一バージョンの前提**: この手順は「現在稼働中のイメージと同じマイグレーション版で取ったバックアップ」を戻す場合を想定している。マイグレーションをまたぐ古い版のバックアップを戻す場合は、そのまま `restore.sh --yes` を実行せず、`RELEASING.md` の **Rolling back**（先に該当タグへ切り替えて `docker compose build` → `docker compose up -d --no-start` → `scripts/restore.sh --yes <backup>` → `docker compose up -d --wait`）に従うこと。
 
 ---
@@ -180,7 +180,7 @@ docker compose exec -T biblioflow-api alembic current
 
 ### A. `scripts/restore.sh --check` で失敗したとき
 - 稼働中の DB・`./data/library` には一切触れていない。
-- そのまま中断し、エラーメッセージ（`MANIFEST` の件数不一致、欠損ファイル、`pg_restore` エラー等）を確認する。`--yes` は実行しない。
+- そのまま中断し、エラーメッセージ（`MANIFEST` の件数不一致、欠損ファイル、`pg_restore` エラー等）を確認する。`--yes` は実行しない（実行しても、`--yes` は最初に同じ検査をして `snapshot failed the restore check; live data was not touched` で止まる）。
 
 ### B. `scripts/restore.sh --yes` の「直前バックアップ（`scripts/backup.sh`）」で失敗したとき
 - サービス停止も DB・ファイルの変更も起きていない。

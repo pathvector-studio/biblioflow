@@ -15,6 +15,7 @@ import { LibraryView } from "@/components/library/library-view";
 import { TrashView } from "@/components/library/trash-view";
 import { DuplicatesView } from "@/components/library/duplicates-view";
 import { SavedSearches, hasFilters } from "@/components/library/saved-searches";
+import LoginPage from "@/app/login/page";
 import { makeQueryClient, renderWithProviders } from "./render-helper.mjs";
 
 const WS_OWNER = { id: "ws-1", name: "Personal", slug: "personal", kind: "personal", role: "owner" };
@@ -107,14 +108,14 @@ describe("Admin-only UI boundaries (UpdatesPanel and AiDisabledNotice)", () => {
         latest: "0.5.0",
         update_available: true,
         security: true,
-        url: "https://github.com/pathvector-studio/biblioflow/releases/tag/v0.5.0",
+        url: "https://github.com/storydrift/biblioflow/releases/tag/v0.5.0",
         checked_at: "2026-12-16T00:00:00Z",
       },
     });
     const availHtml = renderWithProviders(React.createElement(UpdatesPanel), { me: adminMe, queryClient: qcAvail });
     assert.ok(availHtml.includes("0.5.0"));
     assert.ok(availHtml.includes(en.settings.updatesSecurity));
-    assert.ok(availHtml.includes("https://github.com/pathvector-studio/biblioflow/releases/tag/v0.5.0"));
+    assert.ok(availHtml.includes("https://github.com/storydrift/biblioflow/releases/tag/v0.5.0"));
 
     const qcNotChecked = makeQueryClient({
       '["update-status"]': { enabled: true, current: "0.4.0", latest: null, update_available: false, security: false, url: null, checked_at: null },
@@ -221,7 +222,7 @@ describe("LibraryView paging, filter, permission, special-char, and error bounda
       workspaces: [WS_OWNER],
       queryClient: librarySeed(WS_OWNER.id, baseFilters, { items: [], total: 0 }),
     });
-    assert.ok(emptyHtml.includes(en.library.empty));
+    assert.ok(emptyHtml.includes(en.library.start.title));
     assert.ok(emptyHtml.includes(fmt(en.library.count, { from: 0, to: 0, total: 0 })));
     assert.ok(emptyHtml.includes(`aria-label="${en.library.prev}" disabled=""`));
     assert.ok(emptyHtml.includes(`aria-label="${en.library.next}" disabled=""`));
@@ -250,6 +251,41 @@ describe("LibraryView paging, filter, permission, special-char, and error bounda
     assert.ok(page1of51.includes(fmt(en.library.count, { from: 51, to: 51, total: 51 })));
     assert.ok(!page1of51.includes(`aria-label="${en.library.prev}" disabled=""`));
     assert.ok(page1of51.includes(`aria-label="${en.library.next}" disabled=""`));
+  });
+
+  it("guides the first paper only when the whole workspace is empty, and not for viewers", () => {
+    const editorHtml = renderWithProviders(React.createElement(LibraryView), {
+      workspaces: [WS_EDITOR],
+      queryClient: librarySeed(WS_EDITOR.id, baseFilters, { items: [], total: 0 }),
+    });
+    assert.ok(editorHtml.includes(en.library.start.addFirst));
+    assert.ok(editorHtml.includes('href="/add"'));
+    assert.ok(editorHtml.includes('href="/settings"'));
+    assert.ok(!editorHtml.includes(en.library.empty));
+
+    const viewerHtml = renderWithProviders(React.createElement(LibraryView), {
+      workspaces: [WS_VIEWER],
+      queryClient: librarySeed(WS_VIEWER.id, baseFilters, { items: [], total: 0 }),
+    });
+    assert.ok(viewerHtml.includes(en.library.start.viewerBody));
+    assert.ok(!viewerHtml.includes(en.library.start.addFirst));
+    assert.ok(!viewerHtml.includes('href="/add"'));
+
+    // 絞り込み・Wishlist タブでの 0 件は「空のワークスペース」ではない
+    const cases = [
+      [{ pathname: "/library", search: "?q=bgp" }, { ...baseFilters, q: "bgp" }],
+      [{ pathname: "/library", search: "?year=2024" }, { ...baseFilters, year: "2024" }],
+      [{ pathname: "/library", search: "?tab=wishlist" }, { ...baseFilters, status: "wishlist" }],
+    ];
+    for (const [nav, filters] of cases) {
+      const html = renderWithProviders(React.createElement(LibraryView), {
+        workspaces: [WS_OWNER],
+        nav,
+        queryClient: librarySeed(WS_OWNER.id, filters, { items: [], total: 0 }),
+      });
+      assert.ok(html.includes(en.library.empty), `expected plain empty for ${nav.search}`);
+      assert.ok(!html.includes(en.library.start.title), `unexpected guide for ${nav.search}`);
+    }
   });
 
   it("clamps negative and non-numeric page query parameters to 0", () => {
@@ -405,5 +441,26 @@ describe("TrashView, DuplicatesView, SavedSearches, and WebhooksPanel boundaries
     assert.ok(!mixedHtml.includes(WS_EDITOR.name));
     assert.ok(!mixedHtml.includes(WS_VIEWER.name));
     assert.ok(!mixedHtml.includes(en.settings.webhooksNoOwner));
+  });
+});
+
+describe("LoginPage first-user hint", () => {
+  const status = (needs) => makeQueryClient({ '["auth","setup-status"]': { needs_first_user: needs } });
+
+  it("shows the create-user command only while the instance has no user", () => {
+    const fresh = renderWithProviders(React.createElement(LoginPage), { queryClient: status(true) });
+    assert.ok(fresh.includes(en.login.firstUserTitle));
+    assert.ok(fresh.includes("python -m app.cli create-user --email you@example.com --admin"));
+    assert.ok(fresh.includes("docs/quickstart.md"));
+
+    const existing = renderWithProviders(React.createElement(LoginPage), { queryClient: status(false) });
+    assert.ok(!existing.includes(en.login.firstUserTitle));
+    assert.ok(existing.includes(en.login.submit));
+  });
+
+  it("stays quiet when the status request fails", () => {
+    const qc = makeQueryClient({ '["auth","setup-status"]': { error: new ApiError(500, null) } });
+    const html = renderWithProviders(React.createElement(LoginPage), { queryClient: qc });
+    assert.ok(!html.includes(en.login.firstUserTitle));
   });
 });

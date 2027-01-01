@@ -93,8 +93,8 @@ jobs:
       - name: Verify Chrome and Firefox zips exist
         run: |
           ext_ver="$(node -e 'import("./extension/build.mjs").then((m) => console.log(m.readVersion()))')"
-          test -f "extension/dist/biblioflow-clipper-chrome-${ext_ver}.zip"
-          test -f "extension/dist/biblioflow-clipper-firefox-${ext_ver}.zip"
+          test -f "extension/dist/biblitide-clipper-chrome-${ext_ver}.zip"
+          test -f "extension/dist/biblitide-clipper-firefox-${ext_ver}.zip"
 
   mcp:
     runs-on: ubuntu-latest
@@ -122,12 +122,12 @@ jobs:
           uv venv "$RUNNER_TEMP/mcp-smoke"
           uv pip install --python "$RUNNER_TEMP/mcp-smoke/bin/python" dist/*.whl
           set +e
-          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblioflow-mcp" 2>&1)"
+          err="$(env -i PATH=/usr/bin:/bin "$RUNNER_TEMP/mcp-smoke/bin/biblitide-mcp" 2>&1)"
           code=$?
           set -e
           echo "exit=$code stderr=$err"
           test "$code" = 2
-          grep -q 'BIBLIOFLOW_URL' <<<"$err"
+          grep -q 'BIBLITIDE_URL' <<<"$err"
 
   # VERSION is the one place the version is set (scripts/version.py); a release tag must be v$(cat VERSION).
   version:
@@ -192,7 +192,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh
+      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh scripts/first-success-smoke.sh
       - name: scripts/dev-setup.sh keeps secrets outside the checkout
         env:
           BIBLIOFLOW_CONFIG_DIR: ${{ runner.temp }}/bf-config
@@ -233,6 +233,35 @@ jobs:
           grep -qx "APP_UID=$(id -u)" .env
           grep -qx 'CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000' .env
           docker compose config -q
+      - name: Rerun with BIBLIOFLOW_PORT moves the port of an existing .env
+        run: |
+          rerun() { env "$@" BIBLIOFLOW_DIR="$RUNNER_TEMP/bf" BIBLIOFLOW_REPO="$PWD" BIBLIOFLOW_REF=ci-installer BIBLIOFLOW_NO_START=1 bash install.sh </dev/null; }
+          env_file="$RUNNER_TEMP/bf/.env"
+          # Another origin (a LAN address) is kept; the secrets stay the same.
+          tmp="$(mktemp)"; sed 's|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.10:3000|' "$env_file" > "$tmp"; cat "$tmp" > "$env_file"; rm -f "$tmp"
+          secrets() { grep -E '^(POSTGRES_PASSWORD|REDIS_PASSWORD|JWT_SECRET)=' "$env_file" | sha256sum; }
+          before="$(secrets)"
+          rerun BIBLIOFLOW_PORT=3100
+          grep -qx 'FRONTEND_PORT=3100' "$env_file"
+          grep -qx 'CORS_ALLOWED_ORIGINS=http://localhost:3100,http://127.0.0.1:3100,http://192.168.1.10:3000' "$env_file"
+          test "$(secrets)" = "$before"
+          test "$(stat -c %a "$env_file")" = 600
+          # The same port again, or no BIBLIOFLOW_PORT, changes nothing.
+          sum="$(sha256sum < "$env_file")"
+          rerun BIBLIOFLOW_PORT=3100
+          rerun BIBLIOFLOW_PORT=
+          test "$(sha256sum < "$env_file")" = "$sum"
+          # No localhost origin for the old port: the new ones are added.
+          tmp="$(mktemp)"; sed 's|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=https://papers.example.com|' "$env_file" > "$tmp"; cat "$tmp" > "$env_file"; rm -f "$tmp"
+          rerun BIBLIOFLOW_PORT=3200
+          grep -qx 'CORS_ALLOWED_ORIGINS=https://papers.example.com,http://localhost:3200,http://127.0.0.1:3200' "$env_file"
+          # A bad port is refused and leaves .env alone.
+          sum="$(sha256sum < "$env_file")"
+          for bad in 0 65536 abc 3100x; do
+            if rerun BIBLIOFLOW_PORT="$bad"; then echo "BIBLIOFLOW_PORT=$bad accepted"; exit 1; fi
+          done
+          test "$(sha256sum < "$env_file")" = "$sum"
+          (cd "$RUNNER_TEMP/bf" && docker compose config -q)
       - name: Semantic-search question without a terminal
         run: |
           # No tty (CI): the answer is no unless BIBLIOFLOW_SEMANTIC_SEARCH=yes says otherwise.
@@ -324,6 +353,21 @@ jobs:
           scripts/restore.sh --check "$snap"
           scripts/restore.sh --yes "$snap"
           docker compose up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:3000/api/v1/readyz
+      - name: Restore refuses a damaged snapshot without touching the live stack
+        run: |
+          export BACKUP_DIR="$RUNNER_TEMP/backups"
+          snap="$(ls -1d "$BACKUP_DIR"/2*Z* | LC_ALL=C sort | tail -n 1)"
+          bad="$RUNNER_TEMP/damaged-snapshot"
+          cp -a "$snap" "$bad"
+          size="$(wc -c < "$snap/db.dump")"
+          head -c $((size / 2)) "$snap/db.dump" > "$bad/db.dump"   # a copy cut off halfway
+          before="$(ls -1 "$BACKUP_DIR" | wc -l)"
+          if scripts/restore.sh --yes "$bad" > restore.log 2>&1; then cat restore.log; echo "restore accepted a truncated dump"; exit 1; fi
+          cat restore.log
+          grep -q 'snapshot failed the restore check; live data was not touched' restore.log
+          test "$(ls -1 "$BACKUP_DIR" | wc -l)" = "$before"   # no pre-restore backup was taken
+          test "$(docker compose ps --status running --services | grep -cx 'biblioflow-api\|biblioflow-worker')" = 2
           curl -fsS http://127.0.0.1:3000/api/v1/readyz
       - name: Verify non-root
         run: |
@@ -481,3 +525,41 @@ jobs:
         run: scripts/upgrade-test.sh logs
       - if: always()
         run: scripts/upgrade-test.sh down
+
+  # A new user's first success with this commit (v1.0 criterion 5-3): install.sh builds and starts it, the printed
+  # create-user step, a browser-session login, the empty library and the pages its guide links to, the first PDF
+  # uploaded like the Add page does, then found by the library search box (title and PDF text) and served back.
+  # The steps are in scripts/first-success-smoke.sh. On pull requests only when the path can change.
+  first-success:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base of a pull request for the path check
+          persist-credentials: false
+      - name: Decide whether to run
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            changed="$(git diff --name-only "$BASE...$HEAD")"
+            if ! grep -qE '^(backend/|frontend/|deploy/|scripts/|docker-compose\.yml$|install\.sh$|\.env\.example$|\.github/workflows/ci\.yml$)' <<<"$changed"; then
+              echo "No change on the first-run path: first-success smoke skipped."
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Install this commit with install.sh
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/first-success-smoke.sh install
+      - name: First user, first paper, found
+        if: steps.scope.outputs.run == 'true'
+        run: scripts/first-success-smoke.sh run
+      - if: failure()
+        run: scripts/first-success-smoke.sh logs
+      - if: always()
+        run: scripts/first-success-smoke.sh down

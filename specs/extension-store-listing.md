@@ -1,6 +1,6 @@
 # Browser Extension Store Submission Prep (Chrome Web Store & Firefox AMO)
 
-> Status: **Submission-ready (2026-12-30, VERSION `0.5.0`)**. Covers v1.0 criterion 6 (`RELEASING.md`) for the browser extension (`extension/`, **BiblioFlow Clipper**). Decisions made on 2026-12-30: Firefox `strict_min_version` `140.0` (+ Android `142.0`), CWS data usage Option A, no demo server (local-setup reviewer notes), privacy policy published at `https://biblioflow.pathvector.dev/privacy`. Developer account registration, store upload, and clicking "Submit for review" remain manual maintainer actions.
+> Status: **Submission-ready (2026-12-30, VERSION `0.5.0`)**. Covers v1.0 criterion 6 (`RELEASING.md`) for the browser extension (`extension/`, **BiblioFlow Clipper**). Decisions made on 2026-12-30: Firefox `strict_min_version` `140.0` (+ Android `142.0`), CWS data usage Option A, no demo server (local-setup reviewer notes), privacy policy published at `https://biblitide.storydrift.dev/privacy`. Developer account registration, store upload, and clicking "Submit for review" remain manual maintainer actions.
 >
 > Related docs: `specs/browser-extension.md`, `specs/dist-clients.md`, `extension/store/listing-en.md`, `extension/store/listing-ja.md`, `extension/store/privacy.md`, `extension/store/reviewer-notes.md`, `extension/store/cws-privacy-form.md`.
 
@@ -16,14 +16,14 @@ Inspected `extension/manifest.mjs`, `extension/build.mjs`, `extension/package.js
 | **Extension ID** | Firefox `browser_specific_settings.gecko.id`: `{6e3f1c52-8b7a-4d4e-9a55-3b1c0a7d2f10}` | N/A | Pass | Valid braced UUID. Chrome assigns ID on upload. |
 | **Name & short description** | `BiblioFlow Clipper` (18 chars); EN desc 61 chars; JA desc 35 chars | Pass (<=75 / <=132) | Pass (<=45 / <=250) | Localized via `_locales/{en,ja}/messages.json` (`default_locale: "en"`). On CWS, short description is auto-populated from `manifest.json` (`description`). |
 | **Version** | `0.5.0` (derived from root `VERSION` by `readVersion()`) | Pass | Pass | `x.y.z` numeric format; `-rc.N` suffix stripped automatically if present. |
-| **Homepage URL** | `https://biblioflow.pathvector.dev` | Pass | Pass | Valid HTTPS URL. |
+| **Homepage URL** | `https://biblitide.storydrift.dev` | Pass | Pass | Valid HTTPS URL. |
 | **Icons** | `16×16`, `48×48`, `96×96`, `128×128` valid PNGs in `extension/icons/` | Pass | Pass | `icon-128.png` also serves as the 128×128 store icon. |
 | **Permission minimization** | `permissions`: `["activeTab", "scripting", "storage"]`; no `host_permissions`, no `content_scripts`, no `optional_permissions` | Pass | Pass | Enforced by `extension/test/consistency.test.js`: every declared permission maps to an API namespace actually used in `extension/src/`. `tabs.query` on active tab does not require `"tabs"`. |
 | **Host permissions** | `optional_host_permissions`: `["https://*/*", "http://*/*"]` | Needs clear justification | Needs clear justification | Self-hosted server origin is unknown at build time. `options.js` requests only `[`${origin}/*`]` for the single user-entered origin at runtime. |
 | **Single purpose** | Save active tab's paper metadata/PDF to user's BiblioFlow server on click | Pass | Pass | Draft statement in Section 3 below. |
 | **Remote code / dependencies** | Zero dependencies, plain unminified ES modules, no remote code | Pass | Pass | Enforced by `scripts/check-extension.mjs`. No separate source archive needed for AMO. |
 | **Data collection disclosure** | Zero developer/third-party data collection; Firefox declares `data_collection_permissions: { required: ["none"] }`; CWS form declares `Website content` + `Authentication information` sent only to the user's own server (Option A) | Pass (Option A, `extension/store/cws-privacy-form.md`) | Pass | Firefox `strict_min_version` is `"140.0"` (first version supporting `data_collection_permissions`; covers ESR 140) and `gecko_android.strict_min_version` is `"142.0"`. `web-ext lint`: 0 errors / 0 notices / 0 warnings (2026-12-30). Firefox ESR 128 and older are no longer supported by this extension. |
-| **Privacy policy URL** | `https://biblioflow.pathvector.dev/privacy` (published 2026-12-30; source `extension/store/privacy.md`) | Pass | Pass | Required by CWS because data-usage boxes are checked. When `privacy.md` changes, update the published page to the same text before submitting (this PR added the "Data the Extension Handles on Your Behalf" section). |
+| **Privacy policy URL** | `https://biblitide.storydrift.dev/privacy` (published 2026-12-30; source `extension/store/privacy.md`) | Pass | Pass | Required by CWS because data-usage boxes are checked. When `privacy.md` changes, update the published page to the same text before submitting (this PR added the "Data the Extension Handles on Your Behalf" section). |
 | **Screenshots & promo tiles** | `extension/store/screenshots/`: 3× `1280×800` PNG (real captures); `extension/store/assets/`: `440×280` small promo tile, optional `1400×560` marquee tile, `128×128` store icon with 16 px padding | Pass (>=1 required) | Pass (recommended) | Screenshots captured on a throwaway instance with fake data (`specs/dist-clients.md` R10). Tiles and store icon are rendered reproducibly by `extension/store/assets/render.sh`; `node extension/store/assets/verify.mjs` checks sizes, no-alpha, and metadata for all of them (see `extension/store/assets/README.md`). |
 | **Real Firefox manual check** | Automated MV3/zip tests pass; real Firefox dialog/save test pending | N/A | Recommended before submit | Procedure and record template in `specs/dist-clients.md` (R11). Use Firefox 140 or later. |
 | **Reviewer testability** | No demo server; `extension/store/reviewer-notes.md` explains what to check without a server, a 5–10 minute local server setup, test steps, and which step reproduces each screenshot | Pass | Pass | Decided 2026-12-30 (no review-period server or account to operate or secure). |
@@ -68,18 +68,18 @@ Every claim in the store copy and privacy answers below is verified against the 
 - **Category**:
   - Chrome Web Store: `Workflow & Planning` (under Productivity)
   - Firefox AMO: `Bookmarks` (optional secondary: `Other`)
-- **Homepage URL**: `https://biblioflow.pathvector.dev`
-- **Support URL**: `https://github.com/pathvector-studio/biblioflow/issues`
-- **Source Code URL**: `https://github.com/pathvector-studio/biblioflow`
+- **Homepage URL**: `https://biblitide.storydrift.dev`
+- **Support URL**: `https://github.com/storydrift/biblioflow/issues`
+- **Source Code URL**: `https://github.com/storydrift/biblioflow`
 - **License**: `MIT`
-- **Privacy Policy URL**: `https://biblioflow.pathvector.dev/privacy` (published 2026-12-30)
+- **Privacy Policy URL**: `https://biblitide.storydrift.dev/privacy` (published 2026-12-30)
 
 ### Detailed Description (English — Plain Text, Paste Ready)
 
 > Note: Chrome Web Store and Firefox AMO do not render Markdown in the description field. Paste the plain text below verbatim.
 
 ```text
-BiblioFlow Clipper saves academic papers from your browser directly to your own self-hosted BiblioFlow server (https://biblioflow.pathvector.dev) in one click.
+BiblioFlow Clipper saves academic papers from your browser directly to your own self-hosted BiblioFlow server (https://biblitide.storydrift.dev) in one click.
 
 How it works:
 1. Open an academic paper page (arXiv, publisher pages, institutional repositories, or direct PDF links).
@@ -120,7 +120,7 @@ Save bibliographic metadata and PDFs of academic papers from the active browser 
 
 Paste-ready answers (including the data-usage description text) are in `extension/store/cws-privacy-form.md`.
 
-- **Decision (2026-12-30)**: Option A. The extension sends **zero** data to the developer (`pathvector-studio`) or third parties, but it reads the active tab and transmits metadata/PDFs and a token off the device to the user's own self-hosted BiblioFlow server. Leaving every box unchecked (former Option B) risks a *"disclosures do not match extension behavior"* rejection, so the two categories actually handled are declared.
+- **Decision (2026-12-30)**: Option A. The extension sends **zero** data to the developer (`storydrift`) or third parties, but it reads the active tab and transmits metadata/PDFs and a token off the device to the user's own self-hosted BiblioFlow server. Leaving every box unchecked (former Option B) risks a *"disclosures do not match extension behavior"* rejection, so the two categories actually handled are declared.
 - Checklist:
   - [ ] Personally identifiable information
   - [ ] Health information
@@ -135,7 +135,7 @@ Paste-ready answers (including the data-usage description text) are in `extensio
   - [x] I do not sell or transfer user data to third parties, outside of the approved use cases
   - [x] I do not use or transfer user data for purposes that are unrelated to the item's single purpose
   - [x] I do not use or transfer user data to determine creditworthiness or for lending purposes
-- **Privacy policy URL**: `https://biblioflow.pathvector.dev/privacy` (`extension/store/privacy.md` describes both declared categories in the same terms).
+- **Privacy policy URL**: `https://biblitide.storydrift.dev/privacy` (`extension/store/privacy.md` describes both declared categories in the same terms).
 
 ### Firefox AMO — Data Collection & Reviewer Notes
 
@@ -161,8 +161,8 @@ From the repository root:
 npm --prefix extension run build
 npm --prefix extension run check
 npm --prefix extension test
-unzip -t extension/dist/biblioflow-clipper-chrome-$(cat VERSION).zip
-unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
+unzip -t extension/dist/biblitide-clipper-chrome-$(cat VERSION).zip
+unzip -t extension/dist/biblitide-clipper-firefox-$(cat VERSION).zip
 ```
 
 *(Equivalent direct Node command: `node extension/build.mjs` and `node scripts/check-extension.mjs`. Generated files live under `extension/dist/`, which is listed in `.gitignore` and must never be committed.)*
@@ -170,8 +170,8 @@ unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
 ### Verification Record (`VERSION = 0.5.0`, 2026-12-30, after `strict_min_version` 140.0)
 
 - **Built archives** (`extension/dist/`, gitignored):
-  - `biblioflow-clipper-chrome-0.5.0.zip`: `25,891` bytes (20 files, `56,144` bytes uncompressed)
-  - `biblioflow-clipper-firefox-0.5.0.zip`: `26,003` bytes (20 files, `56,428` bytes uncompressed)
+  - `biblitide-clipper-chrome-0.5.0.zip`: `25,891` bytes (20 files, `56,144` bytes uncompressed)
+  - `biblitide-clipper-firefox-0.5.0.zip`: `26,003` bytes (20 files, `56,428` bytes uncompressed)
 - **Archive contents (identical 20 files in both zips; only `manifest.json` differs)**:
   - `manifest.json` (Chrome: 918 B, Firefox: 1,202 B)
   - `_locales/en/messages.json`, `_locales/ja/messages.json`
@@ -194,7 +194,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 
 ### Pre-Submission Decisions
 
-- [x] **Privacy Policy public URL**: Published at `https://biblioflow.pathvector.dev/privacy` (2026-12-30).
+- [x] **Privacy Policy public URL**: Published at `https://biblitide.storydrift.dev/privacy` (2026-12-30).
 - [ ] **Sync the published privacy page with `extension/store/privacy.md`**: this PR added the "Data the Extension Handles on Your Behalf" section (Website content / Authentication information) so the policy matches the CWS form. Update the page in `biblioflow-web` (merging there is a production publish and needs the maintainer's approval).
 - [x] **CWS Data Usage checkbox choice**: Option A (2026-12-30) — check `Website content` and `Authentication information`; answers in `extension/store/cws-privacy-form.md`.
 - [x] **Firefox `strict_min_version`**: `"140.0"` + `gecko_android.strict_min_version: "142.0"` (2026-12-30). `web-ext lint` 0 warnings. Firefox ESR 128 and older are not supported.
@@ -206,12 +206,12 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 
 - [ ] Register / sign in to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) (one-time $5 registration fee, identity verification, EU DSA non-trader / trader declaration).
 - [ ] Build the latest release zip locally (`npm --prefix extension run build && npm --prefix extension run check`).
-- [ ] Create a new item and upload `extension/dist/biblioflow-clipper-chrome-<version>.zip`.
+- [ ] Create a new item and upload `extension/dist/biblitide-clipper-chrome-<version>.zip`.
 - [ ] Fill **Store listing**:
   - Name, Short description, Detailed description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
   - Category (`Workflow & Planning` under Productivity), Language (`English`, plus `Japanese` if localized).
   - Store icon: `extension/store/assets/store-icon-128.png` (`128×128`, 96×96 artwork + 16 px transparent padding per CWS guideline).
-  - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblioflow.png`, `03-settings.png` (`1280×800`).
+  - Screenshots: `extension/store/screenshots/01-popup-on-paper.png`, `02-saved-open-in-biblitide.png`, `03-settings.png` (`1280×800`).
   - Small promo tile: `extension/store/assets/promo-small-440x280.png` (`440×280`).
   - Marquee promo tile (optional): `extension/store/assets/promo-marquee-1400x560.png` (`1400×560`).
   - Run `node extension/store/assets/verify.mjs` first (all images must pass).
@@ -220,7 +220,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
   - Single purpose statement (Section 3).
   - Permission justifications for `activeTab`, `scripting`, `storage`, `optional_host_permissions`, and "Not using remote code" (Section 3).
   - Data usage checkboxes (`Website content` and `Authentication information`, Option A) and 3 certifications (`extension/store/cws-privacy-form.md`).
-  - Privacy policy URL (`https://biblioflow.pathvector.dev/privacy`).
+  - Privacy policy URL (`https://biblitide.storydrift.dev/privacy`).
 - [ ] Paste `extension/store/reviewer-notes.md` into the reviewer instructions field (if prompted / under Test instructions).
 - [ ] Click **Submit for review** and respond to any reviewer feedback.
 
@@ -228,13 +228,13 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 
 - [ ] Register / sign in to [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/developers/).
 - [ ] Build the latest release zip locally (`npm --prefix extension run build && npm --prefix extension run check`), and optionally run `npx -y web-ext@10.10.0 lint --source-dir extension/dist/firefox` to double-check lint output.
-- [ ] Submit a new add-on ("On this site"), upload `extension/dist/biblioflow-clipper-firefox-<version>.zip`.
+- [ ] Submit a new add-on ("On this site"), upload `extension/dist/biblitide-clipper-firefox-<version>.zip`.
 - [ ] When asked whether source code submission is needed: select **No** (plain unminified ES modules, zero dependencies).
 - [ ] Paste `extension/store/reviewer-notes.md` into **Notes to Reviewer**.
 - [ ] Fill **Listing details**:
   - Name, Summary, Description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
   - Category (`Bookmarks`, optional secondary `Other`), License (`MIT`), Homepage URL, Support URL.
-  - Privacy Policy (link `https://biblioflow.pathvector.dev/privacy`, or paste `extension/store/privacy.md`).
+  - Privacy Policy (link `https://biblitide.storydrift.dev/privacy`, or paste `extension/store/privacy.md`).
   - Icon (`extension/icons/icon-128.png`) and Screenshots (`extension/store/screenshots/01-*.png`–`03-*.png`).
 - [ ] Click **Submit** and respond to any reviewer feedback.
 

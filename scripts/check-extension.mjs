@@ -1,6 +1,6 @@
 // Supply-chain check for the browser extension (specs/security-baseline.md R6). Run after `node extension/build.mjs`.
 // 1. The extension has no dependencies: no dependency fields in package.json, no lock file or node_modules,
-//    and its scripts import only relative files (the build, tests and store/assets/ tooling may also use node: built-ins).
+//    and its scripts import only relative files (the build, tests and store image tooling may also use node: built-ins).
 // 2. Each built zip holds only the files we ship: manifest.json, the popup and options pages, ui.css,
 //    src/*.js, _locales/<lang>/messages.json and icons/*.png. No source maps, tests, store docs, dotfiles or anything else.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -30,8 +30,10 @@ function walk(dir) {
 const IMPORT = /(?:^|[;\s])(?:import|export)\s[^"'`]*?from\s*["']([^"']+)["']|(?:^|[;\s])import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/gm;
 for (const file of walk(ext).filter((f) => /\.(m?js)$/.test(f))) {
   const rel = relative(ext, file);
-  // Store image tooling (extension/store/assets/) is never zipped, like the build and tests.
-  const tooling = rel === "build.mjs" || rel === "manifest.mjs" || rel.startsWith("test/") || rel.startsWith("store/assets/");
+  // Store image tooling (extension/store/assets/, store/screenshots/capture/) is never zipped, like the build and tests.
+  const tooling =
+    rel === "build.mjs" || rel === "manifest.mjs" || rel.startsWith("test/") ||
+    rel.startsWith("store/assets/") || rel.startsWith("store/screenshots/capture/");
   for (const m of readFileSync(file, "utf8").matchAll(IMPORT)) {
     const spec = m[1] ?? m[2] ?? m[3];
     if (spec.startsWith("./") || spec.startsWith("../")) continue;
@@ -66,7 +68,7 @@ const ALLOWED = [
 ];
 const version = readVersion();
 for (const browser of ["chrome", "firefox"]) {
-  const zip = join(ext, "dist", `biblioflow-clipper-${browser}-${version}.zip`);
+  const zip = join(ext, "dist", `biblitide-clipper-${browser}-${version}.zip`);
   if (!existsSync(zip)) {
     errors.push(`${relative(repo, zip)} missing (run node extension/build.mjs first)`);
     continue;

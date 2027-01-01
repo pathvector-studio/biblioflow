@@ -9,9 +9,12 @@
 #       regularly: a backup that was never restored is not known to work.
 #
 #   scripts/restore.sh --yes backups/20261104T030000Z
-#       Replaces the live database and data/library with the snapshot. Takes a fresh
-#       backup of the current state first (scripts/backup.sh), stops the API and the
-#       worker while restoring, and starts them again afterwards.
+#       Runs --check on the snapshot first and stops, touching nothing, if it fails.
+#       Then checks that the snapshot's alembic_version matches this checkout's migration
+#       head and stops with rollback/upgrade guidance if they differ. Finally replaces
+#       the live database and data/library with the snapshot: takes a fresh backup of the
+#       current state first (scripts/backup.sh), stops the API and the worker while
+#       restoring, and starts them again afterwards.
 set -euo pipefail
 
 die() { printf ' ✗ %s\n' "$*" >&2; exit 1; }
@@ -29,6 +32,43 @@ docker compose ps --status running --services 2>/dev/null | grep -qx biblioflow-
   || die "biblioflow-db is not running (docker compose up -d biblioflow-db first)."
 
 db() { docker compose exec -T biblioflow-db sh -c "$1"; }
+checkout_alembic_heads() {
+  [ -d backend/alembic/versions ] || return 1
+  local files=() f
+  for f in backend/alembic/versions/*.py; do
+    [ -f "$f" ] || continue
+    case "${f##*/}" in __*.py) continue ;; esac
+    files+=("$f")
+  done
+  [ "${#files[@]}" -gt 0 ] || return 1
+  awk '
+    /^[[:space:]]*revision([[:space:]]*:[^=]+)?[[:space:]]*=/ {
+      s = $0
+      sub(/^[^=]*=[[:space:]]*["'\'']/, "", s)
+      sub(/["'\''].*$/, "", s)
+      if (s != "") revs[s] = 1
+    }
+    /^[[:space:]]*down_revision([[:space:]]*:[^=]+)?[[:space:]]*=/ {
+      s = $0
+      if (s ~ /=[[:space:]]*None([[:space:]]|$|#)/) next
+      sub(/^[^=]*=[[:space:]]*/, "", s)
+      while (match(s, /["'\''][^"'\'']+["'\'']/)) {
+        downs[substr(s, RSTART + 1, RLENGTH - 2)] = 1
+        s = substr(s, RSTART + RLENGTH)
+      }
+    }
+    END {
+      for (r in revs) if (!(r in downs)) print r
+    }
+  ' "${files[@]}" | LC_ALL=C sort | paste -sd, -
+}
+snapshot_alembic_rev() {
+  local raw
+  raw="$(db "pg_restore -a -t alembic_version -f -" < "$1/db.dump" | tr -d '\r')" || return 1
+  printf '%s\n' "$raw" \
+    | awk '/^COPY .*alembic_version/ {f=1; next} /^\\\.$/ {f=0} f && NF {print}' \
+    | LC_ALL=C sort | paste -sd, -
+}
 COUNTS_SQL="select 'users', count(*) from users union all
             select 'workspaces', count(*) from workspaces union all
             select 'papers', count(*) from papers union all
@@ -120,7 +160,28 @@ if [ "$mode" = "--check" ]; then
   exit 0
 fi
 
-# --yes: replace live data.
+# --yes: replace live data, but only with a snapshot that passes --check. A truncated dump, a library copy
+# missing PDFs or a MANIFEST that does not match would otherwise wipe live files (rsync --delete) or leave
+# rows pointing at files that are gone. Nothing below runs, not even the pre-restore backup, if this fails.
+scripts/restore.sh --check "$snap" \
+  || die "snapshot failed the restore check; live data was not touched (fix or pick another snapshot)."
+
+expected_rev="$(checkout_alembic_heads || true)"
+if [ -n "$expected_rev" ]; then
+  snap_rev="$(snapshot_alembic_rev "$snap" || true)"
+  if [ -z "$snap_rev" ]; then
+    die "could not read alembic_version from $snap/db.dump; live data was not touched."
+  fi
+  if [ "$snap_rev" != "$expected_rev" ]; then
+    die "snapshot schema revision ($snap_rev) does not match this checkout's migration head ($expected_rev); live data was not touched.
+  Restore this snapshot with the release that created it, then upgrade with scripts/deploy.sh (see RELEASING.md \"Rolling back\" and specs/prod-restore-runbook.md):
+    1. git checkout --detach <release-tag> && docker compose build && docker compose up -d --no-start
+    2. scripts/restore.sh --yes $snap
+    3. scripts/deploy.sh <target-ref>   (or docker compose up -d --wait to stay on that release)"
+  fi
+  ok "snapshot schema revision matches checkout ($snap_rev)"
+fi
+
 BACKUP_PROTECT_SNAPSHOT="$snap" scripts/backup.sh
 ok "current state saved before restoring (see above)"
 

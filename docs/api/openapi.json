@@ -4057,6 +4057,19 @@
         "title": "SearchStatus",
         "type": "object"
       },
+      "SetupStatus": {
+        "properties": {
+          "needs_first_user": {
+            "title": "Needs First User",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needs_first_user"
+        ],
+        "title": "SetupStatus",
+        "type": "object"
+      },
       "StyleOut": {
         "properties": {
           "id": {
@@ -5319,7 +5332,7 @@
   },
   "info": {
     "title": "BiblioFlow API",
-    "version": "0.5.2"
+    "version": "0.5.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5556,6 +5569,28 @@
           }
         },
         "summary": "Register",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/setup-status": {
+      "get": {
+        "description": "Unauthenticated: lets the login page tell a fresh install to run `create-user`.\n\nReveals only whether the instance has any user; once one exists it is always false,\nso it cannot be used to probe accounts.",
+        "operationId": "setup_status_api_v1_auth_setup_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Setup Status",
         "tags": [
           "auth"
         ]
@@ -6275,7 +6310,7 @@
     },
     "/api/v1/export": {
       "get": {
-        "description": "Download the papers matching the same filters as ``/papers/light`` as BibTeX, RIS or CSL JSON.",
+        "description": "Download the papers matching the same filters as ``/papers/light`` as BibTeX, RIS, CSL JSON or Zotero RDF.",
         "operationId": "export_papers_api_v1_export_get",
         "parameters": [
           {
@@ -6287,7 +6322,8 @@
               "enum": [
                 "bibtex",
                 "ris",
-                "csljson"
+                "csljson",
+                "zotero_rdf"
               ],
               "title": "Format",
               "type": "string"
@@ -6417,6 +6453,140 @@
           }
         },
         "summary": "Export Papers",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/export/archive": {
+      "get": {
+        "description": "Download a portable ZIP archive containing Zotero RDF, manifest.json, and actual PDF/EPUB/Web snapshot files.",
+        "operationId": "export_archive_api_v1_export_archive_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collection_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Collection Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PaperStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Archive",
         "tags": [
           "export"
         ]

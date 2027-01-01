@@ -43,7 +43,7 @@ def bump(kind: str) -> str:
 def release(tag: str, body: str = "") -> dict:
     return {
         "tag_name": tag,
-        "html_url": f"https://github.com/pathvector-studio/biblioflow/releases/tag/{tag}",
+        "html_url": f"https://github.com/storydrift/biblioflow/releases/tag/{tag}",
         "published_at": "2026-11-20T00:00:00Z",
         "body": body,
     }
@@ -106,7 +106,7 @@ async def test_newer_release_with_security_section(create_user, make_client, ena
     body = (await c.get(URL)).json()
     assert body["enabled"] is True and body["update_available"] is True and body["security"] is True
     assert body["latest"] == bump("minor") and body["current"] == __version__
-    assert body["url"].startswith("https://github.com/pathvector-studio/biblioflow/releases/") and body["checked_at"]
+    assert body["url"].startswith("https://github.com/storydrift/biblioflow/releases/") and body["checked_at"]
 
 
 async def test_newer_release_without_security_section(create_user, make_client, enabled, fake):

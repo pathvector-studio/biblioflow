@@ -1,14 +1,16 @@
-# BiblioFlow
+# Biblitide
 
-[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/pathvector-studio)
+[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/storydrift)
 
 A self-hosted paper manager and AI research assistant for researchers and labs. Read and annotate PDFs in the browser, keep them as plain files on your own disk, search everything you have read, and ask questions with answers that point to the page. One `docker compose`, no desktop client.
 
 Website: https://biblioflow.pathvector.dev
 
-> **Status: early preview (v0.5.2).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
+> **New name.** BiblioFlow is now **Biblitide**, made by **Storydrift** (the GitHub organization moved from `pathvector-studio` to [`storydrift`](https://github.com/storydrift); old links redirect). So far the name has changed in the docs and in the MCP server, which is published as `biblitide-mcp` from v0.5.3 (`biblioflow-mcp` stays installable, and the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` still work; see [MCP](#search-embeddings-and-mcp)). The commands, the `~/biblioflow` directory, container names (`biblioflow-*`), the server's environment variables (`BIBLIOFLOW_*`, …), the browser extension and the website address are unchanged, so existing installs need no changes. What changes later, and how old names keep working, is in [specs/rename-biblitide.md](specs/rename-biblitide.md).
 
-![A paper open in BiblioFlow: the PDF on the left with a highlighted passage, and the AI tab on the right with an answer whose citation badge jumped to that passage](docs/images/paper-ai.png)
+> **Status: early preview (v0.5.3).** The paper manager (storage, metadata, reader, notes, workspaces, API, hybrid keyword + semantic search, MCP server), the in-app AI (chat with citations that jump into the PDF, explaining a selected figure), the browser extension, and export / import (BibTeX, RIS, CSL JSON, Zotero RDF) work today; see [Roadmap](#roadmap) for what is next. Changes per release are in [CHANGELOG.md](CHANGELOG.md); how releases are made is in [RELEASING.md](RELEASING.md).
+
+![A paper open in Biblitide: the PDF on the left with a highlighted passage, and the AI tab on the right with an answer whose citation badge jumped to that passage](docs/images/paper-ai.png)
 
 ## Quick start
 
@@ -20,7 +22,7 @@ cd ~/biblioflow && docker compose exec biblioflow-api python -m app.cli create-u
 
 You need Docker with Compose v2 (running, and usable without `sudo`), `git` and `curl`. The password must be 12 to 128 characters. The installer is explained under [Setup](#setup); to reach the app from other devices, see [Deployment modes](#deployment-modes).
 
-New here? [docs/quickstart.md](docs/quickstart.md) is a short checklist: install, save your first paper (in the app or with the browser extension), where your data and backups are, and where to ask. Stuck on first run? See the [FAQ](#faq) or ask in [GitHub Discussions](https://github.com/pathvector-studio/biblioflow/discussions) (see [SUPPORT.md](SUPPORT.md)).
+New here? [docs/quickstart.md](docs/quickstart.md) is a short checklist: install, save your first paper (in the app or with the browser extension), where your data and backups are, and where to ask. Stuck on first run? See the [FAQ](#faq) or ask in [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions) (see [SUPPORT.md](SUPPORT.md)).
 
 ## What it does
 
@@ -50,14 +52,14 @@ The installer ([`install.sh`](install.sh)) clones this repository to `~/bibliofl
 curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
 ```
 
-Options are environment variables: `BIBLIOFLOW_DIR` (directory), `BIBLIOFLOW_PORT` (default 3000), `BIBLIOFLOW_REF` (branch or tag; default: the latest release, `main` to try unreleased changes), `BIBLIOFLOW_NO_START=1` (prepare only), `BIBLIOFLOW_SEMANTIC_SEARCH=yes|no` (answers the question below without asking). On Linux the containers run with your user and group IDs so they can write to `data/`. It stops if the port is taken or another BiblioFlow on the machine uses the same compose project name; to run a second one, see [A second instance on the same machine](#a-second-instance-on-the-same-machine).
+Options are environment variables: `BIBLIOFLOW_DIR` (directory), `BIBLIOFLOW_PORT` (default 3000), `BIBLIOFLOW_REF` (branch or tag; default: the latest release, `main` to try unreleased changes), `BIBLIOFLOW_NO_START=1` (prepare only), `BIBLIOFLOW_SEMANTIC_SEARCH=yes|no` (answers the question below without asking). On Linux the containers run with your user and group IDs so they can write to `data/`. It stops if the port is taken (rerun it with another `BIBLIOFLOW_PORT`: on an existing `.env` it changes only `FRONTEND_PORT` and the localhost origins in `CORS_ALLOWED_ORIGINS`) or another Biblitide on the machine uses the same compose project name; to run a second one, see [A second instance on the same machine](#a-second-instance-on-the-same-machine).
 
 The installer asks one question: whether to download the model for semantic search (bge-m3, int8, about 0.6 GB, from this repository's GitHub Release, MIT; it runs on your machine and your papers' text is never sent anywhere). The default is no. Answering yes writes `EMBEDDING_PROVIDER=local` to `.env`, which is the consent. The question is read from the terminal even under `curl | bash`; with no terminal the answer is no unless `BIBLIOFLOW_SEMANTIC_SEARCH=yes` is set. You can change it any time (see [Embedding providers](#embedding-providers)).
 
 Or by hand:
 
 ```bash
-git clone https://github.com/pathvector-studio/biblioflow.git && cd biblioflow
+git clone https://github.com/storydrift/biblioflow.git && cd biblioflow
 git checkout vX.Y.Z      # the latest release (see Releases or CHANGELOG.md); skip to stay on main
 mkdir -p data/library data/watch data/exports data/import
 cp .env.example .env     # the comments in .env.example are in Japanese; every setting is also described in this README
@@ -92,9 +94,9 @@ curl -sSL https://biblioflow.pathvector.dev/install.sh | bash
 
 To go back, restore that backup on the previous release (see [Backup and restore](#backup-and-restore)). A production clone is updated with `scripts/deploy.sh` instead, which takes the backup itself (see below).
 
-**Update notice (optional, off by default).** Set `UPDATE_CHECK=true` in `.env` and restart, and the worker asks GitHub's public "latest release" API for `pathvector-studio/biblioflow` once a day. Administrators then see a short note under Settings > Updates when a newer release exists, and whether its changelog has a `### Security` section. The request is a plain HTTPS GET with a generic `User-Agent: BiblioFlow`: no version, instance identifier or usage data is sent, and it goes through the same SSRF guard as every other outgoing request. With the default (`false`) the instance contacts nobody. Updating stays manual, as above.
+**Update notice (optional, off by default).** Set `UPDATE_CHECK=true` in `.env` and restart, and the worker asks GitHub's public "latest release" API for `storydrift/biblioflow` once a day. Administrators then see a short note under Settings > Updates when a newer release exists, and whether its changelog has a `### Security` section. The request is a plain HTTPS GET with a generic `User-Agent: BiblioFlow`: no version, instance identifier or usage data is sent, and it goes through the same SSRF guard as every other outgoing request. With the default (`false`) the instance contacts nobody. Updating stays manual, as above.
 
-**Open-access PDFs (optional, off by default).** Set `OA_PDF_FETCH_ENABLED=true` and `UNPAYWALL_EMAIL=you@example.com` in `.env` and restart. A paper that has a DOI but no PDF then shows "Find an open-access PDF" to editors. Only when someone presses it, the API sends the paper's DOI and that email address to [Unpaywall](https://unpaywall.org/products/api) (Unpaywall's terms ask for a contact address), then downloads the PDF from the publisher or repository Unpaywall names (plain HTTPS GETs through the SSRF guard, at most 3 locations, the upload size limit, 2 minutes in all). Publisher sites often refuse server downloads; BiblioFlow does not work around that, so upload the PDF yourself in that case. Details: `specs/oa-pdf-fetch.md`.
+**Open-access PDFs (optional, off by default).** Set `OA_PDF_FETCH_ENABLED=true` and `UNPAYWALL_EMAIL=you@example.com` in `.env` and restart. A paper that has a DOI but no PDF then shows "Find an open-access PDF" to editors. Only when someone presses it, the API sends the paper's DOI and that email address to [Unpaywall](https://unpaywall.org/products/api) (Unpaywall's terms ask for a contact address), then downloads the PDF from the publisher or repository Unpaywall names (plain HTTPS GETs through the SSRF guard, at most 3 locations, the upload size limit, 2 minutes in all). Publisher sites often refuse server downloads; Biblitide does not work around that, so upload the PDF yourself in that case. Details: `specs/oa-pdf-fetch.md`.
 
 **Books by ISBN.** The Add page has a "Add a book (ISBN)" form: enter the ISBN, title, authors, year and publisher and the book joins the library like any paper (tags, collections, notes, export as `@book` / `TY  - BOOK` / CSL `book`, bibliographies). Fetching those details from the ISBN is optional and off by default: set `BOOK_LOOKUP_ENABLED=true` in `.env` and restart, and the form shows "Fetch from Open Library". Only when someone presses it, the API sends that ISBN (nothing else, no email address) to [Open Library](https://openlibrary.org/developers/api). Details: `specs/book-isbn.md`.
 
@@ -191,7 +193,7 @@ The script is idempotent. It creates or reuses a tunnel (default name `biblioflo
 
 #### Cloudflare Access (recommended)
 
-Authentication at Cloudflare's edge, in front of the tunnel: before the BiblioFlow login, visitors must prove they own an allowed e-mail address (one-time PIN or any login method of your Zero Trust account).
+Authentication at Cloudflare's edge, in front of the tunnel: before the Biblitide login, visitors must prove they own an allowed e-mail address (one-time PIN or any login method of your Zero Trust account).
 
 Add these permissions to the API token: `Account > Access: Apps and Policies > Edit`, `Account > Access: Service Tokens > Edit`.
 
@@ -264,7 +266,7 @@ To move a library together with its PDFs (for example from Zotero), put the file
 - A paper that already has a PDF keeps it. A matched wishlist paper gets the PDF attached. Running the same import again therefore creates nothing new and stores no PDF twice. One import runs per workspace at a time.
 - Paths that leave the workspace folder (`..`, absolute paths elsewhere, symbolic links anywhere on the way, anything that is not a regular file) are refused and reported for that record only. The file you pick is chosen from the server listing and checked the same way.
 - The API is `GET /api/v1/workspaces/{id}/import-folder` (listing), `POST /api/v1/workspaces/{id}/import-jobs` with `{"source": "<listed name>"}` (a token needs `write:papers`; 5 per minute) and `GET .../import-jobs[/{job_id}]` (`read:papers`).
-- `data/import` is your input, not BiblioFlow's data: `scripts/backup.sh` does not copy it and nothing in it is deleted after the import. Keep the originals until you have checked the result, and remove them yourself afterwards.
+- `data/import` is your input, not Biblitide's data: `scripts/backup.sh` does not copy it and nothing in it is deleted after the import. Keep the originals until you have checked the result, and remove them yourself afterwards.
 
 ## Production deployment
 
@@ -327,7 +329,7 @@ docker compose logs --no-color biblioflow-gateway | sed 's/^[^{]*//' \
 ```bash
 BACKUP_DIR=/Volumes/nas/biblioflow scripts/backup.sh          # take a snapshot
 scripts/restore.sh --check /Volumes/nas/biblioflow/<timestamp> # restore into a throwaway DB and verify (live data untouched)
-scripts/restore.sh --yes   /Volumes/nas/biblioflow/<timestamp> # replace live data (backs up the current state first)
+scripts/restore.sh --yes   /Volumes/nas/biblioflow/<timestamp> # replace live data (runs --check first, then backs up the current state)
 ```
 
 - Put `BACKUP_DIR` on another disk or machine; a backup on the same disk does not survive that disk.
@@ -373,7 +375,7 @@ The vectors are tagged with the model that made them (`paper_chunks.embedding_mo
 
 ### The local model
 
-With `EMBEDDING_PROVIDER=local`, the `biblioflow-model-init` container (it stays idle afterwards) downloads the int8 model (`model_int8.onnx`, 569 MB, and `tokenizer.json`) from this repository's GitHub Release [`model-bge-m3-int8-5617a9f-1`](https://github.com/pathvector-studio/biblioflow/releases/tag/model-bge-m3-int8-5617a9f-1), checks the size and sha256 pinned in the source, stores them in the `models` volume and, last, writes a `READY` marker. Nothing is converted on your machine: a CI workflow (`.github/workflows/model-artifact.yml`) quantizes the official `BAAI/bge-m3` once and attests the result; `scripts/build-model-artifact.py` reproduces it byte for byte. `EMBEDDING_LOCAL_PRECISION=fp32` instead downloads the four official files from Hugging Face (about 2.3 GB; set `EMBEDDER_MEM_LIMIT=4g`).
+With `EMBEDDING_PROVIDER=local`, the `biblioflow-model-init` container (it stays idle afterwards) downloads the int8 model (`model_int8.onnx`, 569 MB, and `tokenizer.json`) from this repository's GitHub Release [`model-bge-m3-int8-5617a9f-1`](https://github.com/storydrift/biblioflow/releases/tag/model-bge-m3-int8-5617a9f-1), checks the size and sha256 pinned in the source, stores them in the `models` volume and, last, writes a `READY` marker. Nothing is converted on your machine: a CI workflow (`.github/workflows/model-artifact.yml`) quantizes the official `BAAI/bge-m3` once and attests the result; `scripts/build-model-artifact.py` reproduces it byte for byte. `EMBEDDING_LOCAL_PRECISION=fp32` instead downloads the four official files from Hugging Face (about 2.3 GB; set `EMBEDDER_MEM_LIMIT=4g`).
 
 Nothing waits for the download. `docker compose up -d --wait` returns in seconds; the `biblioflow-embedder` container starts without a model, reports `absent` on its health endpoint, and checks every 10 seconds for `READY`. It then re-verifies the files' sha256 (the volume is shared, so a marker alone is not trusted), loads the model in the background (`loading`, then `ready`) and answers `503 model not ready` until then. Meanwhile search works with keywords only. About every 10 minutes the worker queues `embed_paper` for papers that have chunks without a vector from the current model, once the embedder is ready, so existing papers are indexed without any command. The `models` volume is not backed up because it can be downloaded again.
 
@@ -389,20 +391,20 @@ docker compose exec biblioflow-api python -m app.cli reindex --all --embeddings-
 
 Without `--embeddings-only`, `reindex` extracts the text again (`--all`, or `--paper <paper-id>` for one paper).
 
-`mcp/` contains `biblioflow-mcp`, an MCP server (stdio) for Claude Code and other MCP clients. It is a thin client of the HTTP API: it needs a personal access token (Settings > API tokens; `read:papers`, plus `write:papers` for `add_note`) and no LLM key. Tools: `search_library` (with `mode`; results show which lists matched and whether semantic search was unavailable), `list_papers`, `get_paper`, `read_pages`, `list_annotations`, `format_bibliography` (a reference list in a citation style for chosen papers or filters), `add_note`. Text that comes from papers is wrapped in `<paper_context>` tags, which the client is told to treat as data, not instructions.
+[`mcp/`](mcp/README.md) contains `biblitide-mcp` (formerly `biblioflow-mcp`), an MCP server (stdio) for Claude Code and other MCP clients. It is a thin client of the HTTP API: it needs a personal access token (Settings > API tokens; `read:papers`, plus `write:papers` for `add_note`) and no LLM key. Tools: `search_library` (with `mode`; results show which lists matched and whether semantic search was unavailable), `list_papers`, `get_paper`, `read_pages`, `list_annotations`, `format_bibliography` (a reference list in a citation style for chosen papers or filters), `add_note`. Text that comes from papers is wrapped in `<paper_context>` tags, which the client is told to treat as data, not instructions.
 
 ```bash
-claude mcp add biblioflow \
-  -e BIBLIOFLOW_URL=https://papers.example.com \
-  -e BIBLIOFLOW_TOKEN=bf_pat_... \
-  -- uvx biblioflow-mcp
+claude mcp add biblitide \
+  -e BIBLITIDE_URL=https://papers.example.com \
+  -e BIBLITIDE_TOKEN=bf_pat_... \
+  -- uvx biblitide-mcp
 ```
 
-`biblioflow-mcp` is on PyPI; to try the unreleased `main` instead, replace `uvx biblioflow-mcp` with `uvx --from "git+https://github.com/pathvector-studio/biblioflow#subdirectory=mcp" biblioflow-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
+From v0.5.3 the package is published on PyPI as [`biblitide-mcp`](https://pypi.org/project/biblitide-mcp/). Versions up to 0.5.2 were published as [`biblioflow-mcp`](https://pypi.org/project/biblioflow-mcp/); to move, change the command in your MCP client settings from `biblioflow-mcp` to `biblitide-mcp`. `biblitide-mcp` still reads the old `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` when the new names are unset. To try the unreleased `main` instead, replace `uvx biblitide-mcp` with `uvx --from "git+https://github.com/storydrift/biblitide#subdirectory=mcp" biblitide-mcp`. Behind Cloudflare Access, also pass the service token: `-e CF_ACCESS_CLIENT_ID=... -e CF_ACCESS_CLIENT_SECRET=...`. To develop it: `uv run --directory mcp pytest`.
 
 ## AI chat and figure explanations
 
-BiblioFlow can answer questions about a paper or the whole library, and explain a figure, equation or table you select on a PDF page, with a model you choose. It is **off by default** (`LLM_PROVIDER=none`): nothing is sent anywhere, and the chat endpoints answer `503 llm_disabled`. The installer leaves it off, because most providers need an API key.
+Biblitide can answer questions about a paper or the whole library, and explain a figure, equation or table you select on a PDF page, with a model you choose. It is **off by default** (`LLM_PROVIDER=none`): nothing is sent anywhere, and the chat endpoints answer `503 llm_disabled`. The installer leaves it off, because most providers need an API key.
 
 - `POST /api/v1/chat` with `paper_id`: a question about one paper. Without `paper_id`: a question across every workspace you belong to (or one, with `workspace_id`). The answer streams as server-sent events (`meta`, `delta`, `done`, or `error`). Citations are numbered markers such as `[1]` that the server checks against the passages it actually sent; each comes back with the paper, page and position in the PDF and a label such as `p.4, Sec 3.2`.
 - `POST /api/v1/papers/{id}/explain-region`: a PNG or JPEG cut from a page (up to 1.5 MiB) and the rectangle it came from. The server checks the image, scales it to at most 2048 px, re-encodes it as PNG (dropping metadata) and sends it with the text of that page. It needs a vision-capable model.
@@ -451,7 +453,7 @@ Per user: 10 chat requests, 20 translations and 5 explanations per minute (and 3
 
 ## Browser extension
 
-`extension/` holds a small extension (Chrome and Firefox, plain JavaScript, no dependencies) that saves the paper you are reading with one click, the way Zotero Connector does. It reads the page's meta tags (`citation_*`, `dc.*`, arXiv / DOI / ScienceDirect URLs) only when you press the toolbar button, fetches the PDF with your own browser session (so subscriptions and cookies apply), and sends it to your BiblioFlow server with `POST /api/v1/papers/upload`. If the PDF cannot be fetched, it saves the paper to your wishlist and says so. It never imitates a browser to get around a site's bot protection.
+`extension/` holds a small extension (Chrome and Firefox, plain JavaScript, no dependencies) that saves the paper you are reading with one click, the way Zotero Connector does. It reads the page's meta tags (`citation_*`, `dc.*`, arXiv / DOI / ScienceDirect URLs) only when you press the toolbar button, fetches the PDF with your own browser session (so subscriptions and cookies apply), and sends it to your Biblitide server with `POST /api/v1/papers/upload`. If the PDF cannot be fetched, it saves the paper to your wishlist and says so. It never imitates a browser to get around a site's bot protection.
 
 The Chrome Web Store and Firefox Add-ons listings are in review; until they are published, build and load it from this repository (needs Node.js; the installer's directory has the source):
 
@@ -461,14 +463,14 @@ node extension/build.mjs     # writes extension/dist/{chrome,firefox}/ and two z
 
 - **Chrome**: open `chrome://extensions`, turn on Developer mode, "Load unpacked", pick `extension/dist/chrome`.
 - **Firefox**: open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on", pick `extension/dist/firefox/manifest.json` (Firefox 140 or later, including ESR 140; Firefox for Android 142 or later. Firefox ESR 128 is not supported).
-- **Settings**: in BiblioFlow, create an API token under Settings with the scopes `read:papers` and `write:papers`. Open the extension's settings, enter your BiblioFlow URL and the token, and press "Test connection" (the browser asks once for permission to contact that one server). The token is kept in the extension's local storage and is never given to web pages.
-- **Cloudflare Access**: if BiblioFlow is behind Access, sign in to Access in the same browser; its cookie is sent automatically. A service token (`CF-Access-Client-Id` / `-Secret`) can be entered instead.
+- **Settings**: in Biblitide, create an API token under Settings with the scopes `read:papers` and `write:papers`. Open the extension's settings, enter your Biblitide URL and the token, and press "Test connection" (the browser asks once for permission to contact that one server). A successful test also saves the settings ("Connected and saved"); "Save" stores them without testing. The token is kept in the extension's local storage and is never given to web pages.
+- **Cloudflare Access**: if Biblitide is behind Access, sign in to Access in the same browser; its cookie is sent automatically. A service token (`CF-Access-Client-Id` / `-Secret`) can be entered instead.
 
 The extension's only permissions are `activeTab`, `scripting` and `storage`, plus the host permission you grant for your own server. Tests: `node --test 'extension/test/*.test.js'`.
 
 ## Integrations and webhooks
 
-Other tools connect from the outside: the HTTP API with a personal access token, the MCP server, the Watch Folder, feeds, auto-export, and **outgoing webhooks**. A workspace owner can register https URLs under Settings > Webhooks; BiblioFlow then POSTs a small signed event (ids only, no titles or text) when a paper is added, gets a PDF, is indexed, trashed, restored or deleted, or an import job finishes. Nothing is sent unless a webhook is registered. Events, signatures, retries, a receiver example and the `WEBHOOK_ALLOWED_PRIVATE_HOSTS` setting for receivers inside your network are in [docs/integrations.md](docs/integrations.md).
+Other tools connect from the outside: the HTTP API with a personal access token, the MCP server, the Watch Folder, feeds, auto-export, and **outgoing webhooks**. A workspace owner can register https URLs under Settings > Webhooks; Biblitide then POSTs a small signed event (ids only, no titles or text) when a paper is added, gets a PDF, is indexed, trashed, restored or deleted, or an import job finishes. Nothing is sent unless a webhook is registered. Events, signatures, retries, a receiver example and the `WEBHOOK_ALLOWED_PRIVATE_HOSTS` setting for receivers inside your network are in [docs/integrations.md](docs/integrations.md).
 
 ## Tests
 
@@ -490,16 +492,16 @@ docker compose run --rm biblioflow-api pytest
 ## FAQ
 
 **The installer stops and says port 3000 is already in use.**
-Pass another port to the installer: `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second BiblioFlow on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
+Pass another port to the installer: `curl -sSL https://biblioflow.pathvector.dev/install.sh | BIBLIOFLOW_PORT=3100 bash`, then open `http://localhost:3100`. To run a second Biblitide on the same machine, also give it its own `BF_INSTANCE` and `COMPOSE_PROJECT_NAME` (see [A second instance on the same machine](#a-second-instance-on-the-same-machine)).
 
-**`docker compose` cannot connect to the Docker daemon (or can I run BiblioFlow on Windows?)**
+**`docker compose` cannot connect to the Docker daemon (or can I run Biblitide on Windows?)**
 Start Docker Desktop or OrbStack (macOS) or the Docker service (Linux), verify `docker compose version`, and run the installer again. Windows and WSL2 are not currently tested host environments (the installer and backup/restore scripts expect a Unix-like shell with `bash`, `git`, `docker compose`, and `rsync`), though you can open the web UI from a Windows browser when the server runs on Linux or macOS.
 
 **`create-user` fails or does not ask for a password.**
 Self-registration is off by default (`ALLOW_REGISTRATION=false`). Run `docker compose exec biblioflow-api python -m app.cli create-user --email you@example.com --admin` from your install directory (`~/biblioflow`) in an interactive terminal (TTY), not from a non-interactive script.
 
 **The page does not open from another computer on my LAN, or writes fail with 403.**
-By default BiblioFlow listens only on `127.0.0.1`. For LAN access over HTTP, set `BIND_ADDRESS=0.0.0.0` in `.env` and add every URL you open in a browser to `CORS_ALLOWED_ORIGINS` (for example `http://localhost:3000,http://192.168.1.10:3000`), then run `docker compose up -d --build`. For access outside your network, use [Tailscale](#b-tailscale-zero-trust) or [Cloudflare Tunnel](#c-cloudflare-tunnel-public) (with Cloudflare Access) instead of exposing HTTP directly.
+By default Biblitide listens only on `127.0.0.1`. For LAN access over HTTP, set `BIND_ADDRESS=0.0.0.0` in `.env` and add every URL you open in a browser to `CORS_ALLOWED_ORIGINS` (for example `http://localhost:3000,http://192.168.1.10:3000`), then run `docker compose up -d --build`. For access outside your network, use [Tailscale](#b-tailscale-zero-trust) or [Cloudflare Tunnel](#c-cloudflare-tunnel-public) (with Cloudflare Access) instead of exposing HTTP directly.
 
 **Search works, but only by keywords (`X-Search-Degraded: semantic-unavailable`).**
 Semantic search is off by default (`EMBEDDING_PROVIDER=none`) so nothing is downloaded without your consent. To turn on local semantic search (`BAAI/bge-m3` int8, ~0.6 GB disk, ~1 GiB RAM while running; nothing leaves your machine), set `EMBEDDING_PROVIDER=local` in `.env` and run `docker compose up -d` (see [Embedding providers](#embedding-providers)).
@@ -510,17 +512,17 @@ AI chat, figure explanations, and text translation are off by default (`LLM_PROV
 **Where are my PDFs stored, and how do I back them up?**
 PDFs are stored as plain files under `data/library/{Year}/{Identifier}_{SlugTitle}.pdf`. Run `scripts/backup.sh` to write snapshots of the database and `data/library` to another disk or machine, and verify with `scripts/restore.sh --check` (see [Backup and restore](#backup-and-restore)). `.env` is not included in backups, so keep a copy of it somewhere safe.
 
-**Does BiblioFlow send my data anywhere?**
-Nothing is sent to the developer. When you add a paper, BiblioFlow looks up bibliographic metadata (DOI/arXiv ID or title) from arXiv, CrossRef, and Semantic Scholar. Everything else — AI providers, external embedding providers, open-access PDF lookup (Unpaywall), book ISBN lookup (Open Library), update notices, outgoing webhooks, and metadata plugins — is off by default until you enable it.
+**Does Biblitide send my data anywhere?**
+Nothing is sent to the developer. When you add a paper, Biblitide looks up bibliographic metadata (DOI/arXiv ID or title) from arXiv, CrossRef, and Semantic Scholar. Everything else — AI providers, external embedding providers, open-access PDF lookup (Unpaywall), book ISBN lookup (Open Library), update notices, outgoing webhooks, and metadata plugins — is off by default until you enable it.
 
 **Where do I ask a question, report a bug, or report a security issue?**
-Ask questions and share ideas in [GitHub Discussions](https://github.com/pathvector-studio/biblioflow/discussions), report reproducible bugs in [GitHub Issues](https://github.com/pathvector-studio/biblioflow/issues/new/choose) (remove tokens, passwords, and private addresses first), and report security vulnerabilities privately via [SECURITY.md](SECURITY.md). Community support is free and best-effort with no response-time guarantee (see [SUPPORT.md](SUPPORT.md)).
+Ask questions and share ideas in [GitHub Discussions](https://github.com/storydrift/biblioflow/discussions), report reproducible bugs in [GitHub Issues](https://github.com/storydrift/biblioflow/issues/new/choose) (remove tokens, passwords, and private addresses first), and report security vulnerabilities privately via [SECURITY.md](SECURITY.md). Community support is free and best-effort with no response-time guarantee (see [SUPPORT.md](SUPPORT.md)).
 
 ## Roadmap
 
 Translation of selected text and the Zotero-parity features (books and other non-PDF items, duplicate merging, open-access PDFs, trash, saved searches, annotations exported to notes) are in place. What is still open (details in `specs/roadmap.md`; the conditions for 1.0 are in [RELEASING.md](RELEASING.md#versioning)):
 
-- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). `biblioflow-mcp` is already on PyPI.
+- **Browser extension in the stores**: the Chrome Web Store and Firefox Add-ons listings are in review. Until they appear, load the extension from `extension/` (see [Browser extension](#browser-extension)). The MCP server is on PyPI as [`biblitide-mcp`](https://pypi.org/project/biblitide-mcp/) (formerly `biblioflow-mcp`).
 - **Plugins beyond outgoing webhooks**: later stages of the plugin system are still being designed.
 
 ## Security
@@ -529,7 +531,7 @@ Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.
 
 ## Sponsoring
 
-BiblioFlow is free and MIT-licensed, built and maintained by one person. If it is useful to you or your lab, you can support it through [GitHub Sponsors](https://github.com/sponsors/pathvector-studio). Sponsorships pay for maintenance and security fixes, the machines and services used to test releases (publishers' sites, Zotero migrations, language models), and the work towards a hosted version for people who cannot run a server. See [SUPPORT.md](SUPPORT.md) for community support and sponsorship details.
+Biblitide is free and MIT-licensed, built and maintained by one person. If it is useful to you or your lab, you can support it through [GitHub Sponsors](https://github.com/sponsors/storydrift). Sponsorships pay for maintenance and security fixes, the machines and services used to test releases (publishers' sites, Zotero migrations, language models), and the work towards a hosted version for people who cannot run a server. See [SUPPORT.md](SUPPORT.md) for community support and sponsorship details.
 
 ## License
 

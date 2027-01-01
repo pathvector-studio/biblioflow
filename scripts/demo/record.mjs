@@ -1,6 +1,6 @@
 // Automated JANOG demo screen capture driven by Playwright.
 // Runs inside mcr.microsoft.com/playwright:v1.57.0-noble via scripts/record-janog-demo.sh.
-// Drives a throwaway seeded BiblioFlow instance through the 7 storyboard scenes,
+// Drives a throwaway seeded Biblitide instance through the 7 storyboard scenes,
 // recording a continuous 1280x720 WebM video plus scene-by-scene PNG screenshots.
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, renameSync, readdirSync, statSync } from "node:fs";
@@ -124,14 +124,14 @@ function slideHtml({ badge, title, subtitle, bodyHtml, footer }) {
     ${bodyHtml}
   </div>
   <div class="footer">
-    <span>BiblioFlow — Self-Hosted Paper Manager (MIT License)</span>
+    <span>Biblitide — Self-Hosted Paper Manager (MIT License)</span>
     <span>${escapeHtml(footer)}</span>
   </div>
 </body>
 </html>`;
 }
 
-// Synthetic publisher page + interactive BiblioFlow extension popup overlay.
+// Synthetic publisher page + interactive Biblitide extension popup overlay.
 // Clicking "保存" actually uploads the fake PDF and metadata to the live throwaway instance.
 function clipperPageHtml(mockServerUrl) {
   return `<!doctype html>
@@ -142,9 +142,8 @@ function clipperPageHtml(mockServerUrl) {
 <meta name="citation_author" content="Sato, Kenji" />
 <meta name="citation_author" content="Takahashi, Miki" />
 <meta name="citation_publication_date" content="2025/01/15" />
-<meta name="citation_arxiv_id" content="2501.00401" />
 <meta name="citation_pdf_url" content="${mockServerUrl}/paper.pdf" />
-<title>[2501.00401] Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics</title>
+<title>Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -178,7 +177,7 @@ function clipperPageHtml(mockServerUrl) {
   .meta { color: #64748b; font-size: 13px; margin-bottom: 20px; }
   .abstract { font-size: 15px; line-height: 1.7; color: #1e293b; border-top: 1px solid #e2e8f0; padding-top: 16px; }
 
-  /* Floating BiblioFlow browser extension popup */
+  /* Floating Biblitide browser extension popup */
   .ext-popup {
     position: fixed;
     top: 56px;
@@ -239,15 +238,15 @@ function clipperPageHtml(mockServerUrl) {
     <span class="tag">SYNTHETIC DEMO PAPER — cs.NI</span>
     <h1>Scalable BGP EVPN Route Reflection in Multi-Tenant Clos Fabrics</h1>
     <div class="authors">Kenji Sato, Miki Takahashi</div>
-    <div class="meta">Submitted 15 Jan 2025 · Identifier: arXiv:2501.00401 (Synthetic) · PDF Available</div>
+    <div class="meta">Submitted 15 Jan 2025 · Synthetic paper (no DOI / arXiv ID) · PDF Available</div>
     <div class="abstract">
-      <strong>Abstract:</strong> Large multi-tenant Clos fabrics rely on BGP EVPN control planes to distribute MAC/IP reachability across thousands of leaf switches. This synthetic demonstration paper evaluates hierarchical route reflection topologies, convergence latency under link flaps, and memory overhead on commodity switch control planes. All numbers and author names are fictional for the BiblioFlow JANOG demonstration.
+      <strong>Abstract:</strong> Large multi-tenant Clos fabrics rely on BGP EVPN control planes to distribute MAC/IP reachability across thousands of leaf switches. This synthetic demonstration paper evaluates hierarchical route reflection topologies, convergence latency under link flaps, and memory overhead on commodity switch control planes. All numbers and author names are fictional for the Biblitide JANOG demonstration.
     </div>
   </main>
 
-  <aside class="ext-popup" aria-label="BiblioFlow Extension Popup">
+  <aside class="ext-popup" aria-label="Biblitide Extension Popup">
     <div class="ext-header">
-      <span class="ext-title">BiblioFlow Clipper</span>
+      <span class="ext-title">Biblitide Clipper</span>
       <span class="ext-badge">拡張機能</span>
     </div>
     <dl>
@@ -256,16 +255,16 @@ function clipperPageHtml(mockServerUrl) {
       <dt>著者</dt>
       <dd>Sato, Kenji; Takahashi, Miki</dd>
       <dt>年 / 識別子</dt>
-      <dd>2025 · 2501.00401</dd>
+      <dd>2025 · なし（保存時に BF- で自動採番）</dd>
       <dt>PDF</dt>
       <dd>検出済み（paper.pdf を自動添付）</dd>
       <dt>保存先ワークスペース</dt>
       <dd>個人（JANOG Demo）</dd>
     </dl>
-    <button id="ext-save-btn" class="ext-btn" type="button">BiblioFlow に保存</button>
+    <button id="ext-save-btn" class="ext-btn" type="button">Biblitide に保存</button>
     <div id="ext-result" class="ext-status" role="status">
       <span id="ext-result-text">保存しました（PDF 添付済み）</span>
-      <a id="ext-open-link" href="#">BiblioFlow で開く →</a>
+      <a id="ext-open-link" href="#">Biblitide で開く →</a>
     </div>
   </aside>
 
@@ -341,7 +340,7 @@ async function injectCaption(page, sceneTag, text) {
 }
 
 // Start a local HTTP server inside the Playwright container that serves the fake paper page
-// and proxies the one-click extension save to the live BiblioFlow API using the throwaway PAT.
+// and proxies the one-click extension save to the live Biblitide API using the throwaway PAT.
 async function startMockPublisher() {
   const pdfBytes = readFileSync(CLIPPER_PDF_PATH);
   let savedPaperId = null;
@@ -360,9 +359,10 @@ async function startMockPublisher() {
     if (req.url === "/api/clipper-save" && req.method === "POST") {
       try {
         const form = new FormData();
-        form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "2501.00401_scalable-bgp-evpn-route-reflection.pdf");
+        // No `identifier`: an explicit arXiv ID is resolved online and trusted, so a made-up one would
+        // import the real paper that owns it. The fake paper gets an internal BF- identifier instead.
+        form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "scalable-bgp-evpn-route-reflection.pdf");
         form.append("workspace_id", WORKSPACE_ID);
-        form.append("identifier", "2501.00401");
         const up = await fetch(`${BASE_URL}/api/v1/papers/upload`, {
           method: "POST",
           headers: { Authorization: `Bearer ${PAT}` },
@@ -432,7 +432,7 @@ async function main() {
   });
   const page = await context.newPage();
 
-  // Pre-authenticate silently before Scene 0 so transitions into BiblioFlow are seamless.
+  // Pre-authenticate silently before Scene 0 so transitions into Biblitide are seamless.
   await page.goto(`${BASE_URL}/login`, { waitUntil: "networkidle" });
   await page.fill("#email", EMAIL);
   await page.fill("#password", PASSWORD);
@@ -446,8 +446,8 @@ async function main() {
 
   // --- Scene 0: Problem ---
   await showSlide(page, {
-      badge: "JANOG デモ動画 (0:00 – 0:30)",
-      title: "BiblioFlow — 手元で完結する論文・技術資料マネージャー",
+      badge: "JANOG デモ動画",
+      title: "Biblitide — 手元で完結する論文・技術資料マネージャー",
       subtitle: "Docker Compose ひとつで起動。ブラウザだけで閲覧・検索・チーム共有まで完結する OSS。",
       bodyHtml: `
         <div class="grid3">
@@ -464,7 +464,7 @@ async function main() {
             <p>専用デスクトップアプリや独自 DB に閉じ込められ、Obsidian や運用スクリプトから直接触れない。</p>
           </div>
         </div>`,
-      footer: "Scene 0 / 6 : 課題と BiblioFlow の解決策",
+      footer: "Scene 0 / 6 : 課題と Biblitide の解決策",
     });
   await pause(500);
   await page.screenshot({ path: join(SCREENSHOTS_DIR, "00-problem.png") });
@@ -472,7 +472,7 @@ async function main() {
 
   // --- Scene 1: One-click save from browser extension ---
   await page.goto("http://127.0.0.1:18999/paper", { waitUntil: "networkidle" });
-  await injectCaption(page, "Scene 1 · ブラウザ拡張", "論文ページからタイトル・著者・識別子・PDF を自動検出し、ワンクリックで保存します。");
+  await injectCaption(page, "Scene 1 · ブラウザ拡張", "論文ページからタイトル・著者・識別子・PDF を自動検出し、ワンクリックで保存します（拡張の画面は再現。ストアは審査中）。");
   await pause(3000);
   await page.click("#ext-save-btn");
   await page.waitForSelector("#ext-result", { state: "visible", timeout: 15000 });
@@ -480,7 +480,7 @@ async function main() {
   await page.screenshot({ path: join(SCREENSHOTS_DIR, "01-extension-save.png") });
   await pause(3500);
 
-  await injectCaption(page, "Scene 1 · BiblioFlow で開く", "保存完了後、そのままブラウザ上の 2 ペイン PDF リーダーへ移動します。");
+  await injectCaption(page, "Scene 1 · Biblitide で開く", "保存完了後、そのままブラウザ上の 2 ペイン PDF リーダーへ移動します。");
   await page.click("#ext-open-link");
   await page.waitForURL("**/papers/**", { timeout: 15000 });
   await page.waitForLoadState("networkidle");
@@ -540,7 +540,7 @@ async function main() {
     .join("\n");
 
   await showSlide(page, {
-      badge: "Scene 4 · バックアップと復元検証 (2:40 – 3:20)",
+      badge: "Scene 4 · バックアップと復元検証",
       title: "復元できることまで検証する運用スクリプト標準付属",
       subtitle: "PostgreSQL ダンプ＋ハードリンク世代バックアップ。restore.sh --check で本番を触らず整合性を検証。",
       bodyHtml: `<div class="terminal">${formattedLog}</div>`,
@@ -556,8 +556,8 @@ async function main() {
   await pause(4000);
 
   await showSlide(page, {
-      badge: "Scene 5 · セルフホスト＆プライバシー (3:20 – 3:50)",
-      title: "データはすべて手元に。既定で外部送信ゼロ。",
+      badge: "Scene 5 · セルフホスト＆プライバシー",
+      title: "データはすべて手元に。開発者へのテレメトリなし。",
       subtitle: "小規模研究室・ネットワーク運用チームでも安心して長く使える Security by Design。",
       bodyHtml: `
         <div class="grid3">
@@ -566,8 +566,8 @@ async function main() {
             <p><code>data/library/{Year}/{Identifier}_{SlugTitle}.pdf</code> として保存。Obsidian やスクリプトから直接参照可能。</p>
           </div>
           <div class="card">
-            <h2>外部送信ゼロ（既定）</h2>
-            <p>テレメトリなし。更新通知・外部 AI・Open Library・Unpaywall はすべてオプトイン（既定オフ）。</p>
+            <h2>外部通信は最小限</h2>
+            <p>既定の外部通信は書誌情報の取得（arXiv・CrossRef・Semantic Scholar）だけ。AI・更新通知・Open Library・Unpaywall は既定オフ。</p>
           </div>
           <div class="card">
             <h2>最小公開・隔離設計</h2>
@@ -582,26 +582,26 @@ async function main() {
 
   // --- Scene 6: Closing ---
   await showSlide(page, {
-      badge: "Scene 6 · 導入とサポート (3:50 – 4:15)",
+      badge: "Scene 6 · 導入とサポート",
       title: "Docker Compose があれば、1 コマンドですぐ試せます",
       subtitle: "MIT License のオープンソース。ご意見・Issue・GitHub Sponsors をお待ちしています。",
       bodyHtml: `
-        <div class="install-box">curl -sSL https://biblioflow.pathvector.dev/install.sh | bash</div>
+        <div class="install-box">curl -sSL https://biblitide.storydrift.dev/install.sh | bash</div>
         <div class="links">
           <div class="link-card">
             <div class="k">公式サイト・ドキュメント</div>
-            <div class="v">https://biblioflow.pathvector.dev</div>
+            <div class="v">https://biblitide.storydrift.dev</div>
           </div>
           <div class="link-card">
             <div class="k">GitHub リポジトリ（MIT）</div>
-            <div class="v">github.com/pathvector-studio/biblioflow</div>
+            <div class="v">github.com/storydrift/biblitide</div>
           </div>
           <div class="link-card">
             <div class="k">継続開発を支援（GitHub Sponsors）</div>
-            <div class="v">github.com/sponsors/pathvector-studio</div>
+            <div class="v">github.com/sponsors/storydrift</div>
           </div>
         </div>`,
-      footer: "ご視聴ありがとうございました — BiblioFlow",
+      footer: "ご視聴ありがとうございました — Biblitide",
     });
   await pause(600);
   await page.screenshot({ path: join(SCREENSHOTS_DIR, "06-closing.png") });
