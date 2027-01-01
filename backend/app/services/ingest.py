@@ -209,6 +209,23 @@ async def _find_by_identifier(db: AsyncSession, workspace_id: uuid.UUID, identif
     ).scalar_one_or_none()
 
 
+async def _find_by_file(db: AsyncSession, workspace_id: uuid.UUID, sha256: str) -> Paper | None:
+    """A paper of the workspace that already holds these exact bytes (a retried or double-submitted upload).
+
+    Takes a transaction-scoped advisory lock on (workspace, sha256) first, so two concurrent uploads of the same
+    file serialize here: the second one sees the first one's committed row instead of adding a twin.
+    """
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"ingest:{workspace_id}:{sha256}", 0))))
+    return (
+        await db.execute(
+            select(Paper)
+            .where(Paper.workspace_id == workspace_id, Paper.has_pdf.is_(True), Paper.file_sha256 == sha256)
+            .order_by(Paper.created_at, Paper.id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
 def _reject_trashed(paper: Paper | None) -> None:
     """The identifier is still held by a paper in the trash: never revive it (or add a second row) silently."""
     if paper is not None and paper.deleted_at is not None:
@@ -388,6 +405,10 @@ async def ingest_pdf(
         else:
             meta = await _resolve_metadata(resolver, info, original_filename, identifier_hint, identifier_hint_strict)
             paper = await _find_by_identifier(db, workspace.id, meta.identifier)
+            if paper is None:
+                # No identifier match (e.g. a PDF without DOI/arXiv gets a fresh BF- id each time): the same bytes
+                # already in the workspace are the same paper, so a retry or double submit lands on it.
+                paper = await _find_by_file(db, workspace.id, staged.sha256)
             _reject_trashed(paper)
         if paper is not None and paper.has_pdf:
             raise IngestError(409, "Paper already has a PDF", paper_id=paper.id)
