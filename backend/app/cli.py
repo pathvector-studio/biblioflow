@@ -7,6 +7,7 @@ import typer
 from email_validator import EmailNotValidError, validate_email
 from sqlalchemy.exc import IntegrityError
 
+import app
 from app.core.security import MAX_PASSWORD_LEN, MIN_PASSWORD_LEN
 from app.db.session import dispose_engine, get_sessionmaker
 from app.services.users import create_user
@@ -14,9 +15,29 @@ from app.services.users import create_user
 cli = typer.Typer(help="BiblioFlow administration", no_args_is_help=True)
 
 
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(app.__version__)
+        raise typer.Exit()
+
+
 @cli.callback()
-def _root() -> None:
+def _root(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=_version_callback,
+        is_eager=True,
+        help="Print the installed version and exit.",
+    ),
+) -> None:
     """BiblioFlow administration commands."""
+
+
+@cli.command("version")
+def version_cmd() -> None:
+    """Print the installed version."""
+    typer.echo(app.__version__)
 
 
 async def _create(email: str, password: str, display_name: str | None, admin: bool) -> None:
