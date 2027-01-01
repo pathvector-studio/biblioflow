@@ -68,7 +68,7 @@ const ALLOWED = [
 ];
 const version = readVersion();
 for (const browser of ["chrome", "firefox"]) {
-  const zip = join(ext, "dist", `biblioflow-clipper-${browser}-${version}.zip`);
+  const zip = join(ext, "dist", `biblitide-clipper-${browser}-${version}.zip`);
   if (!existsSync(zip)) {
     errors.push(`${relative(repo, zip)} missing (run node extension/build.mjs first)`);
     continue;

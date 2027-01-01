@@ -284,7 +284,7 @@ function resolveZipRelative(fromFile, spec) {
 test("firefox MV3 build artifact: manifest, background, gecko settings, permissions, icons, and locales", () => {
   const ver = readVersion();
   const files = build();
-  const zipPath = files.find((f) => f.endsWith(`biblioflow-clipper-firefox-${ver}.zip`));
+  const zipPath = files.find((f) => f.endsWith(`biblitide-clipper-firefox-${ver}.zip`));
   assert.ok(zipPath, "firefox zip produced");
 
   const entries = readZipEntries(readFileSync(zipPath));
@@ -396,8 +396,8 @@ test("firefox MV3 build artifact: manifest, background, gecko settings, permissi
 test("chrome MV3 build artifact: no regression and exact manifest diff from firefox", () => {
   const ver = readVersion();
   const files = build();
-  const chromeZip = files.find((f) => f.endsWith(`biblioflow-clipper-chrome-${ver}.zip`));
-  const firefoxZip = files.find((f) => f.endsWith(`biblioflow-clipper-firefox-${ver}.zip`));
+  const chromeZip = files.find((f) => f.endsWith(`biblitide-clipper-chrome-${ver}.zip`));
+  const firefoxZip = files.find((f) => f.endsWith(`biblitide-clipper-firefox-${ver}.zip`));
   assert.ok(chromeZip && firefoxZip, "both chrome and firefox zips produced");
 
   const chromeEntries = readZipEntries(readFileSync(chromeZip));

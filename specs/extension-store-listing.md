@@ -161,8 +161,8 @@ From the repository root:
 npm --prefix extension run build
 npm --prefix extension run check
 npm --prefix extension test
-unzip -t extension/dist/biblioflow-clipper-chrome-$(cat VERSION).zip
-unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
+unzip -t extension/dist/biblitide-clipper-chrome-$(cat VERSION).zip
+unzip -t extension/dist/biblitide-clipper-firefox-$(cat VERSION).zip
 ```
 
 *(Equivalent direct Node command: `node extension/build.mjs` and `node scripts/check-extension.mjs`. Generated files live under `extension/dist/`, which is listed in `.gitignore` and must never be committed.)*
@@ -170,8 +170,8 @@ unzip -t extension/dist/biblioflow-clipper-firefox-$(cat VERSION).zip
 ### Verification Record (`VERSION = 0.5.0`, 2026-12-30, after `strict_min_version` 140.0)
 
 - **Built archives** (`extension/dist/`, gitignored):
-  - `biblioflow-clipper-chrome-0.5.0.zip`: `25,891` bytes (20 files, `56,144` bytes uncompressed)
-  - `biblioflow-clipper-firefox-0.5.0.zip`: `26,003` bytes (20 files, `56,428` bytes uncompressed)
+  - `biblitide-clipper-chrome-0.5.0.zip`: `25,891` bytes (20 files, `56,144` bytes uncompressed)
+  - `biblitide-clipper-firefox-0.5.0.zip`: `26,003` bytes (20 files, `56,428` bytes uncompressed)
 - **Archive contents (identical 20 files in both zips; only `manifest.json` differs)**:
   - `manifest.json` (Chrome: 918 B, Firefox: 1,202 B)
   - `_locales/en/messages.json`, `_locales/ja/messages.json`
@@ -206,7 +206,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 
 - [ ] Register / sign in to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) (one-time $5 registration fee, identity verification, EU DSA non-trader / trader declaration).
 - [ ] Build the latest release zip locally (`npm --prefix extension run build && npm --prefix extension run check`).
-- [ ] Create a new item and upload `extension/dist/biblioflow-clipper-chrome-<version>.zip`.
+- [ ] Create a new item and upload `extension/dist/biblitide-clipper-chrome-<version>.zip`.
 - [ ] Fill **Store listing**:
   - Name, Short description, Detailed description (Section 3; optionally add Japanese locale from `extension/store/listing-ja.md`).
   - Category (`Workflow & Planning` under Productivity), Language (`English`, plus `Japanese` if localized).
@@ -228,7 +228,7 @@ Everything below requires maintainer decisions, accounts, billing, or external s
 
 - [ ] Register / sign in to [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/developers/).
 - [ ] Build the latest release zip locally (`npm --prefix extension run build && npm --prefix extension run check`), and optionally run `npx -y web-ext@10.10.0 lint --source-dir extension/dist/firefox` to double-check lint output.
-- [ ] Submit a new add-on ("On this site"), upload `extension/dist/biblioflow-clipper-firefox-<version>.zip`.
+- [ ] Submit a new add-on ("On this site"), upload `extension/dist/biblitide-clipper-firefox-<version>.zip`.
 - [ ] When asked whether source code submission is needed: select **No** (plain unminified ES modules, zero dependencies).
 - [ ] Paste `extension/store/reviewer-notes.md` into **Notes to Reviewer**.
 - [ ] Fill **Listing details**:
