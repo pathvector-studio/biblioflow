@@ -9,6 +9,7 @@ import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { RetractionBadge, isRetractionWarning } from "@/components/paper/retraction-badge";
 import { RetractionPanel } from "@/components/paper/retraction-panel";
 import { EpubsTab } from "@/components/paper/epubs-tab";
+import { PdfLoadError, describePdfLoadError } from "@/components/paper/pdf-load-error";
 import { UpdatesPanel } from "@/components/settings/updates-panel";
 import { WebhooksPanel } from "@/components/settings/webhooks-panel";
 import { AiDisabledNotice, AI_SETUP_URL } from "@/components/ai/status-notice";
@@ -516,5 +517,63 @@ describe("LoginPage first-user hint", () => {
     const qc = makeQueryClient({ '["auth","setup-status"]': { error: new ApiError(500, null) } });
     const html = renderWithProviders(React.createElement(LoginPage), { queryClient: qc });
     assert.ok(!html.includes(en.login.firstUserTitle));
+  });
+});
+
+describe("PdfLoadError failure classification and recovery actions", () => {
+  it("classifies corrupt PDF, fetch/HTTP errors, and unknown failures in en and ja", () => {
+    for (const dict of [en, ja]) {
+      assert.equal(describePdfLoadError(dict, { name: "InvalidPDFException", message: "Invalid PDF structure" }), dict.reader.pdfFailedCorrupt);
+      assert.equal(describePdfLoadError(dict, { name: "FormatError", message: "Bad xref" }), dict.reader.pdfFailedCorrupt);
+      assert.equal(describePdfLoadError(dict, { name: "MissingPDFException", message: "Missing PDF" }), dict.reader.pdfFailedFetch);
+      assert.equal(
+        describePdfLoadError(dict, { name: "UnexpectedResponseException", status: 502, message: "Bad Gateway" }),
+        dict.reader.pdfFailedFetch,
+      );
+      assert.equal(describePdfLoadError(dict, { status: 404 }), dict.reader.pdfFailedFetch);
+      assert.equal(describePdfLoadError(dict, new Error("boom")), dict.reader.pdfFailedHint);
+      assert.equal(describePdfLoadError(dict, null), dict.reader.pdfFailedHint);
+      assert.equal(describePdfLoadError(dict, undefined), dict.reader.pdfFailedHint);
+    }
+  });
+
+  it("renders alert message, error-specific hint, retry button, and back-to-library link in en and ja", () => {
+    const corruptHtml = renderWithProviders(
+      React.createElement(PdfLoadError, { error: { name: "InvalidPDFException" }, onRetry: () => {} }),
+    );
+    assert.ok(corruptHtml.includes('role="alert"'));
+    assert.ok(corruptHtml.includes(en.reader.pdfFailed));
+    assert.ok(corruptHtml.includes(en.reader.pdfFailedCorrupt));
+    assert.ok(corruptHtml.includes(en.common.retry));
+    assert.ok(corruptHtml.includes('href="/library"'));
+    assert.ok(corruptHtml.includes(en.reader.backToLibrary));
+
+    const fetchJaHtml = renderWithProviders(
+      React.createElement(PdfLoadError, { error: { name: "UnexpectedResponseException", status: 500 }, onRetry: () => {} }),
+      { locale: "ja" },
+    );
+    assert.ok(fetchJaHtml.includes('role="alert"'));
+    assert.ok(fetchJaHtml.includes(ja.reader.pdfFailed));
+    assert.ok(fetchJaHtml.includes(ja.reader.pdfFailedFetch));
+    assert.ok(fetchJaHtml.includes(ja.common.retry));
+    assert.ok(fetchJaHtml.includes('href="/library"'));
+    assert.ok(fetchJaHtml.includes(ja.reader.backToLibrary));
+  });
+
+  it("supports custom paper-fetch error titles, escapes HTML, and omits retry when not provided", () => {
+    const paperErrHtml = renderWithProviders(
+      React.createElement(PdfLoadError, { title: "<Error & Details>", onRetry: () => {} }),
+    );
+    assert.ok(paperErrHtml.includes('role="alert"'));
+    assert.ok(paperErrHtml.includes("&lt;Error &amp; Details&gt;"));
+    assert.ok(!paperErrHtml.includes(en.reader.pdfFailedHint));
+    assert.ok(paperErrHtml.includes(en.common.retry));
+    assert.ok(paperErrHtml.includes('href="/library"'));
+
+    const noRetryHtml = renderWithProviders(React.createElement(PdfLoadError, {}));
+    assert.ok(noRetryHtml.includes(en.reader.pdfFailed));
+    assert.ok(noRetryHtml.includes(en.reader.pdfFailedHint));
+    assert.ok(!noRetryHtml.includes(en.common.retry));
+    assert.ok(noRetryHtml.includes('href="/library"'));
   });
 });
