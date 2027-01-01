@@ -220,8 +220,9 @@ async def test_import_signed_url_pii_attaches_to_wishlist(login, resolver, stora
     assert p["id"] == wish.json()["id"]  # attached, not duplicated
     assert p["identifier"] == ELS_DOI and p["has_pdf"] is True and p["status"] == "unread"
     assert p["relative_file_path"].startswith(f"2024/{ELS_DOI.replace('/', '_')}_")
-    # unresolvable PII hint must not become the identifier
+    # unresolvable PII hint must not become the identifier (another PDF: the same bytes would land on the first)
     resolver.items.clear()
+    data = make_pdf(["Another PDF whose text carries no identifier"], nonce="second")
     r = await post(c, signed.replace(PII, "S0000000000000001"))
     assert r.status_code == 201, r.text
     assert r.json()["identifier_type"] == "internal" and r.json()["identifier"].startswith("BF-")
