@@ -93,8 +93,8 @@ jobs:
       - name: Verify Chrome and Firefox zips exist
         run: |
           ext_ver="$(node -e 'import("./extension/build.mjs").then((m) => console.log(m.readVersion()))')"
-          test -f "extension/dist/biblioflow-clipper-chrome-${ext_ver}.zip"
-          test -f "extension/dist/biblioflow-clipper-firefox-${ext_ver}.zip"
+          test -f "extension/dist/biblitide-clipper-chrome-${ext_ver}.zip"
+          test -f "extension/dist/biblitide-clipper-firefox-${ext_ver}.zip"
 
   mcp:
     runs-on: ubuntu-latest
