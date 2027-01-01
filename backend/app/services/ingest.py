@@ -30,7 +30,14 @@ from app.services.metadata.bibtex import citekey_base, make_bibtex
 from app.services.metadata.item_types import item_type_from_bibtex
 from app.services.metadata_plugins.trigger import request_enrichment
 from app.services.pdf import InvalidPdf, PdfInfo, has_pdf_magic, inspect_pdf_isolated
-from app.services.storage.files import PlacementError, StagedFile, discard, place_file
+from app.services.storage.files import (
+    DISK_FULL_DETAIL,
+    PlacementError,
+    StagedFile,
+    discard,
+    is_disk_full,
+    place_file,
+)
 from app.services.storage.paths import (
     PathTraversalError,
     build_relative_path,
@@ -398,7 +405,10 @@ async def ingest_pdf(
             raise IngestError(422, "Cannot derive a storage path for this paper") from None
         try:
             placed = await asyncio.to_thread(place_file, staged, relative, settings.library_root)
-        except (PlacementError, PathTraversalError, OSError):
+        except (PlacementError, PathTraversalError, OSError) as exc:
+            if is_disk_full(exc):
+                logger.error("library volume is full: %s", exc)
+                raise IngestError(507, DISK_FULL_DETAIL) from None
             logger.exception("failed to place file")
             raise IngestError(500, "Could not store file") from None
         placed_relative = placed.relative
