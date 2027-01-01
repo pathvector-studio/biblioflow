@@ -19,6 +19,10 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 - CI・ワークフロー:
   - `.github/workflows/ci.yml` の `mcp` ジョブは `uv sync --frozen`・`ruff check`・`pytest` に加え、`uv build`・`scripts/check-mcp-dist.py`・隔離 venv への wheel インストールとエントリポイントのスモーク確認まで実施済み（#134）。`audit.yml` の `audit-mcp` は `pip-audit` とライセンス検査を行う。
   - `.github/workflows/publish-mcp.yml` は #134 で追加し、#328 で安定タグ push（`v*.*.*`、`!*-*`）＋ `workflow_dispatch` の起動と GitHub Environment `pypi` 経由の公開に改めた。トリガーは 2026-12-30 に「タグ push 自動＋ Environment `pypi` の承認ゲート」で確定。PyPI の Pending Publisher 登録と GitHub Environment `pypi`（Required reviewers）の作成は保守者の残作業（R5、`specs/mcp-pypi-publishing.md`）。
+- 2027-01-01 の PyPI 公開済み `biblitide-mcp` 実地検証（版 `0.5.3`、実サーバー接続・PAT 使用なし）:
+  - 公開ページ: `https://pypi.org/project/biblitide-mcp/` が HTTP 200 で公開済み。PyPI JSON API（`/pypi/biblitide-mcp/json`）で最新版 `0.5.3`（`biblitide_mcp-0.5.3-py3-none-any.whl`・`biblitide_mcp-0.5.3.tar.gz`、`license_expression: MIT`、`requires_python: >=3.11`）を確認。
+  - 一般環境からの起動確認: リポジトリ外の一時環境で `uvx --isolated --no-cache --no-config --directory /tmp biblitide-mcp`（`uvx 0.13.9`、Python 3.13）を実行し、PyPI から `biblitide-mcp 0.5.3`（依存含め 30 パッケージ）が取得・インストールされ、エントリポイントが起動して `stderr` に `biblitide-mcp: BIBLITIDE_URL and BIBLITIDE_TOKEN must be set ...` を出して期待どおり終了コード `2` で終了することを確認。
+  - メタデータ備考: 公開済み `0.5.3` の `Project-URL: Homepage` は旧ドメイン（`https://biblioflow.pathvector.dev`、リダイレクトあり）のまま（`Repository` / `Issues` / `Documentation` / `Changelog` は `storydrift/biblitide`）。起動・利用への支障はない。
 
 ### `extension/`（BiblioFlow Clipper）
 - `extension/manifest.mjs`（#134 で整備済み）:
@@ -228,7 +232,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 - [ ] Firefox 実機での動作確認（ホスト権限許可・OA 論文の PDF つき保存・未購読論文の wishlist 保存）が完了し、記録されている。
 
 ### v1.0 基準 6 の達成条件（保守者による公開後）
-- [ ] PyPI に `biblioflow-mcp` のページが公開されており、一般環境から `uvx biblioflow-mcp` で起動できる。
+- [x] PyPI に `biblitide-mcp`（旧称 `biblioflow-mcp`）のページが公開されており、一般環境から `uvx biblitide-mcp` で起動できる（2027-01-01、版 `0.5.3`、`https://pypi.org/project/biblitide-mcp/` HTTP 200・隔離環境 `uvx --isolated --no-cache --no-config --directory /tmp biblitide-mcp` で環境変数未設定時の終了コード `2` 起動スモークを確認。実サーバー接続・PAT 使用なし）。
 - [ ] Chrome Web Store に「BiblioFlow Clipper」が公開されており、ストアからインストールして保存できる。
 - [ ] Firefox Add-ons (AMO) に「BiblioFlow Clipper」が公開されており、AMO からインストールして保存できる。
 - [ ] `README.md` の導入手順（`uvx biblioflow-mcp`・各ストアのリンク）と `RELEASING.md` の基準 6 ステータスが更新されている。
