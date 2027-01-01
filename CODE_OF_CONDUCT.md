@@ -6,11 +6,13 @@ In short: be respectful and welcoming, criticise ideas and not people, and do no
 
 ## Reporting
 
-If you experience or witness unacceptable behaviour, please report it privately to the maintainers: kaoru.nagashima.biz@gmail.com
+If you experience or witness unacceptable behaviour, please report it privately to the maintainers through GitHub, using the same private channel as security reports: [Security → Report a vulnerability](https://github.com/storydrift/biblioflow/security/advisories/new). Start the title with **"Code of Conduct:"**, and describe what happened, where (links to the issue, pull request or discussion help), and when.
 
-Reports are read only by the maintainer and kept confidential.
+A private report like this is visible only to you and the repository's maintainers, never to the public. It is not treated as a vulnerability: the maintainer closes it without publishing an advisory once it has been handled. Please do not report conduct problems in a public issue or discussion.
 
-Other ways to report, which exist today:
+Reports are kept confidential.
+
+Other ways to report:
 
 - **GitHub's "Report content"**: any comment, issue, pull request or discussion can be reported to GitHub from its menu (see [Reporting abuse or spam](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)). Such a report goes to GitHub, not to the maintainers.
 - **If the behaviour is also a security problem** (for example, someone posted another person's credentials), use the private vulnerability report described in [SECURITY.md](SECURITY.md).
