@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Library: when search or filters (query, status, year, tag, or collection) match no papers, the empty state now shows a "Reset filters" button to clear active conditions in one click (available to viewers as well; omitted when no filter is active).
 - Backups: `scripts/backup-status.sh` shows when the newest snapshot in `BACKUP_DIR` was taken (from the `created=` line of its `MANIFEST`), how old it is and its counts, and exits 1 when it is older than `BACKUP_MAX_AGE_HOURS` (default 26) or there is none, so cron or a monitor can alert on a stale backup. Read-only; the stack does not need to be running.
 - CLI: `python -m app.cli version` and `python -m app.cli --version` print the installed backend version (`app.__version__`, kept in sync with `VERSION`) without loading settings or connecting to the database/Valkey, so upgrade and restore drills can verify the running container's version without HTTP admin login.
 - Export: `GET /api/v1/export/archive` downloads the filtered library as a portable ZIP archive (`application/zip`) containing `biblioflow-export.rdf` (Zotero RDF), `manifest.json` (format version, SHA-256 checksums, attachment metadata, and any skipped files), PDF binaries at their relative paths (directly importable via server-folder import jobs), EPUB attachments under `attachments/epubs/`, and Web snapshots under `attachments/snapshots/`.

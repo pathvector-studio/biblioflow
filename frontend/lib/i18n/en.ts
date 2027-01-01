@@ -149,6 +149,7 @@ export const en: Dict = {
     prev: "Previous page",
     next: "Next page",
     empty: "No matching papers.",
+    resetFilters: "Reset filters",
     start: {
       title: "This workspace has no papers yet",
       intro: "Add your first paper. Each of these is on the Add page.",
