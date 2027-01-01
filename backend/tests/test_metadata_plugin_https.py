@@ -314,6 +314,35 @@ async def test_host_name_must_match_the_certificate(serve, pki):
     assert result.outcome == "transient" and plugin.requests == []
 
 
+CERT_HINT = "the TLS certificate was not trusted"
+
+
+@pytest.mark.parametrize(("cert", "trusted"), [("ip", False), ("self", False), ("name", True)])
+async def test_untrusted_certificate_is_logged_as_such_without_the_url(serve, pki, caplog, cert, trusted):
+    # A lab server with a private CA fails every try the same way; the log says it is the certificate (12 章).
+    plugin = serve(cert, path="/plain-sentinel-value")
+    caplog.set_level("INFO", logger="biblioflow.metadata_plugins")
+    result = await call(plugin, trusting(pki) if trusted else default_client_factory)
+    assert result.outcome == "transient" and plugin.requests == []
+    hints = [r for r in caplog.records if CERT_HINT in r.getMessage()]
+    assert len(hints) == 1 and hints[0].levelname == "WARNING"
+    for record in caplog.records:
+        message = record.getMessage()
+        assert "plain-sentinel-value" not in message and "127.0.0.1" not in message and DOI not in message
+
+
+async def test_other_connection_failures_do_not_blame_the_certificate(serve, pki, caplog):
+    caplog.set_level("INFO", logger="biblioflow.metadata_plugins")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]  # nothing listens here once the socket is closed
+    refused = await call(Plugin(base_url=f"https://127.0.0.1:{port}/lab"))
+    plain = serve(tls=False)
+    downgraded = await call(Plugin(base_url=plain.base_url.replace("http://", "https://", 1)), trusting(pki))
+    assert refused.outcome == "transient" and downgraded.outcome == "transient"
+    assert not [r for r in caplog.records if CERT_HINT in r.getMessage()]
+
+
 async def test_https_url_to_a_plain_http_server_is_not_downgraded(serve, pki):
     plain = serve(tls=False)
     plugin = Plugin(base_url=plain.base_url.replace("http://", "https://", 1))
