@@ -1,6 +1,6 @@
 # Re-capturing the store screenshots (Biblitide Clipper / Storydrift)
 
-> **Status (2027-01-01): waiting for capture.** `01-popup-on-paper.png`, `02-saved-open-in-biblitide.png` and `03-settings.png` are still the #168 captures and show the **old name "BiblioFlow"** (popup header, "Open in BiblioFlow", "BiblioFlow Clipper settings", "BiblioFlow URL"). The shipped extension already says "Biblitide" (`extension/_locales/*/messages.json`), so the images no longer match the product. **Do not upload them; re-capture first.** The promo tiles and store icon in `../../assets/` are already regenerated with the new name.
+> **Status (2027-01-01): re-captured.** `01-popup-on-paper.png`, `02-saved-open-in-biblitide.png` and `03-settings.png` were re-captured against a throwaway instance (`http://localhost:3190`, fake user `demo@example.com`) with the shipped Biblitide Clipper extension (showing "Biblitide", "Open in Biblitide", "Biblitide Clipper settings", and "Biblitide URL"). The promo tiles and store icon in `../../assets/` are also generated with the new name.
 
 These must be real captures of the shipped extension against a throwaway instance with fake data (see `../../assets/README.md`, "Rules for the images"). Only the composition (dimmed page + popup with a drop shadow) is generated.
 
