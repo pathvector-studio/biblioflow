@@ -1,6 +1,6 @@
 # v1 の基準 6: クライアントの配布準備（PyPI・Chrome Web Store・Firefox AMO）
 
-> 状態: **一部実装済み・判断済み（2026-12-30 同期）**。2026-12-30 に保守者が「承認時に決めること」1〜3・5 を推奨案で確定した（下記）。リポジトリ側の準備のうち R1〜R4・R7・R9 は #134 で実装済み（2026-12-13）、R10（スクリーンショット・小プロモタイル）は #168 で実装済み、PyPI 公開前点検（#166；`zizmor` 再確認は #182 でマージ済み）・Chrome 提出用 zip 検証（#173）・R8 の `web-ext lint` 記録（#163）・R11 事前確認手順書（#179）もマージ済み。#134 は `.github/workflows/publish-mcp.yml`（手動トリガー `workflow_dispatch` のみ）も足したが、R5 はワークフローと Action の承認・PyPI 側設定待ちのため未完了のまま。R8 は 2026-12-30 に `strict_min_version` を `140.0`（Android は `gecko_android` で `142.0`）へ上げて `web-ext lint` 警告 0 を確認し完了。R11 の Firefox 実機確認は未実施。`LOOP.md` の `dist-clients` 項目（状態 `waiting`）・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
+> 状態: **一部実装済み・判断済み（2026-12-30 同期）**。2026-12-30 に保守者が「承認時に決めること」1〜3・5 を推奨案で確定した（下記）。リポジトリ側の準備のうち R1〜R4・R7・R9 は #134 で実装済み（2026-12-13）、R10（スクリーンショット・小プロモタイル）は #168 で実装済み、PyPI 公開前点検（#166；`zizmor` 再確認は #182 でマージ済み）・Chrome 提出用 zip 検証（#173）・R8 の `web-ext lint` 記録（#163）・R11 事前確認手順書（#179）もマージ済み。#134 は `.github/workflows/publish-mcp.yml`（手動トリガー `workflow_dispatch` のみ）も足したが、R5 はワークフローと Action の承認・PyPI 側設定待ちのため未完了のまま。R5・R6 は 2027-01-01 に完了を確認（PyPI に `biblioflow-mcp` 0.5.1〜0.5.2・`biblitide-mcp` 0.5.3 を公開済み。下記 R5・R6）。R8 は 2026-12-30 に `strict_min_version` を `140.0`（Android は `gecko_android` で `142.0`）へ上げて `web-ext lint` 警告 0 を確認し完了。R11 の Firefox 実機確認は未実施。`LOOP.md` の `dist-clients` 項目（状態 `waiting`）・`RELEASING.md` の v1.0 基準 6 に対応する。この計画は**配布のためのパッケージ整備・ワークフロー案・ストア提出資料の準備まで**を扱い、**実際の公開・アカウント作成・ストア提出はスコープ外（毎回保守者の承認と操作が必須）**とする。
 
 ## 目的
 v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store と Firefox Add-ons (AMO) に公開されており、`biblioflow-mcp` が PyPI に公開されていること」。現状はいずれもリポジトリからの手動導入（`uvx --from git+...` / 開発者モードでの zip 読み込み）にとどまり、一般の利用者が 1 コマンド・1 クリックで導入できない。
@@ -62,14 +62,16 @@ v1.0 の基準 6（`RELEASING.md`）は「ブラウザ拡張が Chrome Web Store
 - [x] R4: **VERSION 同期とプレリリース（`-rc.N`）の扱い**:
   - 版の単一ソースは引き続きルートの `VERSION` と `scripts/version.py` とする（`mcp/pyproject.toml` と `mcp/uv.lock` はすでに同期済み）。
   - `-rc.N` タグは PyPI へ自動公開しない方針とする（安定版 `vX.Y.Z` のみを PyPI 公開対象とする）。
-- [ ] R5: **Trusted Publishing（OIDC）ワークフロー（`.github/workflows/publish-mcp.yml`）の設計・追加**:
+- [x] R5: **Trusted Publishing（OIDC）ワークフロー（`.github/workflows/publish-mcp.yml`）の設計・追加**:
+  - 2027-01-01 の確認（読み取りだけ）: GitHub Environment `pypi` は保護ルール `required_reviewers` と `branch_policy`（許可はタグ `v*.*.*` だけ）付きで作成済み（`gh api repos/storydrift/biblitide/environments`）。`publish-mcp.yml` はタグ push で `v0.5.1`（run `52699978294`）・`v0.5.2`（`52909731049`）・`v0.5.3`（`52958879652`）の 3 回とも成功。PyPI JSON API では `biblioflow-mcp` に `0.5.1`（2026-12-30）・`0.5.2`（2026-12-31）、`biblitide-mcp` に `0.5.3`（2026-12-31）があり、Pending Publisher の登録と公開の承認は済んでいる。PyPI に最初に出した版は `v0.5.1`（`v0.5.0` は出していない。推奨案のとおり）。
   - 長期保存の PyPI API トークンは使わず、GitHub Actions の OIDC Trusted Publishing（`pypa/gh-action-pypi-publish`、コミット SHA 固定）を使う。
   - **トリガー（2026-12-30 確定）**: 安定タグの push（`v*.*.*` かつ `!*-*`、ワークフロー内でも `^vX.Y.Z$` を検証）で自動起動し、`publish` ジョブは GitHub Environment `pypi` の Required reviewers で保守者が承認したときだけ実行する。`workflow_dispatch`（対象タグを入力）は再実行・初回公開用の予備として残す（同じ承認ゲートを通る）。`release: published` は使わない（タグの push で始まり、承認が公開の唯一の関門になるため）。
   - **ジョブ分離とセキュリティ**（`specs/security-baseline.md`・`zizmor` 準拠）:
     1. `build` ジョブ（`permissions: contents: read`）: 指定タグをチェックアウト（`persist-credentials: false`）、`scripts/version.py check --tag` でタグと `VERSION` の一致を検証、`uv build` で sdist / wheel を生成してアーティファクトにアップロード。
     2. `publish` ジョブ（`needs: build`、`environment: name: pypi`、`permissions: id-token: write`）: アーティファクトを取得し、`pypa/gh-action-pypi-publish`（SHA 固定）で PyPI へ公開する（PEP 740 attestation 有効）。
   - **注意**: ワークフローと `pypa/gh-action-pypi-publish`（SHA 固定）の採用は 2026-12-30 に確定。PyPI の Pending Publisher 登録と GitHub Environment `pypi` の作成（Required reviewers）は保守者の残作業のため未チェック。Environment がない間にタグを push すると、`publish` ジョブは Environment を自動作成してしまい承認ゲートなしで走る（Pending Publisher も未登録なら OIDC で失敗する）ので、**Environment の作成と Pending Publisher の登録を、次の安定タグの push より先に**行う。
-- [ ] R6: **導入ドキュメントの更新（PyPI 公開後）**:
+- [x] R6: **導入ドキュメントの更新（PyPI 公開後）**:
+  - 2027-01-01 の確認: `README.md`（「Search, embeddings and MCP」）と `mcp/README.md` は `uvx biblitide-mcp` を案内し、未公開の `main` を試す手順として `uvx --from "git+https://github.com/storydrift/biblitide#subdirectory=mcp" biblitide-mcp` を併記済み。`RELEASING.md` には、タグ push 後の `pypi` Environment の承認（3 章）と公開後の PyPI ページ・`uvx` 起動の確認（4 章）、基準 6 のうち PyPI 分が済んだことを、この同期の PR で足した。
   - `README.md` と `mcp/README.md` の MCP 導入コマンドを `uvx biblioflow-mcp`（公開後に有効化）へ更新し、未公開の `main` を試す手順として `git+...` を併記する。`RELEASING.md` に PyPI 公開の確認手順と基準 6 の状態を追記する。
 
 ### Part B: ブラウザ拡張（`extension/`）の Chrome Web Store / Firefox AMO 提出準備
@@ -235,7 +237,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 - [x] PyPI に `biblitide-mcp`（旧称 `biblioflow-mcp`）のページが公開されており、一般環境から `uvx biblitide-mcp` で起動できる（2027-01-01、版 `0.5.3`、`https://pypi.org/project/biblitide-mcp/` HTTP 200・隔離環境 `uvx --isolated --no-cache --no-config --directory /tmp biblitide-mcp` で環境変数未設定時の終了コード `2` 起動スモークを確認。実サーバー接続・PAT 使用なし）。
 - [ ] Chrome Web Store に「BiblioFlow Clipper」が公開されており、ストアからインストールして保存できる。
 - [ ] Firefox Add-ons (AMO) に「BiblioFlow Clipper」が公開されており、AMO からインストールして保存できる。
-- [ ] `README.md` の導入手順（`uvx biblioflow-mcp`・各ストアのリンク）と `RELEASING.md` の基準 6 ステータスが更新されている。
+- [ ] `README.md` の導入手順（`uvx biblioflow-mcp`・各ストアのリンク）と `RELEASING.md` の基準 6 ステータスが更新されている。（2027-01-01: `uvx biblitide-mcp` と、`RELEASING.md` の基準 6 の PyPI 分は更新済み。残りは各ストアのリンクと、ストア公開後に基準 6 を Done にすること）
 
 ---
 
@@ -249,7 +251,7 @@ v1.0 基準 6-3（Firefox AMO）に向けて、R11 のうちコマンドで自�
 6. **CWS のデータ使用の申告**（追加の論点）: 案 A。`Website content` と `Authentication information` にチェックする（`extension/store/cws-privacy-form.md`）。
 
 ### まだ保守者の判断が要るもの
-- **PyPI に最初に出す版**（`specs/mcp-pypi-publishing.md` Step A）: 既存タグ `v0.5.0` は PyPI 向けのメタデータ改善（#325）より前で、`mcp/README.md` に「not published to PyPI yet」の注記が残る。タグ push が公開の起点になったので、どのタグから公開するかで PyPI のページの内容が決まる。推奨: 次の安定タグ（`v0.5.1` など）で初回公開し、`v0.5.0` は workflow_dispatch で出さない。注記はそのタグの前に `uvx biblioflow-mcp` 向けに直す（R6 の前倒し）。
+- ~~**PyPI に最初に出す版**~~（解決済み、2027-01-01 に確認: 推奨案どおり `v0.5.1` で初回公開し、`v0.5.0` は出していない）（`specs/mcp-pypi-publishing.md` Step A）: 既存タグ `v0.5.0` は PyPI 向けのメタデータ改善（#325）より前で、`mcp/README.md` に「not published to PyPI yet」の注記が残る。タグ push が公開の起点になったので、どのタグから公開するかで PyPI のページの内容が決まる。推奨: 次の安定タグ（`v0.5.1` など）で初回公開し、`v0.5.0` は workflow_dispatch で出さない。注記はそのタグの前に `uvx biblioflow-mcp` 向けに直す（R6 の前倒し）。
 - **公開済みプライバシーページの更新**: `extension/store/privacy.md` に足した節（取り扱うデータの 2 区分）を `biblioflow-web` に反映するか。CWS の申告（案 A）と公開ポリシーの記述が揃っていないと差し戻しの理由になりうるため。推奨: 提出前に反映する（`biblioflow-web` のマージは本番公開なので保守者の承認が要る）。
 
 ---
