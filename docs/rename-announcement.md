@@ -1,7 +1,7 @@
 # 改名の告知文（下書き）: BiblioFlow → Biblitide（屋号 Storydrift）
 
 > 状態: **下書き（投稿していない）**。文面の最終確認と投稿は保守者が行う。エージェントは投稿・外部への連絡をしない（`specs/agent-workflow.md`、`specs/rename-channels.md` §6）。
-> 前提: 2026-12-31 時点で終わっているのは段階 1（文書の製品名と GitHub の org の URL。`specs/rename-biblitide.md`）と、保守者による GitHub のリポジトリ名の変更（`storydrift/biblitide`、段階 7 の前半）だけ。リポジトリ内の URL はまだ `storydrift/biblioflow` のまま（GitHub が転送する）。コマンド・ディレクトリ・コンテナ名・環境変数・`biblioflow-mcp`・ブラウザ拡張の名前・サイトのアドレスは旧名のまま。下書きはこの状態に合わせてあり、後の段階が終わってから投稿するなら「投稿前に確かめること」に従って直す。
+> 前提（2027-01-01 時点）: 屋号 Storydrift・製品名 Biblitide。v0.5.3 をリリース済み。GitHub は `storydrift/biblitide`（旧 `pathvector-studio/biblioflow` / `storydrift/biblioflow` は GitHub が転送）。サイトは https://biblitide.storydrift.dev を公開済みで、旧 https://biblioflow.pathvector.dev は 301 で転送。MCP は PyPI の `biblitide-mcp` 0.5.3 を公開済み。Chrome の拡張は審査を通って公開済みで、改名版（Biblitide Clipper）を再提出して審査中。Firefox（AMO）は審査中。BOOTH のショップ名は Storydrift。インストール先の `~/biblioflow`・コンテナ名（`biblioflow-*`）・サーバー側の環境変数・webhook の署名ヘッダーは旧名のまま。
 > 価格・販売条件には触れない。`<…>` は仮置きで、投稿の直前に実際の値に差し替える。
 
 ## 0. 投稿前に確かめること
@@ -9,9 +9,9 @@
 - [ ] 名前の由来（4.3）の言い回しが保守者の意図どおりか。下書きはエージェントの案なので、書き直してよい。
 - [ ] 改名の理由（4.2）に、先行の名前の持ち主を特定できる情報（製品名の URL・会社名）を載せるか。下書きでは載せていない。
 - [ ] `<ブログ URL>` を実際の URL に差し替えた。
-- [ ] サイトのアドレスが変わっていたら、`https://biblioflow.pathvector.dev` の記述と「サイトは今のまま」の行を直した（`specs/rename-biblitide.md` Q1）。
-- [ ] `biblitide-mcp` を PyPI に公開済みなら、MCP の行を「`uvx biblitide-mcp`（旧 `biblioflow-mcp`）」に変えた（`specs/rename-channels.md` §2）。未公開なら今のまま。
-- [ ] ブラウザ拡張がストアで公開済みか・名前が変わったかに合わせて、4.5 の拡張の行を直した。
+- [ ] Chrome の改名版（Biblitide Clipper）の審査が通っていたら、拡張の行の「審査中」を「公開済み」に直した。
+- [ ] Firefox（AMO）の審査が通っていたら、拡張の行に Firefox 版の公開を足した。通っていなければ今のまま。
+- [ ] 更新の通知のリンク（4.4）: 新しい版で `update_check.py` のリポジトリ名が `storydrift/biblitide` に直っていたら、「次の版に上げると、リンクも出るようになります。」を足した。
 - [ ] X の文字数: 日本語は全角 140 字相当（半角 280）、URL は 1 本 23（半角換算）。投稿画面の残り文字数で確かめる。
 - [ ] 公式アカウント `@storydrift_dev` のプロフィール（名前・説明・リンク）を先に整えた。
 
@@ -46,16 +46,16 @@ BiblioFlow は「Biblitide」に名前を変えました。開発元の屋号は
 
 同じ名前が先に使われていたための改名で、中身・MIT ライセンスは同じ。今のインストールは何もしなくても動きます。
 
-GitHub: https://github.com/storydrift/biblitide（旧 URL は転送）
+サイト: https://biblitide.storydrift.dev
 経緯: <ブログ URL>
 ```
 
 スレッドの 2 投稿目（任意）:
 
 ```text
-今回変わったのは名前と GitHub の組織名・リポジトリ名だけです。
+新しい名前: サイト biblitide.storydrift.dev、GitHub storydrift/biblitide、MCP は uvx biblitide-mcp（旧 biblioflow-mcp）。旧 URL は転送されます。
 
-コマンド、~/biblioflow、コンテナ名、環境変数、MCP の biblioflow-mcp、ブラウザ拡張、サイトのアドレスは当面そのまま。旧名から移すときは、旧名も動き続けるようにしてから段階的に進めます。
+~/biblioflow、コンテナ名、サーバーの環境変数は当面そのまま。旧名から移すときは、旧名も動き続けるようにしてから段階的に進めます。
 ```
 
 ## 3. X 公式 `@storydrift_dev`（English）
@@ -65,16 +65,16 @@ BiblioFlow is now Biblitide, made by Storydrift.
 
 We renamed because another project was already using the name. Same self-hosted paper manager, same MIT license, and existing installs keep working with no changes.
 
-GitHub: https://github.com/storydrift/biblitide (old links redirect)
+Site: https://biblitide.storydrift.dev
 Why: <blog URL>
 ```
 
 Second post in the thread (optional):
 
 ```text
-Only the name and the GitHub organization and repository names have changed so far.
+New names: site biblitide.storydrift.dev, GitHub storydrift/biblitide, MCP server uvx biblitide-mcp (was biblioflow-mcp). Old links redirect.
 
-Commands, ~/biblioflow, container names, environment variables, the biblioflow-mcp package, the browser extension and the website address stay the same for now. Later renames will keep the old names working first.
+~/biblioflow, container names and server environment variables stay the same for now. Later renames will keep the old names working first.
 ```
 
 ---
@@ -98,26 +98,26 @@ Commands, ~/biblioflow, container names, environment variables, the biblioflow-m
 
 **Storydrift** は *story*（物語）と *drift*（漂流・流れに乗って進むこと）から付けました。最初から筋書きを決めるより、使う人の声や読んだものに流されながら、少しずつ形になっていくものを作りたい、という屋号です。
 
-## 旧 URL はどうなるか
+## 変わったこと・旧 URL はどうなるか
 
-- **GitHub**: 組織名を `pathvector-studio` から `storydrift` に、リポジトリ名を `biblioflow` から `biblitide` に変えました。リポジトリは https://github.com/storydrift/biblitide です。旧 URL（`github.com/pathvector-studio/biblioflow/...`、`github.com/storydrift/biblioflow/...`）は GitHub が新しい URL に転送するので、ブックマーク・リンク・`git clone` 済みのチェックアウト（`git pull` やアップデート）はそのまま使えます。気になる方は `git remote set-url origin https://github.com/storydrift/biblitide.git` で書き換えられます。
-- **サイト**: https://biblioflow.pathvector.dev は今のまま使えます。インストーラ（`curl -sSL https://biblioflow.pathvector.dev/install.sh | bash`）も同じです。新しいアドレスに移すときは、旧アドレスからの転送を先に用意してからにします。
-- **更新の通知**: v0.5.2 以前で更新の通知（`UPDATE_CHECK=true`）を有効にしている場合、新しい版があることは表示されますが、リリースのページへのリンクが出なくなります。リリースは https://github.com/storydrift/biblitide/releases にあります。<!-- 投稿前に確かめる: 新しい版でリンクが出るようになったら「次の版に上げると、リンクも出るようになります。」を足す。リポジトリ名の変更で、update_check.py の接頭辞（storydrift/biblioflow）とも一致しなくなっている -->
-
+- **サイト**: 新しいアドレスは https://biblitide.storydrift.dev です。旧アドレス（https://biblioflow.pathvector.dev）は新しいアドレスに転送されるので、ブックマークやリンクはそのまま使えます。インストーラは `curl -sSL https://biblitide.storydrift.dev/install.sh | bash` です（旧アドレスのコマンドも転送されて動きます）。
+- **GitHub**: 組織名を `pathvector-studio` から `storydrift` に、リポジトリ名を `biblioflow` から `biblitide` に変えました。リポジトリは https://github.com/storydrift/biblitide です。旧 URL（`github.com/pathvector-studio/biblioflow/...`、`github.com/storydrift/biblioflow/...`）は GitHub が新しい URL に転送するので、`git clone` 済みのチェックアウト（`git pull` やアップデート）もそのまま使えます。気になる方は `git remote set-url origin https://github.com/storydrift/biblitide.git` で書き換えられます。
+- **MCP サーバー**: PyPI に新しい名前の `biblitide-mcp` を公開しました（最新は 0.5.3）。MCP クライアントの設定のコマンドを `biblioflow-mcp` から `biblitide-mcp`（`uvx biblitide-mcp`）に変えてください。環境変数は新しい `BIBLITIDE_URL` / `BIBLITIDE_TOKEN` になりましたが、旧名の `BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN` もそのまま読めます。サーバー・データ・トークンには影響しません。
+- **ブラウザ拡張**: Chrome ウェブストアで公開中の拡張を、新しい名前の **Biblitide Clipper** として再提出し、審査を待っています。Firefox 版（AMO）も審査中です。設定（サーバーのアドレスと PAT）はそのまま使えます。
+- **BOOTH**: ショップ名を Storydrift に変えました。
+- **更新の通知**: v0.5.3 以前で更新の通知（`UPDATE_CHECK=true`）を有効にしている場合、新しい版があることは表示されますが、リリースのページへのリンクが出ないことがあります。リリースは https://github.com/storydrift/biblitide/releases にあります。<!-- 投稿前に確かめる: 新しい版でリンクが出るようになったら「次の版に上げると、リンクも出るようになります。」を足す。update_check.py の接頭辞が storydrift/biblioflow のままで、リポジトリ名の変更と一致しなくなっている -->
 
 ## 変わらないこと
 
 - **中身**: Docker Compose で自分のマシンに置く論文管理、ブラウザだけで完結する PDF の閲覧・注釈、ライブラリ全体の検索、ページに飛べる引用つきの AI チャット。
 - **ライセンス**: MIT のままです。
 - **データ**: 論文の PDF（`{年}/{識別子}_{タイトル}.pdf` の実ファイル）、注釈、ノート、ワークスペース、アカウント、API トークン（PAT）は、そのまま使えます。
-- **今のインストール**: コマンド、インストール先の `~/biblioflow`、コンテナ名（`biblioflow-*`）、環境変数（`BIBLIOFLOW_*` など）、`.env` は変わりません。更新も今までどおりです。
-- **MCP サーバー**: PyPI の `biblioflow-mcp` と、MCP クライアントの設定（`BIBLIOFLOW_URL` / `BIBLIOFLOW_TOKEN`）はそのまま使えます。
-- **ブラウザ拡張**: 今のところ名前（BiblioFlow Clipper）も設定もそのままです。
+- **今のインストール**: インストール先の `~/biblioflow`、コンテナ名（`biblioflow-*`）、サーバーの環境変数（`BIBLIOFLOW_*` など）、`.env` は変わりません。更新も今までどおりです（最新は v0.5.3）。
 - **webhook とプラグイン**: 署名のヘッダー（`X-BiblioFlow-*`）など、受け手が検証している名前は変えていません。
 
 ## これからのこと
 
-画面の表示名、ブラウザ拡張、MCP のパッケージ名、環境変数などは、段階を分けて新しい名前に移していきます。どの段階でも、**旧名も同じように動く状態を先に作ってから**移します。旧名を受け付けなくするときは、前もってリリースノート（CHANGELOG）でお知らせします。
+インストール先やコンテナ名、サーバーの環境変数などに残っている旧名は、段階を分けて新しい名前に移していきます。どの段階でも、**旧名も同じように動く状態を先に作ってから**移します。旧名を受け付けなくするときは、前もってリリースノート（CHANGELOG）でお知らせします。
 
 予定の詳細は GitHub の https://github.com/storydrift/biblitide/blob/main/specs/rename-biblitide.md にあります。
 
@@ -126,6 +126,7 @@ Commands, ~/biblioflow, container names, environment variables, the biblioflow-m
 
 ### 投稿の前に直すところ（ブログ）
 
-- 後の段階（画面の表示名・拡張・`biblitide-mcp`・サイトの新アドレス）が終わってから投稿するなら、「変わらないこと」「旧 URL はどうなるか」の該当する行を `specs/rename-channels.md` §6.3 の「変わること」の書き方に移す。
+- 拡張の審査の結果（Chrome の改名版・Firefox）に合わせて「ブラウザ拡張」の行を直す。
+- 後の段階（インストール先・コンテナ名・環境変数の改名）が終わってから投稿するなら、「変わらないこと」の該当する行を `specs/rename-channels.md` §6.3 の「変わること」の書き方に移す。
 - 読みがな（ビブリタイド・ストーリードリフト）を公式の読みとして出してよいか確かめる。
 - 連絡先のメール（`info@storydrift.dev`）が受信できるようになっていれば、最後の段落に足す（`specs/rename-channels.md` §5）。
