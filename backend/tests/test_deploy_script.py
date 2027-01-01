@@ -471,3 +471,17 @@ def test_deploy_ignores_similarly_prefixed_port_var_in_env(tmp_path: Path) -> No
     r = _deploy(clone, env, "origin/main")
     assert r.returncode == 0, r.stderr
     assert _calls(tmp_path, "curl.log") == ["-fsS http://127.0.0.1:3000/api/v1/readyz"]
+
+
+def test_deploy_under_umask_077_keeps_checked_out_files_world_readable(tmp_path: Path) -> None:
+    # The containers read the checkout as other users (bind-mounted deploy/Caddyfile, db/init; the backend
+    # COPY). Under the operator's umask 077 the files git rewrites became 600 (restore drill, #359).
+    clone, env, _, target = _setup_deploy_fixture(tmp_path)
+    (clone / ".env").chmod(0o600)
+    r = subprocess.run(
+        ["bash", "scripts/deploy.sh", "origin/main"], cwd=clone, env=env, capture_output=True, text=True, umask=0o077
+    )
+    assert r.returncode == 0, r.stderr
+    assert _git(clone, "rev-parse", "HEAD") == target
+    assert stat.S_IMODE((clone / "README.md").stat().st_mode) == 0o644  # rewritten by the checkout
+    assert stat.S_IMODE((clone / ".env").stat().st_mode) == 0o600  # the secrets are left alone
