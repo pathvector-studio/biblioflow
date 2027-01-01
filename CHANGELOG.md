@@ -21,6 +21,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 - Browser extension store screenshots: the three screenshots (popup on a paper page, saved with "Open in Biblitide", settings) are re-captured and now show the "Biblitide Clipper" name (no change to the extension itself).
 - Browser extension: the homepage link and store listing now point at `https://biblitide.storydrift.dev`, and `node extension/build.mjs` names the store submission zips `biblitide-clipper-chrome-<version>.zip` / `biblitide-clipper-firefox-<version>.zip` (was `biblioflow-clipper-*`).
 - MCP server package (`biblitide-mcp`): the PyPI "Homepage" link and the README's homepage links now point at `https://biblitide.storydrift.dev` (0.5.3 on PyPI still shows the old address; the next release picks this up).
+- Installer: the "Enjoying it?" link printed after a successful install now points at `https://biblitide.storydrift.dev/#sponsor` (was the old `biblioflow.pathvector.dev` address).
 
 ### Fixed
 - Restore: `scripts/restore.sh --check` now also reports whether the snapshot's schema revision (`alembic_version`) matches this checkout's migration head. On a mismatch, or when it cannot be read, it prints a warning and ends with "snapshot … is intact, but restorable only with the release at schema revision …" instead of "is restorable", so a check no longer says yes to a snapshot that `--yes` from the same checkout would refuse. The exit code stays 0 because the snapshot itself is intact.

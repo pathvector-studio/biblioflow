@@ -276,7 +276,7 @@ main() {
   if [ -z "$llm" ] || [ "$llm" = "none" ]; then
     printf '%sAI chat is off: set LLM_PROVIDER in .env to turn it on (README, "AI chat and figure explanations"). An MCP client can search your library without it.%s\n' "$DIM" "$RST"
   fi
-  printf '%sEnjoying it? https://biblioflow.pathvector.dev/#sponsor ☕%s\n\n' "$DIM" "$RST"
+  printf '%sEnjoying it? https://biblitide.storydrift.dev/#sponsor ☕%s\n\n' "$DIM" "$RST"
 }
 
 main "$@"
