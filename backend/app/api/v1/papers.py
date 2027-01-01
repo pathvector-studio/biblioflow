@@ -29,6 +29,7 @@ from app.api.deps import (
 )
 from app.core.config import get_settings
 from app.core.errors import not_found
+from app.core.middleware import format_size_limit
 from app.core.net import BlockedDestination, safe_client
 from app.core.ratelimit import enforce_rate_limit
 from app.core.redis import get_redis
@@ -422,7 +423,10 @@ async def upload_paper(
         try:
             staged = await receive_stream(_upload_chunks(file), settings.library_root, settings.max_upload_bytes)
         except TooLarge:
-            raise HTTPException(status_code=413, detail="File too large") from None
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large ({format_size_limit(settings.max_upload_bytes)} at most)",
+            ) from None
         paper = await ingest.ingest_pdf(
             db,
             staged=staged,
@@ -467,7 +471,10 @@ async def import_url(
     except BlockedDestination:
         raise HTTPException(status_code=400, detail="URL not allowed") from None
     except TooLarge:
-        raise HTTPException(status_code=413, detail="File too large") from None
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large ({format_size_limit(settings.max_upload_bytes)} at most)",
+        ) from None
     except (httpx.HTTPError, TimeoutError):
         raise HTTPException(status_code=502, detail="Failed to fetch URL") from None
     paper = await ingest.ingest_pdf(

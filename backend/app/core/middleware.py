@@ -8,6 +8,16 @@ import re
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
+_MIB = 1024 * 1024
+
+
+def format_size_limit(max_bytes: int) -> str:
+    """Human-readable limit derived from ``max_bytes`` (MiB when exact, otherwise bytes)."""
+    if max_bytes >= _MIB and max_bytes % _MIB == 0:
+        return f"{max_bytes // _MIB} MiB"
+    return f"{max_bytes} bytes"
+
+
 class _BodyTooLarge(Exception):
     pass
 
@@ -35,8 +45,8 @@ class BodySizeLimitMiddleware:
                 return limit
         return self.max_bytes
 
-    async def _reject(self, send: Send) -> None:
-        body = json.dumps({"detail": "Request body too large"}).encode()
+    async def _reject(self, send: Send, max_bytes: int) -> None:
+        body = json.dumps({"detail": f"Request body too large ({format_size_limit(max_bytes)} at most)"}).encode()
         await send(
             {
                 "type": "http.response.start",
@@ -63,7 +73,7 @@ class BodySizeLimitMiddleware:
                 except ValueError:
                     declared = -1
                 if declared < 0 or declared > max_bytes:
-                    await self._reject(send)
+                    await self._reject(send, max_bytes)
                     return
                 break
 
@@ -89,7 +99,7 @@ class BodySizeLimitMiddleware:
             await self.app(scope, limited_receive, tracking_send)
         except _BodyTooLarge:
             if not started:
-                await self._reject(send)
+                await self._reject(send, max_bytes)
 
 
 class SecurityHeadersMiddleware:
