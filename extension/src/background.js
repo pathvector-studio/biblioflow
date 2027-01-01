@@ -1,4 +1,4 @@
-// Background (service worker in Chrome, event page in Firefox). The only place that talks to BiblioFlow
+// Background (service worker in Chrome, event page in Firefox). The only place that talks to Biblitide
 // and the only place that reads the PAT. Reads the page only in response to a click in the popup.
 
 import { ApiError, createClient } from "./api.js";
@@ -45,7 +45,7 @@ async function obtainPdf(info, maxBytes) {
   }
   if (!r && info.tabIsPdf) {
     // The built-in viewer does not accept scripts; fetch the tab's own URL with the browser's cookies.
-    // This works only when the URL is on a host the user granted (e.g. the BiblioFlow host); otherwise it fails.
+    // This works only when the URL is on a host the user granted (e.g. the Biblitide host); otherwise it fails.
     try {
       const res = await fetch(info.pdfUrl, { credentials: "include" });
       if (res.ok) {
