@@ -4,6 +4,7 @@ import React from "react";
 import { ApiError } from "@/lib/api";
 import { fmt } from "../lib/i18n/index.tsx";
 import { en } from "../lib/i18n/en.ts";
+import { ja } from "../lib/i18n/ja.ts";
 import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { RetractionBadge, isRetractionWarning } from "@/components/paper/retraction-badge";
 import { RetractionPanel } from "@/components/paper/retraction-panel";
@@ -285,6 +286,59 @@ describe("LibraryView paging, filter, permission, special-char, and error bounda
       });
       assert.ok(html.includes(en.library.empty), `expected plain empty for ${nav.search}`);
       assert.ok(!html.includes(en.library.start.title), `unexpected guide for ${nav.search}`);
+    }
+  });
+
+  it("shows a reset-filters action when search or filters match nothing, and hides it when no filter is active", () => {
+    const filteredCases = [
+      [{ pathname: "/library", search: "?q=bgp" }, { ...baseFilters, q: "bgp" }],
+      [{ pathname: "/library", search: "?status=read" }, { ...baseFilters, status: "read" }],
+      [{ pathname: "/library", search: "?year=2024" }, { ...baseFilters, year: "2024" }],
+      [{ pathname: "/library", search: "?tag=net" }, { ...baseFilters, tag: "net" }],
+      [{ pathname: "/library", search: "?collection=c-1" }, { ...baseFilters, collection: "c-1" }],
+      [{ pathname: "/library", search: "?tab=wishlist&q=bgp" }, { ...baseFilters, status: "wishlist", q: "bgp" }],
+    ];
+    for (const [nav, filters] of filteredCases) {
+      const html = renderWithProviders(React.createElement(LibraryView), {
+        workspaces: [WS_OWNER],
+        nav,
+        queryClient: librarySeed(WS_OWNER.id, filters, { items: [], total: 0 }),
+      });
+      assert.ok(html.includes(en.library.empty), `missing empty message for ${nav.search}`);
+      assert.ok(html.includes(en.library.resetFilters), `missing reset button for ${nav.search}`);
+    }
+
+    // Viewers can also filter and reset filters
+    const viewerFilteredHtml = renderWithProviders(React.createElement(LibraryView), {
+      workspaces: [WS_VIEWER],
+      nav: { pathname: "/library", search: "?q=bgp" },
+      queryClient: librarySeed(WS_VIEWER.id, { ...baseFilters, q: "bgp" }, { items: [], total: 0 }),
+    });
+    assert.ok(viewerFilteredHtml.includes(en.library.resetFilters));
+
+    // Japanese locale renders localized empty text and reset button
+    const jaHtml = renderWithProviders(React.createElement(LibraryView), {
+      locale: "ja",
+      workspaces: [WS_OWNER],
+      nav: { pathname: "/library", search: "?q=bgp" },
+      queryClient: librarySeed(WS_OWNER.id, { ...baseFilters, q: "bgp" }, { items: [], total: 0 }),
+    });
+    assert.ok(jaHtml.includes(ja.library.empty));
+    assert.ok(jaHtml.includes(ja.library.resetFilters));
+
+    // No reset button when no filter is active (empty workspace, unfiltered wishlist, or out-of-range page)
+    const unfilteredCases = [
+      [{ pathname: "/library", search: "" }, baseFilters, { items: [], total: 0 }],
+      [{ pathname: "/library", search: "?tab=wishlist" }, { ...baseFilters, status: "wishlist" }, { items: [], total: 0 }],
+      [{ pathname: "/library", search: "?page=2" }, { ...baseFilters, page: 2 }, { items: [], total: 1 }],
+    ];
+    for (const [nav, filters, entry] of unfilteredCases) {
+      const html = renderWithProviders(React.createElement(LibraryView), {
+        workspaces: [WS_OWNER],
+        nav,
+        queryClient: librarySeed(WS_OWNER.id, filters, entry),
+      });
+      assert.ok(!html.includes(en.library.resetFilters), `unexpected reset button for ${nav.search}`);
     }
   });
 

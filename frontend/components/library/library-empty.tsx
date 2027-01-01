@@ -1,9 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+
+/** Empty state shown when search or filter conditions return no papers. */
+export function LibraryFilterEmpty({ onReset }: { onReset: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <p>{t.library.empty}</p>
+      <Button type="button" variant="outline" size="sm" onClick={onReset}>
+        <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+        {t.library.resetFilters}
+      </Button>
+    </div>
+  );
+}
 
 /** First-run guide shown when the workspace has no papers at all (no filters applied). */
 export function LibraryEmptyStart({ canEdit }: { canEdit: boolean }) {
