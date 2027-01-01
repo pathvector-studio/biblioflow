@@ -6,15 +6,15 @@ Images to upload with the **Biblitide Clipper** listing (by Storydrift), how eac
 
 | Store field | File | Size | How it is made |
 |---|---|---|---|
-| CWS screenshots / AMO screenshots | `../screenshots/01-popup-on-paper.png` | 1280×800 | Real capture — **waiting for re-capture** (still shows "BiblioFlow") |
-| | `../screenshots/02-saved-open-in-biblitide.png` | 1280×800 | Real capture — **waiting for re-capture** |
-| | `../screenshots/03-settings.png` | 1280×800 | Real capture — **waiting for re-capture** |
+| CWS screenshots / AMO screenshots | `../screenshots/01-popup-on-paper.png` | 1280×800 | Real capture (`../screenshots/capture/CAPTURE.md`) |
+| | `../screenshots/02-saved-open-in-biblitide.png` | 1280×800 | Real capture (`../screenshots/capture/CAPTURE.md`) |
+| | `../screenshots/03-settings.png` | 1280×800 | Real capture (`../screenshots/capture/CAPTURE.md`) |
 | CWS small promo tile | `promo-small-440x280.png` | 440×280 | `render.sh` from `src/promo-small.html` |
 | CWS marquee promo tile (optional) | `promo-marquee-1400x560.png` | 1400×560 | `render.sh` from `src/promo-marquee.html` |
 | CWS store icon | `store-icon-128.png` | 128×128 | `render.sh`: shipped `icons/icon-96.png` + 16 px transparent padding |
 | AMO icon | taken from the manifest (`icons/icon-128.png`) | — | — |
 
-The promo tiles and store icon were regenerated with the new name (Biblitide Clipper, by Storydrift) on 2027-01-01. The three screenshots are still the #168 captures with the old name: **do not upload them until they are re-captured** with `../screenshots/capture/CAPTURE.md`.
+The promo tiles, store icon, and three screenshots were all updated with the new name (Biblitide Clipper / Biblitide, by Storydrift) on 2027-01-01.
 
 `../screenshots/promo-small-440x280.png` is the earlier hand-made tile from #168 with the old name; it is superseded by `promo-small-440x280.png` here and must not be uploaded (delete it).
 
