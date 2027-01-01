@@ -134,7 +134,10 @@ async def test_health_endpoints_are_get_only(deps, bare):
         for method in ("POST", "PUT", "DELETE", "PATCH"):
             r = await bare.request(method, f"{API}/{path}")
             assert r.status_code == 405, (method, path)
-        assert (await bare.head(f"{API}/{path}")).status_code == 405  # not registered for HEAD either
+        # FastAPI 0.170+ answers HEAD for every GET route: same status as GET, no body.
+        head = await bare.head(f"{API}/{path}")
+        assert head.status_code == 200, path
+        assert head.content == b""
 
 
 async def test_readyz_all_ok_reports_only_check_names(deps, bare):

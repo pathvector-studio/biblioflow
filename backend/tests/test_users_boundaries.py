@@ -603,12 +603,18 @@ async def test_auth_and_system_unsupported_methods_405(login):
         (f"{API}/auth/password", ("GET", "PUT", "PATCH", "DELETE")),
         (f"{API}/auth/me", ("POST", "PUT", "PATCH", "DELETE")),
         (f"{API}/auth/register", ("GET", "PUT", "PATCH", "DELETE")),
-        (f"{API}/system/update-status", ("POST", "PUT", "PATCH", "DELETE", "HEAD")),
+        (f"{API}/system/update-status", ("POST", "PUT", "PATCH", "DELETE")),
     ]
     for path, methods in cases:
         for method in methods:
             r = await c.request(method, path)
             assert r.status_code == 405, (method, path, r.status_code)
+    # FastAPI 0.170+ answers HEAD for every GET route; it must go through the same
+    # authorization as GET (a non-admin gets 403, not the admin-only body).
+    get = await c.get(f"{API}/system/update-status")
+    head = await c.head(f"{API}/system/update-status")
+    assert get.status_code == head.status_code == 403
+    assert head.content == b""
 
 
 async def test_system_update_status_admin_lifecycle_and_bearer_precedence(login, make_client, pat_client, monkeypatch):
