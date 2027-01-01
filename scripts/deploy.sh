@@ -87,7 +87,9 @@ else
   ok "stack not running: no backup taken"
 fi
 
-git checkout --quiet --detach "$target"
+# umask 022 for the checkout only: under the caller's umask (e.g. 077) the files git rewrites would become
+# 600 and unreadable for the containers' users (bind-mounted deploy/Caddyfile, db/init).
+(umask 022 && git checkout --quiet --detach "$target")
 docker compose build --quiet
 docker compose up -d --wait --wait-timeout 300 || fail_deploy "services did not become healthy (docker compose ps / logs)"
 

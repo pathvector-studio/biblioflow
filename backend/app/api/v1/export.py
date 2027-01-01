@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.background import BackgroundTask
 
 from app.api.deps import Principal, require_scopes
 from app.api.v1.papers import paper_filter
+from app.core.config import get_settings
 from app.core.ratelimit import enforce_rate_limit
 from app.core.redis import get_redis
 from app.core.security import SCOPE_READ_PAPERS
@@ -16,11 +20,12 @@ from app.db.session import get_db
 from app.models.collection import Collection, paper_collections
 from app.models.paper import Paper, PaperStatus
 from app.models.tag import Tag, paper_tags
-from app.services import export as export_svc
+from app.services import export as export_svc, export_archive as export_archive_svc
 
 router = APIRouter(prefix="/export", tags=["export"])
 
 EXPORT_RATE_LIMIT = 10  # per minute per user
+ARCHIVE_RATE_LIMIT = 5  # per minute per user
 MAX_EXPORT_PAPERS = 20000
 
 
@@ -123,4 +128,64 @@ async def export_papers(
             "X-Total-Count": str(len(papers)),
             "Cache-Control": "no-store",
         },
+    )
+
+
+@router.get("/archive", response_model=None)
+async def export_archive(
+    q: str | None = Query(None, max_length=200),
+    tag: str | None = Query(None, max_length=100),
+    collection_id: uuid.UUID | None = None,
+    year: int | None = Query(None, ge=1, le=9999),
+    status: PaperStatus | None = None,
+    workspace_id: uuid.UUID | None = None,
+    principal: Principal = Depends(require_scopes(SCOPE_READ_PAPERS)),
+    db: AsyncSession = Depends(get_db),
+) -> FileResponse:
+    """Download a portable ZIP archive containing Zotero RDF, manifest.json, and actual PDF/EPUB/Web snapshot files."""
+    await enforce_rate_limit(get_redis(), "export_archive", (str(principal.user.id),), ARCHIVE_RATE_LIMIT)
+    where = await paper_filter(
+        db, principal, q=q, tag=tag, collection_id=collection_id, year=year, status=status, workspace_id=workspace_id
+    )
+    papers = list(
+        (await db.execute(select(Paper).where(where).order_by(Paper.created_at, Paper.id).limit(MAX_EXPORT_PAPERS)))
+        .scalars()
+        .all()
+    )
+    tags_by_paper, cols_by_paper = await _load_relations(db, papers)
+    items = [
+        export_archive_svc.ArchivePaper(
+            paper_id=p.id,
+            record=export_svc.record_from_paper(
+                p, tags=tags_by_paper.get(p.id), collection_paths=cols_by_paper.get(p.id)
+            ),
+        )
+        for p in papers
+    ]
+    library_root = get_settings().library_root
+    try:
+        result = await asyncio.to_thread(
+            export_archive_svc.build_export_archive,
+            items,
+            library_root=library_root,
+            max_archive_bytes=export_archive_svc.MAX_ARCHIVE_BYTES,
+        )
+    except export_archive_svc.ArchiveTooLarge:
+        raise HTTPException(
+            status_code=413,
+            detail="Export archive exceeds the size limit; narrow your filter or use scripts/backup.sh",
+        ) from None
+
+    return FileResponse(
+        result.path,
+        media_type=export_archive_svc.ARCHIVE_MEDIA_TYPE,
+        filename="biblioflow-export.zip",
+        content_disposition_type="attachment",
+        headers={
+            "Content-Security-Policy": export_archive_svc.ARCHIVE_DOWNLOAD_CSP,
+            "Cache-Control": "no-store",
+            "X-Total-Count": str(result.paper_count),
+            "X-Files-Count": str(result.files_count),
+        },
+        background=BackgroundTask(export_archive_svc.cleanup_archive_file, result.path),
     )
