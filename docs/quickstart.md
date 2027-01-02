@@ -96,7 +96,9 @@ Support is best-effort by one maintainer ([SUPPORT.md](../SUPPORT.md)).
 
 | You see | What to do |
 |---|---|
-| `Docker is not installed` / `Cannot reach the Docker daemon` | Install or start Docker. On Linux: `sudo usermod -aG docker $USER`, then log out and in again. |
+| `Docker is not installed` | Install Docker: https://docs.docker.com/get-docker/ |
+| `Cannot reach the Docker daemon` | Docker is installed but not running. Start Docker Desktop (macOS / Windows), or on Linux `sudo systemctl start docker`. Rerun once `docker info` works. |
+| `permission denied on the Docker socket` | Linux: `sudo usermod -aG docker $USER`, then log out and in again (or `newgrp docker`). Rerun once `docker info` works without `sudo`. |
 | `Port 3000 is already in use` | Rerun with `BIBLIOFLOW_PORT=<free port>`, or change both `FRONTEND_PORT` and the port in `CORS_ALLOWED_ORIGINS` in `.env`. |
 | `Another BiblioFlow (compose project 'biblioflow') runs from …` | You already have an instance. Use that one, or give the new one its own names ([A second instance](../README.md#a-second-instance-on-the-same-machine)). |
 | `Some services did not become healthy` | `cd ~/biblioflow && docker compose ps` shows which one; `docker compose logs --tail 100 <service>` shows why. Post both in Discussions if it is not clear. |

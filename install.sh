@@ -143,8 +143,21 @@ main() {
     || die "Docker is not installed. Get it at https://docs.docker.com/get-docker/"
   docker compose version >/dev/null 2>&1 \
     || die "Docker Compose v2 is required ('docker compose'). Update Docker or install the compose plugin."
-  docker info >/dev/null 2>&1 \
-    || die "Cannot reach the Docker daemon. Start Docker (or add your user to the 'docker' group) and retry."
+  local docker_err
+  if ! docker_err="$(docker info 2>&1 >/dev/null)"; then
+    case "$docker_err" in
+      *[Pp]ermission\ denied*)
+        die "Docker is running, but your user may not use it (permission denied on the Docker socket).
+    Linux: sudo usermod -aG docker \"\$USER\", then log out and back in (or run: newgrp docker), check with: docker info, and retry.
+    Rootless Docker: make sure DOCKER_HOST points at your user's socket." ;;
+      *)
+        die "Cannot reach the Docker daemon (Docker is installed but not running).
+    macOS / Windows: start Docker Desktop and wait until it says it is running.
+    Linux: sudo systemctl start docker (and sudo systemctl enable docker to start it at boot).
+    Check with: docker info, then retry.${docker_err:+
+    docker said: ${docker_err%%$'\n'*}}" ;;
+    esac
+  fi
   ok "docker $(docker version --format '{{.Server.Version}}' 2>/dev/null || echo '?'), compose $(docker compose version --short 2>/dev/null || echo 'v2')"
 
   # 2. Source
