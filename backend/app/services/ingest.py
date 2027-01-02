@@ -102,6 +102,41 @@ def regenerate_bibtex(paper: Paper, *, item_type: ItemType | str | None = None) 
     paper.bibtex = make_bibtex(meta_from_paper(paper, item_type=item_type), paper.citekey or "paper")
 
 
+def _is_missing_title(title: str | None) -> bool:
+    return not (title or "").strip() or title.strip().lower() == "untitled"
+
+
+def _generated_bibtex(paper: Paper) -> str | None:
+    try:
+        return make_bibtex(meta_from_paper(paper), paper.citekey or "paper")
+    except ValueError:
+        return None
+
+
+def fill_missing_metadata(paper: Paper, meta: PaperMetadata) -> bool:
+    """Fill empty bibliographic fields on ``paper`` from ``meta`` without overwriting existing values."""
+    bibtex_was_generated = paper.bibtex is None or paper.bibtex == _generated_bibtex(paper)
+    filled = False
+    if _is_missing_title(paper.title) and not _is_missing_title(meta.title):
+        paper.title = meta.title.strip()[:MAX_TITLE_LEN]
+        filled = True
+    if not paper.authors and meta.authors:
+        paper.authors = [a.model_dump() for a in meta.authors]
+        filled = True
+    if paper.year is None and meta.year is not None:
+        paper.year = meta.year
+        filled = True
+    for name, max_len in (("venue", None), ("publisher", None), ("abstract", None), ("doi", 255), ("arxiv_id", 64)):
+        current = getattr(paper, name)
+        incoming = (getattr(meta, name) or "").strip()
+        if not (current or "").strip() and incoming and (max_len is None or len(incoming) <= max_len):
+            setattr(paper, name, incoming)
+            filled = True
+    if filled and bibtex_was_generated:
+        regenerate_bibtex(paper)
+    return filled
+
+
 async def unique_citekey(
     db: AsyncSession, workspace_id: uuid.UUID, meta: PaperMetadata, exclude_id: uuid.UUID | None = None
 ) -> str:
@@ -208,6 +243,41 @@ async def _find_by_identifier(db: AsyncSession, workspace_id: uuid.UUID, identif
     return (
         await db.execute(select(Paper).where(Paper.workspace_id == workspace_id, Paper.identifier == identifier))
     ).scalar_one_or_none()
+
+
+async def _find_existing(db: AsyncSession, workspace_id: uuid.UUID, meta: PaperMetadata) -> Paper | None:
+    paper = await _find_by_identifier(db, workspace_id, meta.identifier)
+    if paper is not None:
+        return paper
+    if meta.doi:
+        doi_low = meta.doi.strip().lower()
+        paper = (
+            await db.execute(
+                select(Paper)
+                .where(
+                    Paper.workspace_id == workspace_id,
+                    (func.lower(Paper.doi) == doi_low) | (func.lower(Paper.identifier) == doi_low),
+                )
+                .order_by(Paper.deleted_at.is_not(None), Paper.created_at, Paper.id)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if paper is not None:
+            return paper
+    if meta.arxiv_id:
+        arxiv_low = meta.arxiv_id.strip().lower()
+        return (
+            await db.execute(
+                select(Paper)
+                .where(
+                    Paper.workspace_id == workspace_id,
+                    (func.lower(Paper.arxiv_id) == arxiv_low) | (func.lower(Paper.identifier) == arxiv_low),
+                )
+                .order_by(Paper.deleted_at.is_not(None), Paper.created_at, Paper.id)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+    return None
 
 
 async def _find_by_file(db: AsyncSession, workspace_id: uuid.UUID, sha256: str) -> Paper | None:
@@ -415,7 +485,7 @@ async def ingest_pdf(
                 raise IngestError(404, "Not found")
         else:
             meta = await _resolve_metadata(resolver, info, original_filename, identifier_hint, identifier_hint_strict)
-            paper = await _find_by_identifier(db, workspace.id, meta.identifier)
+            paper = await _find_existing(db, workspace.id, meta)
             if paper is None:
                 # No identifier match (e.g. a PDF without DOI/arXiv gets a fresh BF- id each time): the same bytes
                 # already in the workspace are the same paper, so a retry or double submit lands on it.
@@ -426,6 +496,14 @@ async def ingest_pdf(
 
         if paper is not None:
             path_meta = meta_from_paper(paper)
+            if meta is not None:
+                updates: dict[str, Any] = {}
+                if path_meta.year is None and meta.year is not None:
+                    updates["year"] = meta.year
+                if _is_missing_title(path_meta.title) and not _is_missing_title(meta.title):
+                    updates["title"] = meta.title.strip()[:MAX_TITLE_LEN]
+                if updates:
+                    path_meta = path_meta.model_copy(update=updates)
         else:
             assert meta is not None
             path_meta = meta
@@ -474,12 +552,14 @@ async def ingest_pdf(
             else:
                 if attempts > 1:
                     await db.refresh(target)  # the rolled-back SAVEPOINT expired it
+                if meta is not None:
+                    fill_missing_metadata(target, meta)
                 if status is not None:
                     target.status = status
                 elif target.status == PaperStatus.wishlist:
                     target.status = PaperStatus.unread
                 if not target.citekey:
-                    target.citekey = await unique_citekey(db, workspace_id, path_meta, exclude_id=target.id)
+                    target.citekey = await unique_citekey(db, workspace_id, meta_from_paper(target), exclude_id=target.id)
                     regenerate_bibtex(target)
             target.has_pdf = True
             target.relative_file_path = placed.relative
@@ -533,7 +613,7 @@ async def create_metadata_only(
     """Persist a paper (or book) without a PDF, as a wishlist entry unless ``status`` says otherwise.
     409 if the identifier already exists in the workspace."""
     tags = normalize_tags(tags)
-    existing = await _find_by_identifier(db, workspace.id, meta.identifier)
+    existing = await _find_existing(db, workspace.id, meta)
     _reject_trashed(existing)
     if existing is not None:
         raise IngestError(409, "Paper already exists", paper_id=existing.id)
