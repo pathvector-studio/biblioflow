@@ -257,6 +257,12 @@ export const en: Dict = {
     linked: "Added to related papers",
     unlinked: "Link removed",
     tooMany: "Too many related papers (at most 200 per paper).",
+    reasons: {
+      sharedAuthors: "Shared author: {names}",
+      sameVenue: "Same venue: {venue}",
+      sharedTags: "Shared tag: {tags}",
+      manual: "Manually linked",
+    },
   },
   add: {
     uploadTitle: "Upload PDFs",
