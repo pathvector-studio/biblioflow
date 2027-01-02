@@ -352,6 +352,9 @@ export const ja = {
     downloadPdf: "PDF をダウンロード",
     saved: "保存しました",
     citekeyTaken: "この citekey はすでに使われています。",
+    filterByAuthor: "著者「{name}」の論文一覧を見る",
+    filterByTag: "タグ「{tag}」の論文一覧を見る",
+    filterByCollection: "コレクション「{name}」の論文一覧を見る",
   },
   reader: {
     tabNotes: "ノート",

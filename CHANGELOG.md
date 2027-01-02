@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Paper detail: author names, tags, and collections in the paper header now link directly to the library filtered by that author (`?q=`), tag (`?tag=`), or collection (`?collection=`), syncing the active workspace when navigating from another workspace's paper.
 - Duplicates view: each duplicate candidate group now highlights which fields differ across its papers (year, venue, authors, title, DOI, arXiv ID / version, and PDF) in the group header and displays differing DOI / arXiv ID values on each candidate row, using data already returned by `GET /api/v1/papers/duplicates`.
 - Related papers: the Related tab now shows why each linked paper is connected using existing metadata badges (shared authors, same venue, shared tags), falling back to "Manually linked" when there is no metadata overlap; search candidates also show shared metadata badges before linking.
 - PDF viewer: when a PDF fails to load (corrupted file or server/network fetch error) or paper details fail to load, the reader now displays a clear error alert with a cause-specific hint, a "Reload" button to retry in place, and a "Back to library" link instead of a bare error message.

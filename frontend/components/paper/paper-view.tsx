@@ -9,7 +9,6 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import type { ScaledPosition } from "react-pdf-highlighter-extended";
 import { api, describeError } from "@/lib/api";
-import { formatAuthors } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useMe, useWorkspaceRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -33,6 +32,7 @@ import { BibliographyTab } from "@/components/paper/bibliography-tab";
 import { EpubsTab } from "@/components/paper/epubs-tab";
 import { ItemTypeBadge } from "@/components/paper/item-type-badge";
 import { NotesTab, type NoteAppend } from "@/components/paper/notes-tab";
+import { PaperMetaLinks } from "@/components/paper/paper-meta-links";
 import { PdfLoadError } from "@/components/paper/pdf-load-error";
 import { RelatedTab } from "@/components/paper/related-tab";
 import { RetractionBadge } from "@/components/paper/retraction-badge";
@@ -206,9 +206,7 @@ export function PaperView({ paperId }: { paperId: string }) {
             <ItemTypeBadge type={p.item_type} className="shrink-0" />
             <RetractionBadge status={p.retraction_status} dismissed={p.retraction_dismissed} className="shrink-0" />
           </div>
-          <p className="truncate text-xs text-muted-foreground">
-            {[formatAuthors(p.authors), p.year, p.venue].filter(Boolean).join(" · ")}
-          </p>
+          <PaperMetaLinks paper={p} />
         </div>
         <div role="group" aria-label={t.reader.paneSwitch} className="flex shrink-0 rounded-md border p-0.5 md:hidden">
           {(["pdf", "side"] as const).map((v) => (

@@ -358,6 +358,9 @@ export const en: Dict = {
     downloadPdf: "Download PDF",
     saved: "Saved",
     citekeyTaken: "This citekey is already in use.",
+    filterByAuthor: "Show papers by {name}",
+    filterByTag: "Show papers tagged “{tag}”",
+    filterByCollection: "Show papers in collection “{name}”",
   },
   reader: {
     tabNotes: "Notes",
