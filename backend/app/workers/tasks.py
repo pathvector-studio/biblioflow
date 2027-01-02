@@ -27,7 +27,7 @@ from app.models.chunk import PaperChunk
 from app.models.paper import IndexStatus, Paper
 from app.models.workspace import Workspace
 from app.schemas.metadata import MetadataResolver
-from app.services import embedding, webhooks
+from app.services import citations, embedding, webhooks
 from app.services.embedding import EmbeddingError, ModelNotReady
 from app.services.ingest import IngestError, ingest_pdf, safe_original_name
 from app.services.metadata import get_resolver
@@ -91,6 +91,7 @@ async def process_paper(ctx: dict[str, Any], paper_id: str) -> str:
         ]
         for start in range(0, len(rows), 500):
             await db.execute(insert(PaperChunk), rows[start : start + 500])
+        await citations.sync_paper_citations(db, paper, extracted.chunks)
         embeds = embedding.get_embedder() is not None and bool(rows)
         paper.index_status = IndexStatus.ready
         await db.commit()

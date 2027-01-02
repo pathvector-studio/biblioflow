@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - Paper detail: author names, tags, and collections in the paper header now link directly to the library filtered by that author (`?q=`), tag (`?tag=`), or collection (`?collection=`), syncing the active workspace when navigating from another workspace's paper.
 - Duplicates view: each duplicate candidate group now highlights which fields differ across its papers (year, venue, authors, title, DOI, arXiv ID / version, and PDF) in the group header and displays differing DOI / arXiv ID values on each candidate row, using data already returned by `GET /api/v1/papers/duplicates`.
 - Related papers: the Related tab now shows why each linked paper is connected using existing metadata badges (shared authors, same venue, shared tags), falling back to "Manually linked" when there is no metadata overlap; search candidates also show shared metadata badges before linking.
@@ -54,6 +55,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/biblitide`; old links redirect). This is also the first release of the MCP server on PyPI under its new name, **`biblitide-mcp`** (`uvx biblitide-mcp`). Existing installs need no changes.
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - Browser extension: an offline end-to-end regression test (`extension/test/publisher-flow.test.js`) runs every publisher-shaped fixture through the real page reader, the popup's inspect, and Save against a mocked publisher and BiblioFlow API. It checks that the PDF is fetched once from the page's PDF URL with the page's cookies and without the PAT, that the upload carries the identifier, and that a paywall (403) or HTML answer still saves a wishlist entry. New fixtures are picked up automatically. No real site is contacted.
 - Library: the search box now also searches the text inside your PDFs. Below the list, "Matches in PDF text" shows up to 20 matching passages grouped by paper, with the query words highlighted. Each page badge opens the PDF at that page and highlights the passage.
 - Release-to-announcement graph, Phase 2 preparation: an offline state-transition core (`scripts/release_graph.py`, `specs/release-graph.md` §6) that enforces the graph's edges, retry limits, R4/R12 approval gates, the 3-call + 1-regeneration LLM budget, Personal X draft-only rule, and deduplicated 5-line stop / 3-line daily notices, with a `replay` command for shadow runs. It makes no network calls and publishes nothing.
@@ -88,6 +90,7 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 - Finalized JANOG handout and demo docs (`specs/janog-handout.md`, `specs/janog-demo-checklist.md`, `specs/janog-demo-storyboard.md`): replaced `[booth-url-placeholder]` with `https://pathvector.booth.pm/items/9572186`, documented print-time QR generation commands and placement, and aligned demo duration references with the ~1 min 20 sec recorded walkthrough.
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - JANOG self-guided demo package: Japanese 3–5 minute video storyboard/narration script (`specs/janog-demo-storyboard.md`), one-page printable handout draft with site/BOOTH/Sponsors QR placeholders (`specs/janog-handout.md`), and a one-command Playwright demo recorder against a throwaway fake-paper instance (`scripts/record-janog-demo.sh`, `scripts/demo/record.mjs`, `deploy/compose.demo.yml`).
 - First-run onboarding: a new-user checklist in `docs/quickstart.md` (install, first paper via the app or the extension, where data and backups are, where to ask), linked from the README and the installer. The app now says which address to add to `CORS_ALLOWED_ORIGINS` instead of "no permission" when a change is refused by the origin check, and `create-user` states the 12–128 character password rule in its prompt.
 - Phase 1 shadow operation specification for the release-to-announcement graph (`specs/release-graph.md`), per-release state GitHub Issue template (`.github/ISSUE_TEMPLATE/release-state.yml`), output contracts (daily 3-line summary, max-5-line deduplicated stop notices), and `v0.5.1` shadow simulation (`specs/release-graph-shadow-v0.5.1.md`) without changing existing auto-release behavior or permissions.
@@ -114,6 +117,7 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 - `DELETE /api/v1/papers/{id}` now moves a paper to the trash (soft delete) instead of removing it immediately; the endpoint, status code (`204`), and required scope (`write:papers`) are unchanged, but the paper's identifier and citekey stay reserved and its PDF remains on disk until it is deleted permanently. Re-adding a paper with the same identifier now returns `409` with `{"detail": "paper_in_trash", "paper_id": "..."}` (and bibliography imports skip it as `unreadable` with reason `in trash`) instead of creating a new record. To remove a paper and its unreferenced PDF permanently, call `DELETE /api/v1/papers/{id}/permanent` after trashing it, or `DELETE /api/v1/papers/trash?workspace_id=...` to empty a workspace's trash.
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - Handwriting annotations: editors can toggle Draw mode in the PDF viewer to sketch freehand ink strokes directly on PDF pages with selectable pen colors and stroke widths (mouse, touch, and stylus via Pointer Events), view them zoomed with the PDF, edit comments/colors or delete them with the same permissions as other annotations, and export them as `*[Handwriting]*` / `*[手書き]*` (`position.ink` SVG paths on `kind: "area"` with strict SVG path validation and no database migration).
 - EPUB attachments: editors can upload `.epub` files to attach to any item (validated with Python's standard library against broken archives, DTD/entity expansion, and ZIP path traversal, extracting Dublin Core title, authors and ISBN) and members can view the metadata and download the `.epub` as an attachment (`GET`/`POST /api/v1/papers/{id}/epubs`, `GET .../epubs/{epub_id}/download`, `DELETE .../epubs/{epub_id}`).
 - Thesis and book chapter item types (`chapter`, `phdthesis`, `mastersthesis`, alongside default `paper`): detected automatically on BibTeX / RIS / CSL JSON / Zotero RDF import and Crossref lookup (`book-chapter`, `dissertation`), editable in the Bibliography tab and manual add form, displayed as badges in the library list and paper header, and exported with matching types in BibTeX (`@incollection`/`@phdthesis`/`@mastersthesis`), RIS (`CHAP`/`THES`), CSL JSON (`chapter`/`thesis`), and formatted CSL bibliographies without requiring a database migration.
@@ -306,6 +310,7 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 ## [0.4.0] - 2026-12-10
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - Select text in the PDF viewer and press Translate to read it in your language next to the PDF (`POST /api/v1/papers/{id}/translate`). It uses the AI settings of the chat, sends only the selection and up to 1,000 characters around it from the same page, and stores nothing; editors can add the translation to the paper's notes.
 - Bibliography in a citation style: Export > "Bibliography (citation style)" turns the current filters (or the papers you ticked) into a reference list in APA 7th, IEEE, Chicago (author-date), Nature, Vancouver or ACM style, in English or Japanese, to copy with formatting into Word / Google Docs or to save as `.html` / `.txt`; a paper's Bibliography tab shows its own citation. The API is `GET /api/v1/bibliography` (and `/bibliography/styles`) with a `read:papers` token, and MCP gets a `format_bibliography` tool.
 - Optional update notice: with `UPDATE_CHECK=true` the worker asks GitHub once a day for the latest release, and administrators see under Settings > Updates when a newer version exists and whether it contains security fixes (`GET /api/v1/system/update-status`, admin and session only). Off by default; nothing identifying is sent.
@@ -328,6 +333,7 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 ## [0.3.0] - 2026-11-12
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - Import references from a BibTeX, RIS (Mendeley Reference Manager included), CSL JSON or Zotero RDF file (up to 4 MiB) on the Add screen, or with `POST /api/v1/imports/preview` and `POST /api/v1/imports`: a preview of new, already-present and unreadable records, then wishlist papers with their tags, collections (Zotero nesting kept) and notes. Existing papers are never overwritten, and importing a file twice adds nothing. Nothing is fetched from the internet.
 - Export the library (or any filtered view: workspace, collection, tag, status, year, search) as BibTeX, RIS or CSL JSON from the library screen, or with `GET /api/v1/export?format=bibtex|ris|csljson` and a token with `read:papers`. BibTeX citekeys match the ones shown in the app and are unique within the file.
 - Browser extension (`extension/`, Chrome and Firefox): save the paper you are reading with one click. It uses your own browser session to fetch the PDF and sends it with its DOI / arXiv ID to your server with an API token; if the PDF is not available, the paper goes to your wishlist. It reads a page only when you press the button. See the README's "Browser extension" section.
@@ -365,6 +371,7 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 ## [0.2.0] - 2026-11-07
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - Hybrid search: local bge-m3 embeddings (opt-in) combined with keyword search (`GET /api/v1/search?mode=hybrid|keyword|semantic`, `GET /api/v1/search/status`); the MCP `search_library` tool takes `mode`.
 - The int8 bge-m3 model is downloaded prebuilt from this repository's GitHub Release, verified by size and sha256, in the background; search stays keyword-only until it is ready.
 - The installer asks whether to enable semantic search (default no) and installs the latest release tag by default (`BIBLIOFLOW_REF=main` for unreleased changes).
@@ -386,6 +393,7 @@ BiblioFlow is now **Biblitide**, made by **Storydrift** (GitHub: `storydrift/bib
 First public preview.
 
 ### Added
+- Citations: `process_paper` now extracts DOI and arXiv IDs from PDF `References`/`Bibliography` sections into `paper_citations` (resolving against papers in the same workspace), and `GET /api/v1/papers/{paper_id}/citations` returns resolved `references` and `cited_by` lists.
 - PDFs stored as plain files at `{Year}/{Identifier}_{SlugTitle}.pdf` (`FILENAME_TEMPLATE`), shared between workspaces when identical.
 - Upload, Watch Folder import and (disabled by default) URL import, all through one ingest pipeline; metadata from arXiv, DOI (CrossRef), ScienceDirect PII and title search; BibTeX; a wishlist for papers without a PDF.
 - Lightweight metadata API (`/api/v1/papers/light`, `metadata-only`, `lookup`, `upload`), personal access tokens with scopes and expiry.
