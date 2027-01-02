@@ -42,6 +42,7 @@ from app.services.storage.paths import (
     PathTraversalError,
     build_relative_path,
     generate_internal_identifier,
+    resolve_in_library,
 )
 
 logger = logging.getLogger("biblioflow.ingest")
@@ -226,6 +227,15 @@ async def _find_by_file(db: AsyncSession, workspace_id: uuid.UUID, sha256: str) 
     ).scalar_one_or_none()
 
 
+def _remove_placed(relative: str, root: str | Path) -> None:
+    """Remove a library file this ingest created but never recorded (failed or cancelled before COMMIT)."""
+    try:
+        resolve_in_library(relative, root)  # validates the path; unlink the slot itself (never a link's target)
+        (Path(root) / relative).unlink(missing_ok=True)
+    except (OSError, PathTraversalError):
+        logger.warning("orphaned file left in library: %s", relative)
+
+
 def _reject_trashed(paper: Paper | None) -> None:
     """The identifier is still held by a paper in the trash: never revive it (or add a second row) silently."""
     if paper is not None and paper.deleted_at is not None:
@@ -386,6 +396,7 @@ async def ingest_pdf(
     """
     settings = get_settings()
     placed_relative: str | None = None
+    created_file = committing = False
     try:
         if not has_pdf_magic(staged.head):
             raise IngestError(415, "File is not a PDF")
@@ -424,6 +435,9 @@ async def ingest_pdf(
             )
         except ValueError:
             raise IngestError(422, "Cannot derive a storage path for this paper") from None
+        # Held until commit / rollback: a concurrent ingest cannot reuse a file we just placed until we know
+        # whether our row landed, so a failure below may remove the file it created (see the except block).
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"library:{relative}", 0))))
         try:
             placed = await asyncio.to_thread(place_file, staged, relative, settings.library_root)
         except (PlacementError, PathTraversalError, OSError) as exc:
@@ -433,6 +447,7 @@ async def ingest_pdf(
             logger.exception("failed to place file")
             raise IngestError(500, "Could not store file") from None
         placed_relative = placed.relative
+        created_file = placed.created
 
         workspace_id = workspace.id
         existing = paper
@@ -476,17 +491,24 @@ async def ingest_pdf(
 
         try:
             await _flush_retrying_citekey(db, attempt)
+        except IntegrityError as exc:
+            raise _conflict_from(exc) from None  # rolled back below, after the placed file is dealt with
+        committing = True
+        try:
             await db.commit()
         except IntegrityError as exc:
-            await db.rollback()
             raise _conflict_from(exc) from None
         paper = existing or new_paper
         event = "paper.pdf_attached" if existing is not None else "paper.created"
     except BaseException:
         discard(staged)
         if placed_relative is not None:
-            # Never delete: a concurrent request may have reused this identical file (same-sha reuse).
-            logger.warning("orphaned file left in library: %s", placed_relative)
+            if created_file and not committing:
+                # Still under the path lock and before COMMIT: no row can reference the file we just created.
+                _remove_placed(placed_relative, settings.library_root)
+            else:
+                # A reused file belongs to someone else; after an interrupted COMMIT our row may have landed.
+                logger.warning("orphaned file left in library: %s", placed_relative)
         try:
             await db.rollback()
         except Exception:  # noqa: BLE001
