@@ -239,6 +239,12 @@ export const ja = {
     linked: "関連文献に追加しました",
     unlinked: "関連を解除しました",
     tooMany: "関連文献が多すぎます（1 論文あたり 200 件まで）。",
+    reasons: {
+      sharedAuthors: "共通著者: {names}",
+      sameVenue: "同じ掲載先: {venue}",
+      sharedTags: "共通タグ: {tags}",
+      manual: "手動で関連付け",
+    },
   },
   add: {
     uploadTitle: "PDF をアップロード",

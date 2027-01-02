@@ -8,8 +8,10 @@ import { toast } from "sonner";
 import { api, describeError } from "@/lib/api";
 import { formatAuthors } from "@/lib/format";
 import { fmt, useI18n } from "@/lib/i18n";
+import { formatReasonList, relatedReasons, type RelatedReason } from "@/lib/related-reasons";
 import { useWorkspaceRole } from "@/lib/session";
 import type { PaperDetail, PaperLight, RelatedPaper } from "@/lib/types";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -24,6 +26,30 @@ function useDebounced<T>(value: T, ms: number): T {
 
 function byline(p: PaperLight): string {
   return [formatAuthors(p.authors), p.year?.toString()].filter(Boolean).join(" · ");
+}
+
+function ReasonBadges({ reasons }: { reasons: RelatedReason[] }) {
+  const { t } = useI18n();
+  if (reasons.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {reasons.map((r) => {
+        const label =
+          r.kind === "shared_authors"
+            ? fmt(t.related.reasons.sharedAuthors, { names: formatReasonList(r.authors) })
+            : r.kind === "same_venue"
+              ? fmt(t.related.reasons.sameVenue, { venue: r.venue })
+              : r.kind === "shared_tags"
+                ? fmt(t.related.reasons.sharedTags, { tags: formatReasonList(r.tags) })
+                : t.related.reasons.manual;
+        return (
+          <Badge key={r.kind} variant={r.kind === "manual" ? "outline" : "default"} className="font-normal">
+            {label}
+          </Badge>
+        );
+      })}
+    </div>
+  );
 }
 
 /** 関連文献（同じワークスペースの論文との向きのないリンク。specs/related-papers.md） */
@@ -86,6 +112,7 @@ export function RelatedTab({ paper }: { paper: PaperDetail }) {
                   {p.title}
                 </Link>
                 <p className="truncate text-xs text-muted-foreground">{byline(p)}</p>
+                <ReasonBadges reasons={relatedReasons(paper, p)} />
               </div>
               {canEdit && (
                 <Button
@@ -130,6 +157,7 @@ export function RelatedTab({ paper }: { paper: PaperDetail }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm">{p.title}</p>
                     <p className="truncate text-xs text-muted-foreground">{byline(p)}</p>
+                    <ReasonBadges reasons={relatedReasons(paper, p, { includeManual: false })} />
                   </div>
                   <Button
                     variant="outline"
