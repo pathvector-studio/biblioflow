@@ -619,3 +619,32 @@ async def test_concurrent_citekey_patch_and_delete_races_never_500(login, make_c
     assert rd.status_code == 204
     assert rp.status_code in (200, 404)
     assert (await c1.get(f"{API}/papers/{p4['id']}")).status_code == 404
+
+
+async def test_list_papers_light_isolated_filter(client: AsyncClient) -> None:
+    """isolated=true returns only papers with no related links, no tags, and no collections."""
+    await signup(client, "isolated@example.com")
+    isolated = await add_wishlist(client, "Isolated Paper")
+    tagged = await add_wishlist(client, "Tagged Paper")
+    collected = await add_wishlist(client, "Collected Paper")
+    linked_a = await add_wishlist(client, "Linked A")
+    linked_b = await add_wishlist(client, "Linked B")
+
+    assert (await client.patch(f"{API}/papers/{tagged['id']}", json={"tags": ["topic"]})).status_code == 200
+    col = await client.post(f"{API}/collections", json={"workspace_id": isolated["workspace_id"], "name": "Reading"})
+    assert col.status_code == 201
+    assert (
+        await client.post(f"{API}/collections/{col.json()['id']}/papers", json={"paper_id": collected["id"]})
+    ).status_code in (200, 201, 204)
+    assert (
+        await client.post(f"{API}/papers/{linked_a['id']}/related", json={"related_paper_id": linked_b["id"]})
+    ).status_code in (200, 201)
+
+    res_isolated = await client.get(f"{API}/papers/light", params={"isolated": "true"})
+    assert res_isolated.status_code == 200
+    assert [p["id"] for p in res_isolated.json()] == [isolated["id"]]
+    assert res_isolated.headers["X-Total-Count"] == "1"
+
+    res_all = await client.get(f"{API}/papers/light", params={"isolated": "false"})
+    assert res_all.status_code == 200
+    assert len(res_all.json()) == 5

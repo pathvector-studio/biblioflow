@@ -56,6 +56,7 @@ export function LibraryView() {
   const year = params.get("year") ?? "";
   const tag = params.get("tag") ?? "";
   const collection = params.get("collection");
+  const isolated = params.get("isolated") === "1";
   const q = params.get("q") ?? "";
   const page = Math.max(0, Number(params.get("page") ?? 0) || 0);
 
@@ -125,6 +126,7 @@ export function LibraryView() {
       year: null,
       tag: null,
       collection: null,
+      isolated: null,
     });
   }, [setParams]);
 
@@ -145,7 +147,7 @@ export function LibraryView() {
   );
 
   const papers = useQuery({
-    queryKey: ["papers", current.id, { q, status, year, tag, collection, page }],
+    queryKey: ["papers", current.id, { q, status, year, tag, collection, isolated, page }],
     queryFn: () =>
       api.getWithTotal<PaperLight>("/papers/light", {
         workspace_id: current.id,
@@ -154,6 +156,7 @@ export function LibraryView() {
         year,
         tag,
         collection_id: collection,
+        isolated: isolated ? "true" : undefined,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
       }),
@@ -161,7 +164,7 @@ export function LibraryView() {
   });
 
   // ワークスペースや絞り込みが変わったら選択を捨てる
-  useEffect(() => setSelected(new Set()), [current.id, q, status, year, tag, collection, page]);
+  useEffect(() => setSelected(new Set()), [current.id, q, status, year, tag, collection, isolated, page]);
 
   const changeStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: PaperStatus }) => api.patch(`/papers/${id}`, { status }),
@@ -237,7 +240,7 @@ export function LibraryView() {
   const total = papers.data?.total ?? 0;
   const allSelected = items.length > 0 && items.every((p) => selected.has(p.id));
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
-  const hasActiveFilters = Boolean(q.trim() || (!wishlistTab && status) || year || tag || collection);
+  const hasActiveFilters = Boolean(q.trim() || (!wishlistTab && status) || year || tag || collection || isolated);
   const unfilteredAll = activeTab === "all" && !hasActiveFilters && page === 0;
 
   function statusSelect(p: PaperLight, className: string) {
@@ -378,6 +381,15 @@ export function LibraryView() {
               </option>
             ))}
           </Select>
+          <Button
+            type="button"
+            variant={isolated ? "primary" : "outline"}
+            size="sm"
+            aria-pressed={isolated}
+            onClick={() => setParams({ isolated: isolated ? null : "1" })}
+          >
+            {t.library.isolatedOnly}
+          </Button>
           <div className="ml-auto flex items-center gap-2">
             <Select
               aria-label={t.library.export}
