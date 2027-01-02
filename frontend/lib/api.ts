@@ -197,6 +197,11 @@ export function describeUploadError(
     const href = e.paperId && e.paperId !== selfId ? `/papers/${e.paperId}` : null;
     return { message: href ? t.add.duplicateExisting : t.add.duplicate, href };
   }
+  // ingest_pdf の 422 "Invalid PDF: <理由>"（壊れた・暗号化 PDF）。英語の理由をそのまま見せず、選び直す手順を出す
+  if (e instanceof ApiError && e.status === 422 && e.detail?.startsWith("Invalid PDF")) {
+    const locked = /password-protected|encrypted/.test(e.detail);
+    return { message: locked ? t.add.encryptedPdf : t.add.invalidPdf, href: null };
+  }
   return { message: describeError(t, e, { 413: t.add.tooLarge }), href: null };
 }
 

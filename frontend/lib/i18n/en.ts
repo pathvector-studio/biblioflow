@@ -256,6 +256,9 @@ export const en: Dict = {
     openTrash: "Open the trash",
     tooLarge:
       "The file is too large. The limit is 50 MB by default; an administrator can change MAX_UPLOAD_MB in .env (then run docker compose up -d).",
+    encryptedPdf:
+      "Password-protected PDFs cannot be added. Choose a copy without the password (e.g. open it in a viewer and save it as a new PDF).",
+    invalidPdf: "The PDF is damaged or cannot be read. Download it again and choose the new file.",
     lookupTitle: "Add to Wishlist from DOI / arXiv ID / title",
     lookupPlaceholder: "e.g. 2005.14165 / 10.1145/3651890 / ScienceDirect URL or PII / title",
     search: "Search",
