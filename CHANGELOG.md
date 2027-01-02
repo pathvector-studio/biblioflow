@@ -7,6 +7,7 @@ Each pull request adds its lines under `[Unreleased]` (CI checks it; see RELEASI
 ## [Unreleased]
 
 ### Added
+- Related papers: the Related tab now shows why each linked paper is connected using existing metadata badges (shared authors, same venue, shared tags), falling back to "Manually linked" when there is no metadata overlap; search candidates also show shared metadata badges before linking.
 - PDF viewer: when a PDF fails to load (corrupted file or server/network fetch error) or paper details fail to load, the reader now displays a clear error alert with a cause-specific hint, a "Reload" button to retry in place, and a "Back to library" link instead of a bare error message.
 - Library: when search or filters (query, status, year, tag, or collection) match no papers, the empty state now shows a "Reset filters" button to clear active conditions in one click (available to viewers as well; omitted when no filter is active).
 - Backups: `scripts/backup-status.sh` shows when the newest snapshot in `BACKUP_DIR` was taken (from the `created=` line of its `MANIFEST`), how old it is and its counts, and exits 1 when it is older than `BACKUP_MAX_AGE_HOURS` (default 26) or there is none, so cron or a monitor can alert on a stale backup. Read-only; the stack does not need to be running.
