@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Merge } from "lucide-react";
 import { toast } from "sonner";
 import { api, describeError } from "@/lib/api";
+import { duplicateDiffs } from "@/lib/duplicate-diffs";
 import { formatAuthors } from "@/lib/format";
 import { fmt, useI18n } from "@/lib/i18n";
 import { useWorkspace } from "@/lib/session";
@@ -135,64 +136,109 @@ function GroupCard({
   const [primaryId, setPrimaryId] = useState(() => defaultPrimary(group.papers));
   const primary = group.papers.find((p) => p.id === primaryId) ?? group.papers[0];
   const radioName = `keep-${group.papers[0].id}`;
+  const diffs = duplicateDiffs(group.papers);
+  const diffSet = new Set(diffs);
 
   return (
     <section className="rounded-md border">
-      <div className="flex flex-wrap gap-1 border-b bg-muted px-2 py-1.5">
-        {group.reasons.map((r) => (
-          <Badge key={r}>{t.duplicates.reasons[r]}</Badge>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted px-2 py-1.5">
+        <div className="flex flex-wrap gap-1">
+          {group.reasons.map((r) => (
+            <Badge key={r}>{t.duplicates.reasons[r]}</Badge>
+          ))}
+        </div>
+        {diffs.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-xs text-muted-foreground">{t.duplicates.diffLabel}</span>
+            {diffs.map((d) => (
+              <Badge key={d} variant="outline">
+                {t.duplicates.diffs[d]}
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
       <ul>
-        {group.papers.map((p) => (
-          <li key={p.id} className="flex items-start gap-3 border-t px-2 py-2 text-sm first:border-t-0">
-            {canEdit && (
-              <label className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground">
-                <input
-                  type="radio"
-                  name={radioName}
-                  checked={p.id === primary.id}
-                  onChange={() => setPrimaryId(p.id)}
-                />
-                {t.duplicates.keep}
-              </label>
-            )}
-            <div className="min-w-0 flex-1">
-              <Link href={`/papers/${p.id}`} className="font-medium hover:underline">
-                {p.title}
-              </Link>
-              <div className="text-xs text-muted-foreground">
-                {[formatAuthors(p.authors), p.year, p.venue].filter(Boolean).join(" · ")}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span className="font-mono">{p.identifier}</span>
-                <span>{t.status[p.status]}</span>
-                <span className="inline-flex items-center gap-1">
-                  <FileText className="h-3.5 w-3.5" aria-hidden />
-                  {p.has_pdf ? (p.page_count ? `${p.page_count} p.` : "PDF") : t.duplicates.noPdf}
-                </span>
-                <span>{fmt(t.duplicates.annotations, { n: p.annotation_count })}</span>
-                <span>{fmt(t.duplicates.notes, { n: p.notes_length })}</span>
-                {p.id !== primary.id && pdfsDiffer(primary, p) && (
-                  <span className="text-destructive">{t.duplicates.pdfConflict}</span>
+        {group.papers.map((p) => {
+          const authorsText = formatAuthors(p.authors);
+          const metaParts: Array<{ key: string; text: string; highlight: boolean }> = [];
+          if (authorsText) metaParts.push({ key: "authors", text: authorsText, highlight: diffSet.has("authors") });
+          if (p.year !== null) metaParts.push({ key: "year", text: String(p.year), highlight: diffSet.has("year") });
+          if (p.venue) metaParts.push({ key: "venue", text: p.venue, highlight: diffSet.has("venue") });
+
+          return (
+            <li key={p.id} className="flex items-start gap-3 border-t px-2 py-2 text-sm first:border-t-0">
+              {canEdit && (
+                <label className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground">
+                  <input
+                    type="radio"
+                    name={radioName}
+                    checked={p.id === primary.id}
+                    onChange={() => setPrimaryId(p.id)}
+                  />
+                  {t.duplicates.keep}
+                </label>
+              )}
+              <div className="min-w-0 flex-1">
+                <Link href={`/papers/${p.id}`} className="font-medium hover:underline">
+                  {p.title}
+                </Link>
+                {metaParts.length > 0 && (
+                  <div className="text-xs text-muted-foreground">
+                    {metaParts.map((part, idx) => (
+                      <span key={part.key}>
+                        {idx > 0 && " · "}
+                        <span className={part.highlight ? "font-medium text-foreground" : undefined}>{part.text}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="font-mono">{p.identifier}</span>
+                  {diffSet.has("doi") && (
+                    <span className={p.doi ? "font-mono text-foreground" : undefined}>
+                      DOI: {p.doi ?? t.duplicates.missingValue}
+                    </span>
+                  )}
+                  {(diffSet.has("arxiv_id") || diffSet.has("arxiv_version")) && (
+                    <span className={p.arxiv_id ? "font-mono text-foreground" : undefined}>
+                      arXiv: {p.arxiv_id ?? t.duplicates.missingValue}
+                    </span>
+                  )}
+                  <span>{t.status[p.status]}</span>
+                  <span
+                    className={
+                      diffSet.has("pdf")
+                        ? "inline-flex items-center gap-1 font-medium text-foreground"
+                        : "inline-flex items-center gap-1"
+                    }
+                  >
+                    <FileText className="h-3.5 w-3.5" aria-hidden />
+                    {p.has_pdf ? (p.page_count ? `${p.page_count} p.` : "PDF") : t.duplicates.noPdf}
+                  </span>
+                  <span>{fmt(t.duplicates.annotations, { n: p.annotation_count })}</span>
+                  <span>{fmt(t.duplicates.notes, { n: p.notes_length })}</span>
+                  {p.id !== primary.id && pdfsDiffer(primary, p) && (
+                    <span className="text-destructive">{t.duplicates.pdfConflict}</span>
+                  )}
+                </div>
+                {p.tags.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {p.tags.map((tg) => (
+                      <Badge key={tg}>{tg}</Badge>
+                    ))}
+                  </div>
                 )}
               </div>
-              {p.tags.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {p.tags.map((tg) => (
-                    <Badge key={tg}>{tg}</Badge>
-                  ))}
-                </div>
+              {canEdit && p.id !== primary.id && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => onMerge(primary, p)}>
+                  <Merge className="h-3.5 w-3.5" />
+                  {t.duplicates.mergeOne}
+                </Button>
               )}
-            </div>
-            {canEdit && p.id !== primary.id && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => onMerge(primary, p)}>
-                <Merge className="h-3.5 w-3.5" />
-                {t.duplicates.mergeOne}
-              </Button>
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
