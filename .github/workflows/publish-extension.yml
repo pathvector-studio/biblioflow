@@ -1,0 +1,180 @@
+# Store submission for the BiblioFlow Clipper browser extension (specs/extension-store-automation.md).
+#
+# Current rollout (2026-12-31):
+#   - Chrome Web Store: initial review passed & live (0.5.0, item ID pocegcmegkelkbabfbicaachflcgccgn).
+#     Pushing a stable release tag `vX.Y.Z` (prereleases like `vX.Y.Z-rc.N` are ignored) builds both zips and,
+#     after a maintainer approves the `chrome-web-store` GitHub Environment (Required reviewers), submits the
+#     Chrome zip via Chrome Web Store API v2 (upload + publish, OAuth2 refresh token).
+#   - Firefox AMO: awaiting initial review. Tag pushes do NOT run `firefox-amo`; it only runs when explicitly
+#     selected via `workflow_dispatch` with `dry_run=false` and `target=firefox-only` or `both` (behind the
+#     `firefox-amo` GitHub Environment). Re-enable tag triggers after AMO initial review passes.
+#
+# `workflow_dispatch` runs a dry run by default (build + validate only, no secrets required, nothing submitted).
+# With `dry_run=false` and a stable tag it serves as the fallback for a failed tag run or opt-in AMO submission
+# and goes through the same environment gates.
+#
+# Required BEFORE the first stable tag after this workflow lands (otherwise GitHub auto-creates the
+# environment without protection rules, and the job fails on missing secrets):
+# 1. Environment `chrome-web-store` with Required reviewers (deployment tags: `v*.*.*`).
+# 2. Environment secrets on `chrome-web-store`: CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN,
+#    CWS_PUBLISHER_ID, CWS_ITEM_ID.
+# (Set up `firefox-amo` with AMO_JWT_ISSUER, AMO_JWT_SECRET after AMO initial review passes.)
+name: Publish browser extension to stores
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "!*-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag (e.g. v0.6.0). Required unless dry_run; empty = build the selected ref"
+        type: string
+        required: false
+      dry_run:
+        description: "Build and validate only (no store submission)"
+        type: boolean
+        default: true
+      target:
+        description: "Store target when dry_run is false (Firefox AMO stays manual opt-in until initial review passes)"
+        type: choice
+        default: chrome-only
+        options:
+          - chrome-only
+          - firefox-only
+          - both
+
+permissions: {}
+
+concurrency:
+  group: publish-extension-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.zips.outputs.version }}
+    steps:
+      - name: Validate release tag format
+        env:
+          TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAG" && "$DRY_RUN" == "true" ]]; then
+            echo "dry run without a tag: building the selected ref, tag check skipped"
+            exit 0
+          fi
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::tag must be a stable release tag vX.Y.Z (prereleases are not submitted to the stores): '$TAG'"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify tag matches VERSION
+        if: inputs.tag || github.event_name == 'push'
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: python3 scripts/version.py check --tag "$TAG"
+      - name: Extension tests
+        run: node --test 'extension/test/*.test.js'
+      - name: Build zips
+        run: node extension/build.mjs
+      - name: No dependencies; the zips contain only shipped files
+        run: node scripts/check-extension.mjs
+      - name: Verify zip manifests (version, gecko id)
+        id: zips
+        env:
+          TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '-' }}
+        run: |
+          set -euo pipefail
+          node scripts/publish-extension.mjs verify "$TAG"
+          echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      - name: Upload zips
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: biblioflow-clipper-zips
+          path: extension/dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  chrome-web-store:
+    needs: build
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run && (inputs.target == 'chrome-only' || inputs.target == 'both'))
+    runs-on: ubuntu-latest
+    environment:
+      name: chrome-web-store
+      url: https://chrome.google.com/webstore/devconsole
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/publish-extension.mjs
+            VERSION
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Download zips
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: biblioflow-clipper-zips
+          path: extension/dist/
+      - name: Submit to the Chrome Web Store
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node scripts/publish-extension.mjs chrome "extension/dist/biblioflow-clipper-chrome-${VERSION}.zip"
+
+  firefox-amo:
+    needs: build
+    # Opt-in only via manual workflow_dispatch while Firefox AMO initial review is pending.
+    # Tag pushes never submit to AMO until review passes and `github.event_name == 'push'` is re-added.
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run && (inputs.target == 'firefox-only' || inputs.target == 'both')
+    runs-on: ubuntu-latest
+    environment:
+      name: firefox-amo
+      url: https://addons.mozilla.org/developers/addons
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/publish-extension.mjs
+            VERSION
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Download zips
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: biblioflow-clipper-zips
+          path: extension/dist/
+      - name: Submit to Firefox Add-ons (AMO)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node scripts/publish-extension.mjs firefox "extension/dist/biblioflow-clipper-firefox-${VERSION}.zip"
