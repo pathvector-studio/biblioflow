@@ -132,6 +132,7 @@ export const en: Dict = {
     year: "Year",
     tag: "Tag",
     anyTag: "Any tag",
+    isolatedOnly: "Isolated only",
     colTitle: "Title / authors",
     colVenue: "Venue",
     hasPdf: "Has PDF",

@@ -130,6 +130,7 @@ export const ja = {
     year: "年",
     tag: "タグ",
     anyTag: "すべてのタグ",
+    isolatedOnly: "孤立のみ",
     colTitle: "タイトル / 著者",
     colVenue: "掲載誌",
     hasPdf: "PDF あり",

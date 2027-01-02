@@ -16,7 +16,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.datastructures import UploadFile as StarletteUploadFile
-from sqlalchemy import and_, case, exists, func, or_, select, update
+from sqlalchemy import and_, case, exists, func, not_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,7 @@ from app.db.sql import LIKE_ESCAPE, escape_like
 from app.models.chunk import PaperChunk
 from app.models.collection import Collection, paper_collections
 from app.models.paper import IdentifierType, ItemType, Paper, PaperStatus
+from app.models.paper_relation import PaperRelation
 from app.models.tag import Tag, paper_tags
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceKind, WorkspaceRole
@@ -178,6 +179,7 @@ def filter_conditions(
     collection_id: uuid.UUID | None = None,
     year: int | None = None,
     status: PaperStatus | None = None,
+    isolated: bool = False,
 ) -> list[Any]:
     """The filter conditions shared by the list, export and auto-export queries (no access check).
     Papers in the trash are always left out."""
@@ -214,6 +216,10 @@ def filter_conditions(
         conds.append(Paper.year == year)
     if status is not None:
         conds.append(Paper.status == status)
+    if isolated:
+        conds.append(not_(exists().where(or_(PaperRelation.paper_a_id == Paper.id, PaperRelation.paper_b_id == Paper.id))))
+        conds.append(not_(exists().where(paper_tags.c.paper_id == Paper.id)))
+        conds.append(not_(exists().where(paper_collections.c.paper_id == Paper.id)))
     return conds
 
 
@@ -226,6 +232,7 @@ async def paper_filter(
     collection_id: uuid.UUID | None = None,
     year: int | None = None,
     status: PaperStatus | None = None,
+    isolated: bool = False,
     workspace_id: uuid.UUID | None = None,
 ) -> Any:
     """WHERE clause shared by the list and export endpoints (always limited to the caller's workspaces)."""
@@ -233,7 +240,7 @@ async def paper_filter(
     if workspace_id is not None:
         await get_workspace_for_user(db, workspace_id, principal, WorkspaceRole.viewer)
         conds.append(Paper.workspace_id == workspace_id)
-    conds.extend(filter_conditions(q=q, tag=tag, collection_id=collection_id, year=year, status=status))
+    conds.extend(filter_conditions(q=q, tag=tag, collection_id=collection_id, year=year, status=status, isolated=isolated))
     return and_(*conds)
 
 
@@ -255,6 +262,7 @@ async def list_papers_light(
     collection_id: uuid.UUID | None = None,
     year: int | None = Query(None, ge=1, le=9999),
     status: PaperStatus | None = None,
+    isolated: bool = False,
     workspace_id: uuid.UUID | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -262,7 +270,7 @@ async def list_papers_light(
     db: AsyncSession = Depends(get_db),
 ) -> list[PaperLight]:
     where = await paper_filter(
-        db, principal, q=q, tag=tag, collection_id=collection_id, year=year, status=status, workspace_id=workspace_id
+        db, principal, q=q, tag=tag, collection_id=collection_id, year=year, status=status, isolated=isolated, workspace_id=workspace_id
     )
 
     total = (await db.execute(select(func.count()).select_from(Paper).where(where))).scalar_one()
