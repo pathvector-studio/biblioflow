@@ -20,8 +20,10 @@ export function normalizeBaseUrl(raw) {
   let u;
   try {
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+      if (/^[a-z][a-z0-9+.-]*:\/\/[/\\]/i.test(s)) throw new Error("empty host");
       u = new URL(s);
     } else {
+      if (/^[/\\]/.test(s)) throw new Error("not a host");
       u = new URL(`https://${s}`);
       if (!/[.:[]/.test(u.host) && u.hostname.toLowerCase() !== "localhost") throw new Error("not a host");
       if (PLAIN_HTTP_HOST.test(u.hostname)) u = new URL(`http://${s}`);
@@ -30,6 +32,8 @@ export function normalizeBaseUrl(raw) {
     throw new ApiError("bad_url", "invalid URL");
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new ApiError("bad_url", "invalid URL");
+  if (u.username || u.password) throw new ApiError("bad_url", "invalid URL");
+  if (!u.hostname || u.hostname.startsWith(".") || u.hostname.includes("..")) throw new ApiError("bad_url", "invalid URL");
   return u.origin;
 }
 
