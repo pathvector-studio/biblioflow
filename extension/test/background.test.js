@@ -185,6 +185,23 @@ test("inspect: with the permission (or when it cannot be checked) the workspaces
   }
 });
 
+test("inspect: unreachable server or wrong URL reports workspaceError without hiding the detected paper", async () => {
+  for (const [api, expected] of [
+    [() => new TypeError("Failed to fetch"), "network"],
+    [() => ({ status: 404, body: {} }), "invalid"],
+    [() => ({ status: 502, body: {} }), "server"],
+  ]) {
+    reset();
+    state.api = api;
+    const r = await send({ type: "inspect" });
+    assert.equal(r.ok, true);
+    assert.equal(r.configured, true);
+    assert.equal(r.meta.found, true);
+    assert.equal(r.workspaceError, expected, expected);
+    assert.deepEqual(r.workspaces, []);
+  }
+});
+
 test("messages from other senders are ignored", async () => {
   reset();
   assert.equal(await send({ type: "save" }, "another-extension"), undefined);
