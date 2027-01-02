@@ -11,7 +11,7 @@ label > span { display: block; margin-bottom: 3px; }
 input, select { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; }
 button { padding: 6px 14px; font: inherit; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
-.row { display: flex; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: center; }
 .ok { color: #1a7f37; }
 .error { color: #cf222e; }
 small { opacity: 0.7; }

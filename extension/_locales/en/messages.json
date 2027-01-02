@@ -13,6 +13,7 @@
   "label_pdf": { "message": "PDF" },
   "label_workspace": { "message": "Workspace" },
   "btn_save": { "message": "Save" },
+  "btn_retry": { "message": "Retry" },
   "link_settings": { "message": "Settings" },
   "link_open_paper": { "message": "Open in Biblitide" },
   "pdf_maybe": { "message": "Looks available (checked when you save)" },
