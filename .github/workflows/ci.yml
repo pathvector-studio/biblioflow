@@ -192,7 +192,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh scripts/first-success-smoke.sh scripts/check-release-assets.sh scripts/backup-status.sh
+      - run: shellcheck install.sh scripts/dev-setup.sh scripts/with-env.sh scripts/check-access.sh scripts/cloudflare-tunnel.sh scripts/upgrade-test.sh scripts/first-success-smoke.sh scripts/check-release-assets.sh scripts/backup-status.sh scripts/check-install-docker-errors.sh
+      - name: install.sh explains a stopped Docker daemon and a denied socket
+        run: scripts/check-install-docker-errors.sh
       - name: scripts/dev-setup.sh keeps secrets outside the checkout
         env:
           BIBLIOFLOW_CONFIG_DIR: ${{ runner.temp }}/bf-config
