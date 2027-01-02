@@ -132,7 +132,36 @@ test("helpers", () => {
 test("normalizeBaseUrl: http/ports/whitespace and invalid inputs", () => {
   assert.equal(normalizeBaseUrl("  http://localhost:8080/api/v1?x=1#h  "), "http://localhost:8080");
   assert.equal(normalizeBaseUrl("https://papers.example.com:8443/path"), "https://papers.example.com:8443");
-  for (const bad of ["", "   ", "not-a-url", null, undefined, "ftp://papers.example.com", "data:text/html,hi", "javascript:alert(1)", "file:///etc/passwd", "papers example.com"]) {
+  for (const bad of [
+    "",
+    "   ",
+    "not-a-url",
+    null,
+    undefined,
+    "http://",
+    "https://",
+    "http://:3000",
+    ":3000",
+    "://papers.example.com",
+    "ftp://papers.example.com",
+    "ws://papers.example.com",
+    "data:text/html,hi",
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "mailto:user@example.com",
+    "http://user:pass@papers.example.com",
+    "user@papers.example.com",
+    "/papers.example.com",
+    "//papers.example.com",
+    "https:///papers.example.com",
+    ".",
+    "..",
+    "https://.",
+    "https://..",
+    ".example.com",
+    "https://example..com",
+    "papers example.com",
+  ]) {
     assert.throws(() => normalizeBaseUrl(bad), (e) => e instanceof ApiError && e.code === "bad_url", String(bad));
   }
 });
