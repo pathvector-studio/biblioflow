@@ -2,8 +2,8 @@
 
 Semantics (spec R7):
 - A record whose DOI, arXiv id or identifier equals an existing paper's in the same workspace (or an earlier
-  record of the same file) is *matched*: its tags and collections are added and its notes appended; no stored
-  value (title, authors, ...) is overwritten.
+  record of the same file) is *matched*: empty bibliographic fields are filled from the incoming record, its tags
+  and collections are added and its notes appended; no stored value (title, authors, ...) is overwritten.
 - Any other record becomes a ``wishlist`` paper without a PDF. The file is the only source: no external
   metadata API is called and no URL in the file is opened. A record without DOI / arXiv id gets a deterministic
   ``BF-`` identifier derived from title, year and first author, so importing the same file again matches it.
@@ -21,7 +21,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -108,14 +108,17 @@ async def _existing_by_key(
     """Lower-cased DOI / arXiv id / identifier -> id of the oldest paper in the workspace that has it, and the
     ids among those that are in the trash (such records are left alone)."""
     keys = sorted({k for m in metas for k in _keys(m)})
-    idents = sorted({m.identifier for m in metas} | set(keys))
+    idents = sorted({m.identifier.lower() for m in metas} | set(keys))
     cols = (Paper.id, Paper.doi, Paper.arxiv_id, Paper.identifier, Paper.created_at, Paper.deleted_at)
     rows: dict[uuid.UUID, tuple] = {}
     for chunk in _chunks(keys):
-        q = select(*cols).where(Paper.workspace_id == workspace_id, Paper.doi.in_(chunk) | Paper.arxiv_id.in_(chunk))
+        q = select(*cols).where(
+            Paper.workspace_id == workspace_id,
+            func.lower(Paper.doi).in_(chunk) | func.lower(Paper.arxiv_id).in_(chunk),
+        )
         rows.update({r[0]: tuple(r) for r in (await db.execute(q)).all()})
     for chunk in _chunks(idents):
-        q = select(*cols).where(Paper.workspace_id == workspace_id, Paper.identifier.in_(chunk))
+        q = select(*cols).where(Paper.workspace_id == workspace_id, func.lower(Paper.identifier).in_(chunk))
         rows.update({r[0]: tuple(r) for r in (await db.execute(q)).all()})
     by_key: dict[str, uuid.UUID] = {}
     for pid, doi, arxiv, ident, _created, _deleted in sorted(rows.values(), key=lambda r: r[4]):
@@ -248,6 +251,9 @@ async def _process_item(
     db: AsyncSession, ctx: _Context, ws: Workspace, item: ImportItem, meta: PaperMetadata, existing: uuid.UUID | None
 ) -> uuid.UUID:
     if existing is not None:
+        paper = await db.get(Paper, existing)
+        if paper is not None and ingest.fill_missing_metadata(paper, meta):
+            await db.flush()
         await _add_tags(db, ctx, existing, item.tags, is_new=False)
         await _add_collections(db, ctx, existing, item.collections)
         await _append_notes(db, ctx, existing, item.notes)
