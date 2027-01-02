@@ -347,6 +347,15 @@ describe("PDF upload errors for first-time users", () => {
       const diskFull = describeUploadError(dict, new ApiError(507, "Insufficient storage"));
       assert.deepEqual(diskFull, { message: dict.errors.e507, href: null });
       assert.notEqual(diskFull.message, dict.errors.e5xx);
+      // Broken / password-protected PDFs: a localised reason and what to do, not the raw English detail
+      for (const detail of ["Invalid PDF: password-protected PDF", "Invalid PDF: encrypted PDF"]) {
+        assert.deepEqual(describeUploadError(dict, new ApiError(422, detail)), { message: dict.add.encryptedPdf, href: null });
+      }
+      for (const detail of ["Invalid PDF: unreadable PDF", "Invalid PDF: PDF has no pages", "Invalid PDF: PDF took too long to parse"]) {
+        assert.deepEqual(describeUploadError(dict, new ApiError(422, detail)), { message: dict.add.invalidPdf, href: null });
+      }
+      // Other 422s (a bad identifier hint, form fields) keep the generic text with the server's detail
+      assert.match(describeUploadError(dict, new ApiError(422, "Unrecognised identifier")).message, /Unrecognised identifier/);
     }
   });
 });

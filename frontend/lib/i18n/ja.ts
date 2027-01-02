@@ -250,6 +250,9 @@ export const ja = {
     openTrash: "ゴミ箱を開く",
     tooLarge:
       "ファイルが大きすぎます。上限は既定で 50 MB です。管理者は .env の MAX_UPLOAD_MB で変更できます（変更後に docker compose up -d）。",
+    encryptedPdf:
+      "パスワードで保護された PDF は取り込めません。パスワードを外した PDF（ビューアで開いて PDF に保存し直す等）を選び直してください。",
+    invalidPdf: "PDF が壊れているか、読み取れない形式です。ダウンロードし直した PDF を選び直してください。",
     lookupTitle: "DOI / arXiv ID / タイトルから Wishlist に追加",
     lookupPlaceholder: "例: 2005.14165 / 10.1145/3651890 / ScienceDirect の URL・PII / タイトル",
     search: "検索",
